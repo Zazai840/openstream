@@ -90,6 +90,8 @@ case "$1" in
   find-identity) [ -f "${state}" ] && echo '  1) ABCDEF0123456789ABCDEF0123456789ABCDEF01 "OpenStream Local Signing"' ;;
 esac
 exit 0`);
+  // A non-system openssl first on PATH (Homebrew OpenSSL 3) makes PKCS12 files macOS cannot import.
+  stub(bin, "openssl", "echo wrong openssl used >&2; exit 1");
   stub(bin, "codesign", `
 echo "codesign $*" >> "${log}"
 case "$*" in *"-dr -"*) echo "designated => identifier \\"com.openstream.app\\" and certificate leaf = H\\"ABCDEF\\"" ;; esac

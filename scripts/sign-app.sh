@@ -31,6 +31,10 @@ fi
 SIGNING_DIR="${OPENSTREAM_SIGNING_DIR:-$HOME/Library/Application Support/OpenStream/signing}"
 KEYCHAIN="$SIGNING_DIR/openstream-signing.keychain-db"
 CERT_NAME="OpenStream Local Signing"
+# The system openssl on purpose: a Homebrew OpenSSL 3 first on PATH writes
+# PKCS12 files with newer encryption that `security import` rejects as a wrong
+# password.
+OPENSSL=/usr/bin/openssl
 
 identity_hash() {
   [ -f "$KEYCHAIN" ] || return 0
@@ -47,7 +51,7 @@ create_identity() {
   local work p12_pass
   work="$(mktemp -d)"
   trap 'rm -rf "$work"' RETURN
-  p12_pass="$(openssl rand -hex 16)"
+  p12_pass="$("$OPENSSL" rand -hex 16)"
 
   # A config file rather than -addext: the openssl macOS ships is LibreSSL,
   # and older builds of it ignore -addext.
@@ -63,9 +67,9 @@ basicConstraints = critical,CA:false
 keyUsage = critical,digitalSignature
 extendedKeyUsage = critical,codeSigning
 CNF
-  openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -config "$work/cert.cnf" \
+  "$OPENSSL" req -x509 -newkey rsa:2048 -nodes -days 3650 -config "$work/cert.cnf" \
     -keyout "$work/key.pem" -out "$work/cert.pem" 2>/dev/null
-  openssl pkcs12 -export -inkey "$work/key.pem" -in "$work/cert.pem" \
+  "$OPENSSL" pkcs12 -export -inkey "$work/key.pem" -in "$work/cert.pem" \
     -name "$CERT_NAME" -passout "pass:$p12_pass" -out "$work/identity.p12"
 
   # create-keychain adds the new file to the user's keychain search list. Put
