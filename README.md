@@ -20,6 +20,19 @@ Wispr Flow is good, but it wants a subscription and an account, and your voice g
 
 It also tries not to break your flow. Before it types a line break it checks which app you are in, so saying "new paragraph" cannot fire off a half-typed command or send an unfinished message.
 
+## What it does
+
+- **Dictation.** Hold the key (Option on its own by default), speak, release. The text is cleaned up and typed at the cursor in whatever app is frontmost. Spoken punctuation ("comma", "full stop"), filler words, capitalisation, emoji and "scratch that" are handled by a fixed rules engine that runs in about a millisecond.
+- **Paragraph breaks, safely.** A spoken "new paragraph" or a break in a long dictation only lands in apps on the break-safe list. Every other app is treated as unsafe until you add it in Settings. Press Escape while recording to cancel it.
+- **Voice edits.** Select text, then say a command: "snake case", "camel case", "title case", "upper case", "wrap in quotes", "wrap in parentheses", "bullet list", "numbered list". "Copy that" copies the selection, and "paste over this" replaces it with the clipboard. Commands are a fixed list, so an unrecognised phrase leaves your selection alone.
+- **Your own corrections.** Add "heard this, write that" pairs for names and terms the transcription keeps getting wrong.
+- **Held results.** If the text cannot be typed (the target app changed, or it cannot take the line breaks), it stays in the overlay so you can copy it.
+- **Transcribe files.** Drop audio files (WAV, MP3, M4A, FLAC and more) onto the Files page or pick them, and get a transcript back. Files go through a queue, one at a time.
+- **History.** Recent dictations are kept on your Mac so a misheard word is recoverable without speaking it again. You choose how many to keep and for how long; only the text is stored, never the audio.
+- **Post-processing hook (optional, off by default).** Point Settings at an executable script and your finished text is piped through it (stdin in, stdout out) just before it is typed. If the script fails or times out, the text is typed as it was. The script runs with your full access, so only point it at something you trust.
+- **Settings you would expect.** Remap the push-to-talk key, pick a microphone, choose a dictation language, move the overlay, turn sound cues on, pause Music and Spotify while recording, free the models when idle, and launch at login.
+- **Crash log.** Crashes are written to a local log, never sent anywhere. Settings can copy your diagnostics for a bug report.
+
 ## Install
 
 From source, which is the supported path. One command builds the app, signs it and puts it in Applications:
@@ -33,7 +46,7 @@ You need Apple Silicon, macOS 14 or newer, Node 22.12+ and the Xcode command lin
 
 To update, pull and run `./install.sh` again. For development, `npm install && npm start` runs it straight from the checkout instead.
 
-There is an unsigned beta DMG on the [releases page](https://github.com/Nabzx/openstream/releases), but Gatekeeper will complain and a rebuild wipes the permissions, so building from source is the better route.
+There is an unsigned beta DMG on the [releases page](https://github.com/Nabzx/openstream/releases), but Gatekeeper will complain and a rebuild wipes the permissions, so building from source is the better route. The app is not signed with an Apple Developer identity or notarised, so building from source is the install path.
 
 ## Permissions
 
@@ -43,31 +56,37 @@ macOS makes you allow three things, once: Microphone, Input Monitoring and Acces
 
 ## How it works
 
-- Parakeet (NVIDIA), via FluidAudio, transcribes on the Neural Engine and stays loaded for the life of the app.
-- A deterministic rules engine tidies the text. No model rewrites your words ([ADR-0001](docs/adr/0001-no-llm-in-the-dictation-path.md)).
-- A small local model decides where paragraph breaks go in long dictations. It returns sentence numbers, never text.
-- The hotkey and the text injection run as separate Swift processes, so a stuck Accessibility call cannot take the shortcut down with it.
+- **Transcription.** Parakeet TDT (NVIDIA) runs through FluidAudio on the Neural Engine and stays loaded while the app runs, so a dictation pays inference time only. It is served by its own process.
+- **Rewrite model.** A small local model (SmolLM2 1.7B) decides where paragraph breaks go in long dictations. It answers with sentence numbers, never with text, and it never rewrites your words ([ADR-0001](docs/adr/0001-no-llm-in-the-dictation-path.md)). Voice edits run without it.
+- **Separate processes.** The hotkey and the text injection run as their own Swift helpers, so a stuck Accessibility call cannot take the shortcut down with it.
+- **Model supervisor.** One component starts, restarts and releases the model processes. After several fast crashes in a row it reports the model as failed instead of going silent.
+- **Latency.** The target is under one second from the end of speech to the text at the cursor. In the on-device verification pass, warm dictations took 150 to 260 ms; the first dictation after launch is slower.
 
 ## Status
 
-Beta, `v1.0.0` tagged. The on-device verification pass ([#228](https://github.com/Nabzx/openstream/issues/228)) is done. [Known rough edges, and what's next](https://github.com/Nabzx/openstream/issues/340) is the place to start: proper nouns on short clips, and a slower first dictation right after launch. The full list is on the [v1.1 milestone](https://github.com/Nabzx/openstream/milestone/6).
+Beta, `v1.0.0` tagged. The on-device verification pass ([#228](https://github.com/Nabzx/openstream/issues/228)) is done. [Known rough edges, and what's next](https://github.com/Nabzx/openstream/issues/340) is the place to start: proper nouns on short clips, a slower first dictation right after launch, and spoken numbers that come out as words. The full list is on the [v1.1 milestone](https://github.com/Nabzx/openstream/milestone/6).
 
 ## Development
 
 ```bash
-npm run dev       # Vite renderer + Electron
-npm test          # vitest + node --test
+npm run dev         # Vite renderer + Electron, with reload
+npm start           # run the app from the checkout
+npm run build       # typecheck and build the renderer
 npm run typecheck
-npm run dist      # unsigned DMG under release/
+npm test            # vitest (renderer) + node --test (Electron main process)
+npm run doctor      # report which macOS permissions are missing
+npm run dist        # unsigned DMG under release/
 ```
 
-More: [ROADMAP](ROADMAP.md), [CONTEXT](CONTEXT.md), [progress notes](docs/progress/), [ADRs](docs/adr/).
+The Swift helpers have their own suites: `swift test --package-path native/hotkey-helper` and `swift test --package-path native/accessibility-helper`.
+
+For the design, read [ROADMAP](ROADMAP.md) for the plan and what has shipped, [CONTEXT](CONTEXT.md) for the glossary, [ADRs](docs/adr/) for the decisions and why they were made, [progress notes](docs/progress/) for the running history, and [research](docs/research/) and [testing notes](docs/testing/) for the investigations behind them.
 
 ## Contributing
 
 Issues are tagged by milestone. Anything on [v1.1](https://github.com/Nabzx/openstream/milestone/6) is fair game. Pick one, say so on the issue so nobody doubles up, then open a PR from a branch.
 
-Every PR gets a review before it merges, and CI (`npm run build`) has to pass. Run `npm test` and `npm run typecheck` locally first. Keep commits small and the messages plain.
+Every PR gets a review before it merges. CI runs the build, `npm test` and both Swift suites, and it has to pass. Run `npm test` and `npm run typecheck` locally first. Keep commits small and the messages plain.
 
 Before a change that touches how the pipeline behaves, read the matching doc: `CONTEXT.md` is the glossary, `docs/adr/` records the decisions and why they went that way, `docs/progress/` is the running history. `AGENTS.md` lists the few hard invariants.
 
