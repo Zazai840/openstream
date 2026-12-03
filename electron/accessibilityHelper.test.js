@@ -278,3 +278,30 @@ test("accessibility helper rejects invalid protocol replies", async () => {
   await assert.rejects(context, /invalid context reply/);
   helper.stop();
 });
+
+// Intent: a helper started before Accessibility was granted keeps a stale
+// "not trusted" answer for its life (OPEN-25), so a grant needs a new process.
+test("restart replaces the running helper with a new process and serves requests from it", async () => {
+  const children = [];
+  const helper = createAccessibilityHelper({
+    spawnProcess: () => {
+      const child = fakeProcess();
+      child.requests = readRequests(child);
+      children.push(child);
+      return child;
+    },
+  });
+  helper.start();
+  const stale = helper.getFocusContext();
+  await nextTurn();
+  helper.restart();
+  await assert.rejects(stale, /stopped before replying/);
+  assert.equal(children.length, 2);
+
+  const fresh = helper.getFocusContext();
+  await nextTurn();
+  assert.equal(children[1].requests.length, 1);
+  children[1].stdout.write('{"id":"2","status":"ok","bundleId":"com.apple.TextEdit","isOneLineField":false}\n');
+  assert.equal((await fresh).bundleId, "com.apple.TextEdit");
+  helper.stop();
+});

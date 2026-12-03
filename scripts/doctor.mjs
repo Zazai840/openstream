@@ -3,13 +3,13 @@
 // and how to restore them, without launching the app. Same verdict logic
 // the app-start gate uses (electron/permissions.js).
 //
-// Accessibility and Input Monitoring are read by spawning the accessibility
-// helper and asking it (macOS attributes both grants to whatever spawns it,
+// Accessibility and Input Monitoring are read by running the accessibility
+// helper once with --check (macOS attributes both grants to whatever spawns it,
 // #46). Microphone can't be checked outside Electron, and it's never
 // blocking - macOS prompts for it on the first dictation - so it's reported
 // as "not checked here".
 
-import { spawn } from "node:child_process";
+import { execFile } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -22,32 +22,14 @@ const HELPER = path.join(resourcesRoot(), "bin", "accessibility-helper");
 
 function askHelper(timeoutMs = 4000) {
   return new Promise((resolve) => {
-    const child = spawn(HELPER, [], { stdio: ["pipe", "pipe", "ignore"] });
-    let buffer = "";
-    const done = (value) => {
-      child.kill();
-      resolve(value);
-    };
-    const timer = setTimeout(() => done(null), timeoutMs);
-    child.on("error", () => {
-      clearTimeout(timer);
-      done(null);
-    });
-    child.stdout.on("data", (chunk) => {
-      buffer += chunk;
-      for (const line of buffer.split("\n")) {
-        try {
-          const message = JSON.parse(line);
-          if (message.id === "1") {
-            clearTimeout(timer);
-            done(message);
-          }
-        } catch {
-          // partial line
-        }
+    execFile(HELPER, ["--check"], { timeout: timeoutMs }, (error, stdout) => {
+      if (error) return resolve(null);
+      try {
+        resolve(JSON.parse(stdout));
+      } catch {
+        resolve(null);
       }
     });
-    child.stdin.write('{"id":"1","cmd":"permissions"}\n');
   });
 }
 

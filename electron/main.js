@@ -28,6 +28,9 @@ const rewriteModelServer = require("./rewriteModelServer");
 const { ensureModels, modelsMissing } = require("./modelStore");
 const hotkeyHelper = require("./hotkeyHelper");
 const accessibilityHelper = require("./accessibilityHelper");
+const { createPermissionProbe } = require("./permissionProbe");
+const { createPermissionWatcher } = require("./permissionWatcher");
+const { createDockController } = require("./dockController");
 const { createSettingsStore } = require("./settingsStore");
 const { createRecordingHistoryStore } = require("./recordingHistoryStore");
 const { createPostProcessHook } = require("./postProcessHook");
@@ -175,6 +178,13 @@ const TRAY_ICON_FILES = {
 
 let tray = null;
 let win = null;
+// Menu bar always; Dock icon only while `win` exists. Starts hidden, here at
+// module load, so a background launch never flashes a Dock icon.
+const dockController = createDockController({
+  dock: app.dock,
+  isWindowOpen: () => Boolean(win),
+});
+if (process.platform === "darwin") dockController.hideNow();
 let trayIcons = null;
 let trayState = "idle";
 let captureWin = null;
@@ -305,10 +315,12 @@ function paperGround() {
 
 function createWindow() {
   if (win) {
+    void dockController.windowOpened();
     win.show();
     win.focus();
     return;
   }
+  void dockController.windowOpened();
 
   const display = screen.getPrimaryDisplay();
   const saved = settingsStore ? settingsStore.get().windowBounds : null;
@@ -336,13 +348,23 @@ function createWindow() {
 
   hardenWindow(win.webContents);
 
+  // The watcher may be on its slow timer; a window that just opened wants the
+  // current state and the fast cadence now.
+  void permissionWatcher.wake();
+
   if (isDev) {
     win.loadURL("http://localhost:5173");
   } else {
     win.loadFile(path.join(__dirname, "..", "dist", "index.html"));
   }
 
-  win.once("ready-to-show", () => win.show());
+  win.once("ready-to-show", () => {
+    win.show();
+    // A menu-bar app switched to a regular one at runtime is not frontmost by
+    // itself; without this the window opens behind the app the user was in.
+    // Only reachable from createWindow, i.e. an explicit user action.
+    app.focus({ steal: true });
+  });
 
   // Restyle only: repaint the ground when the Mac switches light/dark.
   // Never show or focus the window here (AGENTS.md invariant).
@@ -381,6 +403,7 @@ function createWindow() {
     // window is already gone by "closed". createWindow() only ever has one
     // win at a time and nothing else reassigns it, so just clear it.
     win = null;
+    dockController.windowClosed();
   });
 }
 
@@ -399,7 +422,7 @@ function openWindowTo(page) {
   }
 }
 
-// #249: model-download progress for the Setup screen. Latched so the
+// #249: model-download progress for the onboarding window. Latched so the
 // window can re-read the last value when it (or the page) mounts mid-run.
 let lastSetupProgress = null;
 function sendSetupProgress(progress) {
@@ -423,7 +446,8 @@ function maybeStartHotkey() {
   });
 }
 
-// A regular Dock app has a menu bar (issue #209). It's also what makes
+// The app menu shows while the window is open and the Dock icon is up (issue
+// #209). It's also what makes
 // Cmd-C / Cmd-V / Cmd-A work in the window's text fields - those only
 // fire on macOS when the application menu carries the matching roles.
 // App + Edit + Window, no File menu (there are no documents).
@@ -971,16 +995,77 @@ ipcMain.handle("app:set-login-item", (event, enabled) => {
 // owns it does); Microphone from Electron. A helper that can't answer
 // leaves those two "unknown", which `evaluatePermissions` treats as
 // blocking - we can't confirm push-to-talk will work.
-async function checkPermissions() {
-  const fromHelper = await accessibilityHelper.getPermissions();
+const permissionProbe = createPermissionProbe();
+
+// Null when the probe could not answer: the watcher then keeps its last
+// verdict, so a timed-out probe is never read as a revoked grant (which would
+// restart the helper on the next good reading).
+async function readPermissions() {
+  const fromProbe = await permissionProbe.check();
+  if (!fromProbe) return null;
   return evaluatePermissions({
-    accessibility: fromHelper ? fromHelper.accessibility : false,
-    inputMonitoring: fromHelper ? fromHelper.inputMonitoring : "unknown",
+    accessibility: fromProbe.accessibility,
+    inputMonitoring: fromProbe.inputMonitoring,
     microphone: systemPreferences.getMediaAccessStatus("microphone"),
   });
 }
 
+// Fast polling is only worth a process per second while someone is looking
+// at the onboarding window with a grant (the microphone included) still open.
+function wantsFastPermissionPolling(verdict) {
+  return Boolean(win) && Object.values(verdict.grants).some((state) => state !== "granted");
+}
+
+// A grant made in System Settings reaches the app within a second: the
+// watcher polls, tells the window, and restarts the one helper that holds a
+// stale answer. It never opens or focuses the window (AGENTS.md invariant) -
+// it only updates one that is already open.
+const permissionWatcher = createPermissionWatcher({
+  check: readPermissions,
+  wantsFast: wantsFastPermissionPolling,
+  onChange: (verdict, { newlyGranted, first }) => {
+    updateTrayForPermissions(verdict);
+    if (!first && newlyGranted.includes("accessibility")) accessibilityHelper.restart();
+    if (win && !win.isDestroyed()) {
+      win.webContents.send("permissions-changed", verdict);
+      win.webContents.send("health-changed");
+    }
+  },
+});
+
+// A fresh reading (deduplicated with the watcher's own). When the probe
+// can't answer and nothing was read before, report what can't be confirmed.
+async function checkPermissions() {
+  return (
+    (await permissionWatcher.pollNow()) ??
+    evaluatePermissions({
+      accessibility: false,
+      inputMonitoring: "unknown",
+      microphone: systemPreferences.getMediaAccessStatus("microphone"),
+    })
+  );
+}
+
 ipcMain.handle("app:check-permissions", checkPermissions);
+
+// The Allow button of an onboarding step: the one place a macOS prompt is
+// raised. Never at launch.
+ipcMain.handle("app:request-permission", async (event, key) => {
+  if (key === "microphone") {
+    const granted = await systemPreferences.askForMediaAccess("microphone");
+    // macOS shows its prompt once; after a denial only Settings can flip it.
+    if (!granted && systemPreferences.getMediaAccessStatus("microphone") === "denied") {
+      shell.openExternal(SETTINGS_URLS.microphone);
+    }
+  } else if (key === "inputMonitoring" && (await permissionProbe.check())?.inputMonitoring === "denied") {
+    // macOS raises this prompt once; after a denial or a dismissal the
+    // request does nothing, so send the user to the switch itself.
+    shell.openExternal(SETTINGS_URLS.inputMonitoring);
+  } else {
+    await permissionProbe.request(key);
+  }
+  return checkPermissions();
+});
 
 ipcMain.handle("app:open-privacy-settings", (event, key) => {
   const url = SETTINGS_URLS[key];
@@ -999,7 +1084,7 @@ ipcMain.handle("app:get-health", async () => {
   const [transcription, rewrite, permissions] = await Promise.all([
     transcriptionHelper.isReady(),
     probeHttp(rewriteModelServer.healthUrl()),
-    checkPermissions(),
+    permissionWatcher.latest() ?? checkPermissions(),
   ]);
   // #257: parked servers aren't "starting" - they won't start until the
   // next dictation, and saying so avoids a panel stuck on "Starting…".
@@ -1298,9 +1383,9 @@ app.on("second-instance", () => {
   createWindow();
 });
 
-// Regular Dock app (issue #209): clicking the Dock icon with no window
-// open re-creates it. Without this the icon would be inert after the
-// user closes the window.
+// Clicking the Dock icon with no window open re-creates it (issue #209).
+// The icon only exists while a window is open or for the moment after it
+// closes, so this mostly covers that gap.
 app.on("activate", () => {
   createWindow();
 });
@@ -1317,7 +1402,6 @@ app.whenReady().then(() => {
   // window, even on a first run - the user asked for it to start quietly.
   // A missing permission still surfaces (below) because that's actionable.
   const launchedAtLogin = process.platform === "darwin" && app.getLoginItemSettings().wasOpenedAtLogin;
-  // Regular Dock app (issue #209) - no app.dock.hide().
   settingsStore = createSettingsStore({ filePath: settingsPath });
   // #136: same userData directory as settings, its own file. #264: the
   // retention policy is read fresh from settings on every write/read, so a
@@ -1354,6 +1438,7 @@ app.whenReady().then(() => {
   createCaptureWindow();
   createOverlayWindow();
   accessibilityHelper.start();
+  permissionWatcher.start();
 
   // #47: if a hard grant is missing, the app silently does nothing on every
   // push-to-talk - so open the window on the Permissions view and say so.
@@ -1361,12 +1446,11 @@ app.whenReady().then(() => {
     checkPermissions()
       .then((verdict) => {
         updateTrayForPermissions(verdict);
-        if (!verdict.ok) openWindowTo("permissions");
-        else if (isFirstLaunch && !launchedAtLogin) createWindow();
+        if (!verdict.ok || (isFirstLaunch && !launchedAtLogin)) openWindowTo("permissions");
       })
       .catch((error) => {
         console.error("[permissions] startup check failed:", error);
-        if (isFirstLaunch && !launchedAtLogin) createWindow();
+        if (isFirstLaunch && !launchedAtLogin) openWindowTo("permissions");
       });
 
   // #135: the two model servers stay resident for the app's life (#29), so
@@ -1403,7 +1487,7 @@ app.whenReady().then(() => {
 
   // #249: a packaged app ships without the model weights and fetches them
   // on first run. Gate the servers - and the hotkey - on the weights being
-  // in place, and show the download on a Setup screen.
+  // in place, and show the download in the onboarding window.
   const bringUpModels = async () => {
     try {
       await ensureModels({ onProgress: sendSetupProgress });
@@ -1419,8 +1503,7 @@ app.whenReady().then(() => {
   retryModelDownload = bringUpModels;
 
   if (modelsMissing()) {
-    createWindow();
-    openWindowTo("setup");
+    openWindowTo("permissions");
     bringUpModels().then(checkPermissionsAndSurface);
   } else {
     if (launchedAtLogin) setTimeout(bringUpModels, 3000);
@@ -1435,6 +1518,7 @@ app.on("will-quit", () => {
   shortcutCaptureSender = null;
   pushToTalkShortcut?.stop();
   idleUnloader?.stop();
+  permissionWatcher.stop();
   accessibilityHelper.stop();
   transcriptionHelper.stop();
   rewriteModelServer.stop();

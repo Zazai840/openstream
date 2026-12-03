@@ -2,11 +2,12 @@
 // shell and its test share one source of truth, and so a `navigate`
 // message from the main process can be validated before it's trusted.
 
-// "permissions" and "setup" are reachable views but not sidebar items - the
-// app navigates to them when a grant is missing / a model is downloading.
-export type Page = "home" | "history" | "files" | "settings" | "permissions" | "setup";
+// "permissions" (the onboarding window: models, grants, try-out) is a
+// reachable view but not a sidebar item - the app navigates to it on first
+// run and when a grant is missing.
+export type Page = "home" | "history" | "files" | "settings" | "permissions";
 
-export const PAGES = ["home", "history", "files", "settings", "permissions", "setup"] as const;
+export const PAGES = ["home", "history", "files", "settings", "permissions"] as const;
 
 export const TAB_PAGES = ["home", "history", "files", "settings"] as const;
 export type TabPage = (typeof TAB_PAGES)[number];

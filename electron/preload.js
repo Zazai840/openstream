@@ -16,11 +16,20 @@ function onDictationState(callback) {
   return () => ipcRenderer.removeListener("dictation-state", listener);
 }
 
-// #249: first-run model-download progress for the Setup screen.
+// #249: first-run model-download progress for the onboarding window.
 function onSetupProgress(callback) {
   const listener = (_event, progress) => callback(progress);
   ipcRenderer.on("setup-progress", listener);
   return () => ipcRenderer.removeListener("setup-progress", listener);
+}
+
+// Main pushes the whole permission verdict whenever a grant changes (the user
+// flipped a switch in System Settings), so the onboarding steps tick without
+// a button press. Returns an unsubscribe.
+function onPermissionsChanged(callback) {
+  const listener = (_event, verdict) => callback(verdict);
+  ipcRenderer.on("permissions-changed", listener);
+  return () => ipcRenderer.removeListener("permissions-changed", listener);
 }
 
 // #254: main pushes this when a model server's health changes (a crash
@@ -60,6 +69,7 @@ contextBridge.exposeInMainWorld("openstream", {
     getLoginItem: () => ipcRenderer.invoke("app:get-login-item"),
     setLoginItem: (enabled) => ipcRenderer.invoke("app:set-login-item", enabled),
     checkPermissions: () => ipcRenderer.invoke("app:check-permissions"),
+    requestPermission: (key) => ipcRenderer.invoke("app:request-permission", key),
     openPrivacySettings: (key) => ipcRenderer.invoke("app:open-privacy-settings", key),
     getSetupProgress: () => ipcRenderer.invoke("app:get-setup-progress"),
     retryModelDownload: () => ipcRenderer.invoke("app:retry-model-download"),
@@ -133,6 +143,7 @@ contextBridge.exposeInMainWorld("openstream", {
   onNavigate,
   onDictationState,
   onSetupProgress,
+  onPermissionsChanged,
   onHealthChanged,
   onFileTranscriptionQueue,
   onRecordingHistory,
