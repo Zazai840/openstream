@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import HotkeySettings from "../HotkeySettings";
+import ModelSettings from "../ModelSettings";
 import BreakSafeAppsSettings from "../BreakSafeAppsSettings";
 import TermCorrectionsSettings from "../TermCorrectionsSettings";
 import Toggle from "../components/Toggle";
@@ -116,13 +117,13 @@ const LANGUAGE_OPTIONS: { value: string; label: string }[] = [
   { value: "be", label: "Belarusian" },
 ];
 
-function InputLanguageSection() {
-  const [language, setLanguage] = useState<string | null>(null);
-
-  useEffect(() => {
-    window.openstream.settings.get().then((settings) => setLanguage(settings.inputLanguage));
-  }, []);
-
+function InputLanguageSection({
+  language,
+  setLanguage,
+}: {
+  language: string | null;
+  setLanguage: (language: string) => void;
+}) {
   return (
     <SettingRow title="Dictation language" desc="Pick a language for better accuracy; automatic cleanup runs only for English.">
       <div className="setting-item__control">
@@ -146,6 +147,29 @@ function InputLanguageSection() {
         </select>
       </div>
     </SettingRow>
+  );
+}
+
+// The recommended model depends on the dictation language, so both sections
+// share it.
+function DictationEngineSections() {
+  const [language, setLanguage] = useState<string | null>(null);
+
+  useEffect(() => {
+    window.openstream.settings.get().then((settings) => setLanguage(settings.inputLanguage));
+  }, []);
+
+  return (
+    <>
+      <InputLanguageSection language={language} setLanguage={setLanguage} />
+      <SettingRow
+        stacked
+        title="Transcription model"
+        desc="Which open-source model turns your voice into text, all running on this Mac. The recommendation fits your language, memory, macOS version and free disk. A model you have not used yet downloads the first time you dictate with it."
+      >
+        {language !== null && <ModelSettings language={language} />}
+      </SettingRow>
+    </>
   );
 }
 
@@ -556,7 +580,7 @@ export default function Settings({ group }: { group: SettingsGroup | null }) {
     <PageFrame title="Settings" lede="How OpenStream listens, writes and remembers.">
       <SettingsGroupSection id="dictation" title="Dictation">
         <HotkeySettings />
-        <InputLanguageSection />
+        <DictationEngineSections />
         <MicrophoneSection />
       </SettingsGroupSection>
 

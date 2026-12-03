@@ -973,3 +973,21 @@ select.field option { color: initial; }
   .linkbtn:active,
   .sidebar__item:active { transform: none; }
 }
+
+/* transcription model list (Settings): one radio row per model */
+.model-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.model-option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.model-option input { margin-top: 3px; }
+.model-option__body { display: flex; flex-direction: column; gap: 2px; }
+.model-option__body .pill { margin-left: var(--space-2); }

@@ -89,11 +89,15 @@ contextBridge.exposeInMainWorld("openstream", {
     setSoundCues: (enabled) => ipcRenderer.invoke("settings:set-sound-cues", enabled),
     setOverlayPosition: (position) => ipcRenderer.invoke("settings:set-overlay-position", position),
     setInputLanguage: (language) => ipcRenderer.invoke("settings:set-input-language", language),
+    setTranscriptionModel: (id) => ipcRenderer.invoke("settings:set-transcription-model", id),
     setMicrophoneDeviceId: (deviceId) => ipcRenderer.invoke("settings:set-microphone-device", deviceId),
     setHistoryRetentionDays: (days) => ipcRenderer.invoke("settings:set-history-retention-days", days),
     setHistoryMaxEntries: (count) => ipcRenderer.invoke("settings:set-history-max-entries", count),
     setPostProcessScript: (scriptPath) => ipcRenderer.invoke("settings:set-post-process-script", scriptPath),
     pickPostProcessScript: () => ipcRenderer.invoke("settings:pick-post-process-script"),
+  },
+  models: {
+    catalog: () => ipcRenderer.invoke("models:catalog"),
   },
   vocabulary: {
     rescan: () => ipcRenderer.invoke("vocabulary:rescan"),

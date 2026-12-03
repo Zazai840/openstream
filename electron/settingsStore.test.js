@@ -276,6 +276,15 @@ test("#252: inputLanguage defaults to en, accepts auto and codes, rejects junk",
   assert.throws(() => store.setInputLanguage(""), /inputLanguage/);
 });
 
+test("OPEN-6: transcriptionModel defaults to v3, accepts a catalog id, rejects junk", () => {
+  const store = createSettingsStore({ filePath: tempFilePath() });
+  assert.equal(store.get().transcriptionModel, "parakeet-v3");
+  store.setTranscriptionModel("parakeet-unified-en");
+  assert.equal(store.get().transcriptionModel, "parakeet-unified-en");
+  assert.throws(() => store.setTranscriptionModel("whisper-large"), /transcriptionModel/);
+  assert.throws(() => store.setTranscriptionModel(undefined), /transcriptionModel/);
+});
+
 test("#137: microphoneDeviceId defaults to null, accepts a device id, rejects junk", () => {
   const store = createSettingsStore({ filePath: tempFilePath() });
   assert.equal(store.get().microphoneDeviceId, null);

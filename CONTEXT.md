@@ -39,7 +39,7 @@ _Avoid_: Transcript log, clipboard history
 Named by the role they fill, never by the model that currently fills it. Which model occupies a role is a separate, still-open question.
 
 **Transcription model server**:
-The process that turns captured audio into text. Currently `transcription-helper` (Parakeet TDT 0.6b v3 via FluidAudio, ADR-0003).
+The process that turns captured audio into text. Currently `transcription-helper`, running the model the user picked in Settings from the five in `electron/modelCatalog.js`, all via FluidAudio (default Parakeet TDT 0.6b v3, ADR-0003).
 _Avoid_: whisper, STT engine, the transcriber
 
 **Rewrite model server**:

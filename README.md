@@ -41,7 +41,7 @@ git clone https://github.com/Nabzx/openstream.git
 cd openstream && ./install.sh
 ```
 
-You need Apple Silicon, macOS 14 or newer, Node 22.12+ and the Xcode command line tools; the script checks all of these first and says what is missing (`./install.sh --check` only does that). The first run compiles three Swift helpers, so it takes a few minutes. The models are not part of the build: the app downloads the transcription model (about 470 MB) and the rewrite model (about 1 GB) the first time you open it, and a small names-boost model (about 100 MB) the first time you dictate with names to recognise.
+You need Apple Silicon, macOS 14 or newer, Node 22.12+ and the Xcode command line tools; the script checks all of these first and says what is missing (`./install.sh --check` only does that). The first run compiles three Swift helpers, so it takes a few minutes. The models are not part of the build: the app downloads the transcription model you choose (about 220 MB to 2 GB; the default is about 470 MB) and the rewrite model (about 1 GB) the first time you open it, and a small names-boost model (about 100 MB) the first time you dictate with names to recognise.
 
 To update, pull and run `./install.sh` again. For development, `npm install && npm start` runs it straight from the checkout instead.
 
@@ -55,7 +55,7 @@ macOS makes you allow three things, once: Microphone, Input Monitoring and Acces
 
 ## How it works
 
-- **Transcription.** Parakeet TDT (NVIDIA) runs through FluidAudio on the Neural Engine and stays loaded while the app runs, so a dictation pays inference time only. It is served by its own process.
+- **Transcription.** One of five open-source models (Parakeet Unified, Parakeet TDT v2, v3 and 110M, or Cohere Transcribe) runs through FluidAudio and stays loaded while the app runs, so a dictation pays inference time only. It is served by its own process. Settings lists all five with a description of each and recommends one from your dictation language, memory, macOS version and free disk; the choice is yours (`electron/modelCatalog.js`).
 - **Rewrite model.** A small local model (SmolLM2 1.7B) decides where paragraph breaks go in long dictations. It answers with sentence numbers, never with text, and it never rewrites your words ([ADR-0001](docs/adr/0001-no-llm-in-the-dictation-path.md)).
 - **Separate processes.** The hotkey and the text injection run as their own Swift helpers, so a stuck Accessibility call cannot take the shortcut down with it.
 - **Model supervisor.** One component starts, restarts and releases the model processes. After several fast crashes in a row it reports the model as failed instead of going silent.
