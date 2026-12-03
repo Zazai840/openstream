@@ -8,6 +8,7 @@ const {
   globalShortcut,
   ipcMain,
   nativeImage,
+  nativeTheme,
   screen,
   session,
   shell,
@@ -311,6 +312,11 @@ let pendingFrontmostAtRecordStart = null;
 // may call this, win.show(), win.focus() or app.focus(): raising or
 // focusing the window mid-dictation would steal focus from the app the
 // user is dictating into. See issue #208 and AGENTS.md.
+// Window ground per appearance - keep in step with --ground in src/index.css.
+function paperGround() {
+  return nativeTheme.shouldUseDarkColors ? "#181715" : "#F4F1EA";
+}
+
 function createWindow() {
   if (win) {
     win.show();
@@ -331,16 +337,10 @@ function createWindow() {
     // paints its own toolbar strip behind them (issue #211).
     titleBarStyle: "hiddenInset",
     title: "OpenStream",
-    // #350 (Liquid): the window sits on a native vibrancy material so the
-    // desktop shows through the near-clear panels. "under-window" is the
-    // dark, desaturated background material and reads as flat blue-grey
-    // under the Liquid film; "hud" is more translucent and picks up more
-    // colour, closer to the clear look. The window background MUST be
-    // transparent or the opaque fill paints over the material. Reduce
-    // Transparency flattens it; the index.css media query is the fallback.
-    vibrancy: "hud",
-    visualEffectState: "active",
-    backgroundColor: "#00000000",
+    // Paper theme: a solid ground that follows the Mac's light/dark
+    // setting (themeSource stays "system"); the CSS paints the same colour,
+    // this one only prevents a flash before it loads.
+    backgroundColor: paperGround(),
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
@@ -357,6 +357,14 @@ function createWindow() {
   }
 
   win.once("ready-to-show", () => win.show());
+
+  // Restyle only: repaint the ground when the Mac switches light/dark.
+  // Never show or focus the window here (AGENTS.md invariant).
+  const syncGround = () => {
+    if (win && !win.isDestroyed()) win.setBackgroundColor(paperGround());
+  };
+  nativeTheme.on("updated", syncGround);
+  win.once("closed", () => nativeTheme.removeListener("updated", syncGround));
 
   // Remember size and position, debounced so a drag doesn't hammer the
   // settings file. Not saved while maximised/minimised - getBounds()
@@ -515,13 +523,8 @@ function createOverlayWindow() {
     show: false,
     frame: false,
     transparent: true,
-    // #300: the blue-glass overlay sits on a native macOS vibrancy
-    // material. "hud" is the floating-panel material; visualEffectState
-    // "active" keeps it bright even though the window is only ever shown
-    // via showInactive(). Rounded corners + a native shadow so it reads as
-    // a real glass panel; overlay.css matches the panel radius.
-    vibrancy: "hud",
-    visualEffectState: "active",
+    // Transparent only so the CSS panel's rounded corners show; the panel
+    // itself is solid (overlay.css).
     roundedCorners: true,
     hasShadow: true,
     resizable: false,
@@ -536,10 +539,6 @@ function createOverlayWindow() {
   });
   overlayWin.setIgnoreMouseEvents(true);
   overlayWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-  // Reapplied after the native window exists - on a frameless + transparent
-  // window the constructor pairing has been unreliable on some
-  // Electron/macOS combinations.
-  overlayWin.setVibrancy("hud");
   hardenWindow(overlayWin.webContents);
   overlayWin.loadFile(path.join(__dirname, "overlay", "overlay.html"));
 }
