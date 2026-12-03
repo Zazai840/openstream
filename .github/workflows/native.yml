@@ -1,0 +1,51 @@
+name: Native
+
+# The slow check: compiles the Swift helpers, runs their Swift tests and the
+# real rewrite-model tests, all of which need a Mac. On a pull request it runs
+# only when native code (or what builds it) changes; on main it always runs,
+# so a JS change that breaks native code still shows up after merge.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "native/**"
+      - "scripts/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/native.yml"
+  push:
+    branches: [main]
+
+# macOS runners are capped at 5 concurrent jobs account-wide (a GitHub
+# limit); cancelling a superseded run on the same branch/PR frees its slot.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12
+          cache: npm
+
+      # postinstall compiles the hotkey, accessibility and transcription
+      # helpers and fetches the llama binary and model.
+      - run: npm ci
+      # The rewrite-model tests are skipped unless the llama binary exists
+      # (darwin only), so they run for real here and nowhere else.
+      - run: npm test
+      # #440: the helpers' Swift test suites are not wired into any npm
+      # script. transcription-helper's model code has no test target (needs
+      # FluidAudio mocked out first) - still open.
+      - run: swift test --package-path native/hotkey-helper
+      - run: swift test --package-path native/accessibility-helper
+      # The transcription helper's audio shaping lives in its own library
+      # target so it can be tested without loading a model. swift test still
+      # compiles the whole package, FluidAudio and the helper included, but
+      # only the audio shaping is tested.
+      - run: swift test --package-path native/transcription-helper

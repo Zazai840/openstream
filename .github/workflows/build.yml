@@ -1,25 +1,24 @@
 name: Build
 
+# The fast check: typecheck, renderer build and every JS test, on every pull
+# request and on main. It runs on Linux because GitHub rarely has a free Mac
+# (macOS runners are capped account-wide, and a PR's Mac run has sat unstarted
+# until it timed out). The Mac-only work lives in native.yml.
 on:
   pull_request:
     branches: [main]
   push:
     branches: [main]
 
-# macOS runners are capped at 5 concurrent jobs account-wide (a GitHub
-# limit, not something this repo controls) - with several people/agents
-# pushing to different branches at once, that cap gets exhausted fast and
-# leaves later runs stuck queued or failing outright. Cancelling a run's
-# own superseded predecessor when a new commit lands on the same
-# branch/PR - the group key pairs workflow name with ref - frees its slot
-# immediately instead of holding it for a result nobody will look at.
+# Cancel a run's superseded predecessor when a new commit lands on the same
+# branch/PR - the group key pairs workflow name with ref.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build:
-    runs-on: macos-latest
+  js:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -28,23 +27,12 @@ jobs:
           node-version: 22.12
           cache: npm
 
-      - run: npm ci
+      # --ignore-scripts skips postinstall, which compiles the Swift helpers
+      # and fetches the llama binary: macOS-only work that the typecheck,
+      # build and JS tests do not need. Electron's binary download is skipped
+      # with it; the tests never launch the app.
+      - run: npm ci --ignore-scripts
       - run: npm run build
-      # #425: this used to be the whole check - typecheck and a renderer
-      # build, but never the ~35 electron test files or the src/ vitest
-      # suite. A PR could break dictationCoordinator.test.js and still
-      # merge on a green check, because the check never looked.
+      # #425: the check must run the electron test files and the src/ vitest
+      # suite, not only typecheck and a renderer build.
       - run: npm test
-      # #440: hotkey-helper and accessibility-helper both have real Swift
-      # test suites, wired as .testTarget in their Package.swift, that no
-      # CI workflow or npm script ever invoked - a native-side regression
-      # could merge on a green check the same way #425's electron tests
-      # could. transcription-helper's model code has no test target (needs FluidAudio
-      # mocked out first) - still open.
-      - run: swift test --package-path native/hotkey-helper
-      - run: swift test --package-path native/accessibility-helper
-      # The transcription helper's audio shaping lives in its own library
-      # target so it can be tested without loading a model. swift test still
-      # compiles the whole package, FluidAudio and the helper included, but
-      # only the audio shaping is tested.
-      - run: swift test --package-path native/transcription-helper

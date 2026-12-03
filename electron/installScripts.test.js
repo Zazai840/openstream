@@ -100,7 +100,13 @@ exit 0`);
   const app = path.join(dir, "OpenStream.app");
   const helper = path.join(app, "Contents", "Frameworks", "Electron Framework.framework", "Helpers", "helper");
   fs.mkdirSync(path.dirname(helper), { recursive: true });
-  fs.copyFileSync("/usr/bin/true", helper);
+  // sign-app.sh signs only what `file` calls Mach-O, and /usr/bin/true is ELF on Linux,
+  // so the stand-in carries a 64-bit arm64 Mach-O header (magic cf fa ed fe) instead.
+  fs.writeFileSync(
+    helper,
+    Buffer.from("cffaedfe0c000001000000000200000000000000000000000000000000000000", "hex"),
+    { mode: 0o755 },
+  );
   fs.mkdirSync(path.join(app, "Contents", "MacOS"), { recursive: true });
 
   const run = () =>
