@@ -34,18 +34,6 @@ _Avoid_: Failed dictation, lost text
 A local, persistent log of recent dictations - delivered and held alike - kept so a mis-delivery or a misheard word is recoverable without redictating. Distinct from a Held result: a Held result is one live entry in the overlay that disappears on copy or dismiss; history is a running log a delivered dictation joins too, bounded by a retention policy (#264) rather than curated - a configurable count cap and time window, both user-adjustable in Settings, whichever is hit first.
 _Avoid_: Transcript log, clipboard history
 
-**Voice edit**:
-A transform of text the user has already selected, requested by speaking a Voice-edit command such as "snake case" or "bullet list". Distinct from dictation: the user selects text first and asks for the change explicitly. In v0.3 the transforms are deterministic and run with no model - a semantic rewrite ("make this shorter") is out of scope until a capable model fills the rewrite model server role. "Copy that" is the exception that proves the shape: same trigger, but it writes the selection to the clipboard and never touches the document (#374). "Paste over this" is the mirror image: the selection is replaced with the clipboard contents, which then flow through the same break-safe gate as any other edit (#378).
-_Avoid_: Cleanup, correction, LLM pass, rewrite
-
-**Voice-edit command**:
-The spoken phrase that selects a transform from the fixed grammar (`electron/voiceEditCommands.js`). Finite and explicit - a phrase the grammar does not recognise leaves the selection untouched.
-_Avoid_: Prompt, instruction
-
-**Held edit**:
-A completed Voice-edit result that could not be placed - the target moved, or it cannot take the line breaks the transform produced (a flattened bullet list is useless). Lives in the Push-to-talk overlay for manual copy, like a Held result.
-_Avoid_: Failed edit
-
 ### Model processes
 
 Named by the role they fill, never by the model that currently fills it. Which model occupies a role is a separate, still-open question.
@@ -55,7 +43,7 @@ The process that turns captured audio into text. Currently `transcription-helper
 _Avoid_: whisper, STT engine, the transcriber
 
 **Rewrite model server**:
-The process that rewrites existing text on request. It serves voice edits, and it decides break placement during ordinary dictation. Fills the role currently held by `llama-server`, though the model in that role is not settled.
+The process that rewrites existing text on request. It decides break placement during ordinary dictation. Fills the role currently held by `llama-server`, though the model in that role is not settled.
 _Avoid_: llama-server, the LLM, cleanup model
 
 **Model supervisor**:
@@ -73,7 +61,7 @@ _Avoid_: Eviction, unloading, timeout kill
 ### Cleanup
 
 **Rules cleanup**:
-Deterministic, non-model text tidying applied to every English dictation. Costs under a millisecond. It does all cleanup except break placement, which it asks the rewrite model server to decide. It is English-specific (spoken punctuation, filler words, capitalisation), so a dictation in another language (#252) skips it and gets whitespace tidy-up only. In "auto" mode that call is sharpened by the transcript's own script (#401) rather than guessed from the setting alone - there is no detected-language API to ask instead.
+Deterministic, non-model text tidying applied to every English dictation. Costs under a millisecond. It does all cleanup except break placement, which it asks the rewrite model server to decide. It is English-specific (filler words, repeats, capitalisation), and it interprets no spoken commands: the text is the words that were said, cleaned, so a dictation in another language (#252) skips it and gets whitespace tidy-up only. In "auto" mode that call is sharpened by the transcript's own script (#401) rather than guessed from the setting alone - there is no detected-language API to ask instead.
 _Avoid_: Post-processing, formatting pass
 
 **Term correction**:
@@ -85,7 +73,7 @@ Resolving the frontmost application and the focused field via the macOS Accessib
 _Avoid_: App detection, focus detection, context
 
 **Break-safe application**:
-An application where inserting a line break does not submit or send. Anything that would put a newline at the cursor - a spoken paragraph break, a multi-line paste (#375) - happens only in these. Every application is treated as unsafe until it is listed.
+An application where inserting a line break does not submit or send. Anything that would put a newline at the cursor - an automatically placed paragraph break - happens only in these. Every application is treated as unsafe until it is listed.
 _Avoid_: Allow-listed app, multi-line app, safe app
 
 **Break placement**:
@@ -93,5 +81,5 @@ The choice of where paragraph breaks belong in one dictation. The rewrite model 
 _Avoid_: Paragraph inference, auto-formatting, LLM cleanup
 
 **Post-processing hook** (#259):
-An optional, user-supplied script the finished text is piped through (stdin in, stdout out) as the very last step before delivery - after rules cleanup and break placement, not instead of them. Unlike those, it is off by default, arbitrary (the script can do anything, including call out to a local model), and never blocks delivery: a failure, a timeout, or a missing script falls back to the text as it stood before the hook ran. Distinct from Voice edit, which transforms text the user already selected on request, not a dictation in flight.
+An optional, user-supplied script the finished text is piped through (stdin in, stdout out) as the very last step before delivery - after rules cleanup and break placement, not instead of them. Unlike those, it is off by default, arbitrary (the script can do anything, including call out to a local model), and never blocks delivery: a failure, a timeout, or a missing script falls back to the text as it stood before the hook ran.
 _Avoid_: Post-processing plugin, middleware, filter

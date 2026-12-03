@@ -24,8 +24,6 @@ function createIntake({
   language,
   onDiagnostic,
   listDetection,
-  // #375: undefined = no clipboard adapter wired at all.
-  clipboardText,
   // #259: undefined = no post-processing hook adapter wired (the default
   // no-op passthrough).
   postProcess,
@@ -58,7 +56,6 @@ function createIntake({
     ...(language !== undefined ? { language: { get: () => language } } : {}),
     onDiagnostic: onDiagnostic || ((name, value) => diagnostics.push([name, value])),
     listDetection,
-    clipboard: clipboardText !== undefined ? { readText: () => clipboardText } : null,
     ...(postProcess !== undefined ? { postProcess } : {}),
   });
 
@@ -75,10 +72,10 @@ test("completed recording is transcribed, cleaned, and delivered once", async ()
   const transcriptionCalls = [];
   const contextCalls = [];
   const harness = createIntake({
-    transcript: "um git hub new line java script",
+    transcript: "um git hub java script",
     transcribe: async (wavBuffer) => {
       transcriptionCalls.push(wavBuffer);
-      return "um git hub new line java script";
+      return "um git hub java script";
     },
     getFocusContext: async () => {
       contextCalls.push(true);
@@ -88,10 +85,10 @@ test("completed recording is transcribed, cleaned, and delivered once", async ()
 
   const result = await harness.intake.complete(completedWav);
 
-  assert.deepEqual(result, { status: "delivered", text: "GitHub\nJavaScript." });
+  assert.deepEqual(result, { status: "delivered", text: "GitHub JavaScript." });
   assert.deepEqual(transcriptionCalls, [completedWav]);
   assert.equal(contextCalls.length, 1);
-  assert.deepEqual(harness.delivered, ["GitHub\nJavaScript."]);
+  assert.deepEqual(harness.delivered, ["GitHub JavaScript."]);
 });
 
 test("#16: the vocabulary adapter's prompt is passed to transcribe", async () => {
@@ -197,7 +194,7 @@ test("#252: a non-English dictation skips the English cleanup rules", async () =
 
 test("#252: auto and en both run the full English pass", async () => {
   for (const language of ["auto", "en"]) {
-    const { delivered } = await deliveredText({ language, transcript: "run the tests period" });
+    const { delivered } = await deliveredText({ language, transcript: "um run the tests" });
     assert.equal(delivered[0], "Run the tests.", language);
   }
 });
@@ -222,7 +219,7 @@ test("#401: auto detects a non-Latin transcript and skips English cleanup", asyn
 });
 
 test("#401: auto still runs full cleanup on a Latin-script transcript", async () => {
-  const { delivered } = await deliveredText({ language: "auto", transcript: "run the tests period" });
+  const { delivered } = await deliveredText({ language: "auto", transcript: "um run the tests" });
   assert.equal(delivered[0], "Run the tests.");
 });
 
@@ -235,30 +232,10 @@ test("#401: auto on a non-Latin transcript also skips break placement", async ()
   assert.equal(harness.breakCalls.length, 0);
 });
 
-test("a known unsafe application never receives spoken line breaks", async () => {
-  const { result, delivered } = await deliveredText({
-    bundleId: "com.apple.Terminal",
-    transcript: "first line new line second line",
-  });
-
-  assert.deepEqual(result, { status: "delivered", text: "First line second line." });
-  assert.deepEqual(delivered, ["First line second line."]);
-});
-
-test("an unlisted application fails closed for spoken line breaks", async () => {
-  const { result, delivered } = await deliveredText({
-    bundleId: "dev.openstream.UnknownApplication",
-    transcript: "first line new paragraph second line",
-  });
-
-  assert.deepEqual(result, { status: "delivered", text: "First line second line." });
-  assert.deepEqual(delivered, ["First line second line."]);
-});
-
-test("a one-line field removes line breaks and its final full stop in a break-safe application", async () => {
+test("a one-line field drops the final full stop in a break-safe application", async () => {
   const { result, delivered } = await deliveredText({
     isOneLineField: true,
-    transcript: "first line new line second line period",
+    transcript: "first line second line.",
   });
 
   assert.deepEqual(result, { status: "delivered", text: "First line second line" });
@@ -288,19 +265,17 @@ test("a not-AX-ready context (#181) delivers as one paragraph and records the fa
   assert.ok(harness.diagnostics.some(([name, value]) => name === "context.axReady" && value === false));
 });
 
-test("#307: a spoken break command survives an AX guess in a break-safe app", async () => {
+test("#307: an AX guess of a one-line field in a break-safe app does not strip the final full stop", async () => {
   const harness = createIntake({
     // The Notes repro: the body isn't AX-ready yet, so isOneLineField is a
-    // guessed "true". Notes is break-safe, so an explicit spoken command
-    // must still land rather than degrade to a space.
-    transcript: "hi my name is Nabil new paragraph my name is Bob",
+    // guessed "true". Notes is break-safe, so the guess is not honoured.
+    transcript: "hi my name is Nabil",
     getFocusContext: async () => ({ bundleId: "com.apple.Notes", isOneLineField: true, axReady: false }),
   });
 
   const result = await harness.intake.complete(completedWav);
 
-  assert.equal(result.status, "delivered");
-  assert.ok(result.text.includes("\n\n"), `expected a paragraph break, got ${JSON.stringify(result.text)}`);
+  assert.deepEqual(result, { status: "delivered", text: "Hi my name is Nabil." });
   assert.ok(
     harness.diagnostics.some(
       ([name, value]) => name === "context.oneLineGuessOverridden" && value === "com.apple.Notes",
@@ -308,18 +283,16 @@ test("#307: a spoken break command survives an AX guess in a break-safe app", as
   );
 });
 
-test("#307: a real one-line field (axReady) still strips a spoken break command", async () => {
+test("#307: a real one-line field (axReady) still drops the final full stop", async () => {
   const harness = createIntake({
-    // axReady true means isOneLineField is a real role read, not a guess -
-    // a genuine single-line box, so the break must not land.
-    transcript: "hi my name is Nabil new paragraph my name is Bob",
+    // axReady true means isOneLineField is a real role read, not a guess.
+    transcript: "hi my name is Nabil",
     getFocusContext: async () => ({ bundleId: "com.apple.Notes", isOneLineField: true, axReady: true }),
   });
 
   const result = await harness.intake.complete(completedWav);
 
-  assert.equal(result.status, "delivered");
-  assert.ok(!result.text.includes("\n"));
+  assert.deepEqual(result, { status: "delivered", text: "Hi my name is Nabil" });
   assert.ok(
     !harness.diagnostics.some(([name]) => name === "context.oneLineGuessOverridden"),
   );
@@ -348,7 +321,7 @@ test("eligible long dictation sends cleaned sentences once and applies returned 
   ]);
 });
 
-test("short, break-unsafe, one-line, and explicit-break dictations skip break placement", async () => {
+test("short, break-unsafe, and one-line dictations skip break placement", async () => {
   let calls = 0;
   const breakPlacement = async () => {
     calls++;
@@ -369,21 +342,12 @@ test("short, break-unsafe, one-line, and explicit-break dictations skip break pl
     transcript: "first sentence. second sentence. third sentence.",
     placeParagraphBreaks: breakPlacement,
   });
-  const explicit = createIntake({
-    transcript: "first sentence new paragraph second sentence. third sentence. fourth sentence.",
-    placeParagraphBreaks: breakPlacement,
-  });
 
   await short.intake.complete(completedWav);
   await unsafe.intake.complete(completedWav);
   await oneLine.intake.complete(completedWav);
-  const explicitResult = await explicit.intake.complete(completedWav);
 
   assert.equal(calls, 0);
-  assert.deepEqual(explicitResult, {
-    status: "delivered",
-    text: "First sentence\n\nSecond sentence. Third sentence. Fourth sentence.",
-  });
 });
 
 test("repairs malformed break indices without retrying and records format and repair separately", async () => {
@@ -714,81 +678,16 @@ test("#355: delivery gets the bundle id just confirmed as frontmost", async () =
   assert.deepEqual(receivedArgs, [["Hello world.", "com.apple.Notes"]]);
 });
 
-test("#375: a bare \"paste\" puts the clipboard at the cursor, not the word", async () => {
-  const args = [];
-  const harness = createIntake({
-    transcript: "paste",
-    clipboardText: "text from the clipboard",
-    deliver: async (...a) => {
-      args.push(a);
-      return { kind: "inserted" };
-    },
-  });
-
-  const result = await harness.intake.complete(completedWav);
-
-  assert.deepEqual(result, { status: "pasted", text: "text from the clipboard" });
-  assert.deepEqual(args, [["text from the clipboard", "com.apple.TextEdit"]]);
-});
-
-test("#375: the aliases match; extra words do not", async () => {
-  for (const spoken of ["paste", "Paste.", "paste that", "paste the clipboard"]) {
-    const harness = createIntake({ transcript: spoken, clipboardText: "x" });
-    assert.equal((await harness.intake.complete(completedWav)).status, "pasted", spoken);
+// OPEN-8: spoken commands are gone, so a bare "paste" or "new paragraph" is
+// just words the speaker said.
+test("a spoken command word is delivered as text, not acted on", async () => {
+  for (const transcript of ["paste", "first line new paragraph second line"]) {
+    const { result } = await deliveredText({ transcript });
+    assert.equal(result.status, "delivered", transcript);
+    assert.ok(!result.text.includes("\n"), transcript);
   }
-  const dictated = createIntake({ transcript: "paste the report into the doc", clipboardText: "x" });
-  const result = await dictated.intake.complete(completedWav);
-  assert.equal(result.status, "delivered", "a sentence with 'paste' in it is ordinary dictation");
-  assert.deepEqual(dictated.delivered, ["Paste the report into the doc."]);
-});
-
-test("#375: multi-line clipboard is held in a non-break-safe app, delivered in a break-safe one", async () => {
-  let deliveries = 0;
-  const held = createIntake({
-    transcript: "paste",
-    bundleId: "com.apple.Terminal",
-    clipboardText: "line one\nline two",
-    deliver: async () => {
-      deliveries++;
-      return { kind: "inserted" };
-    },
-  });
-  const heldResult = await held.intake.complete(completedWav);
-  assert.equal(heldResult.status, "held");
-  assert.equal(heldResult.text, "line one\nline two");
-  assert.match(heldResult.reason, /line break there could run a command/);
-  assert.equal(deliveries, 0);
-
-  const ok = createIntake({ transcript: "paste", bundleId: "com.apple.TextEdit", clipboardText: "line one\nline two" });
-  assert.equal((await ok.intake.complete(completedWav)).status, "pasted");
-});
-
-test("#375: a single-line clipboard pastes even in a terminal", async () => {
-  const harness = createIntake({
-    transcript: "paste",
-    bundleId: "com.apple.Terminal",
-    clipboardText: "npm run build",
-  });
-  assert.equal((await harness.intake.complete(completedWav)).status, "pasted");
-});
-
-test("#375: nothing or too much on the clipboard is a message, not a paste", async () => {
-  const empty = createIntake({ transcript: "paste", clipboardText: "" });
-  const emptyResult = await empty.intake.complete(completedWav);
-  assert.equal(emptyResult.status, "info");
-  assert.match(emptyResult.message, /Nothing on the clipboard/);
-
-  const huge = createIntake({ transcript: "paste", clipboardText: "x".repeat(10001) });
-  const hugeResult = await huge.intake.complete(completedWav);
-  assert.equal(hugeResult.status, "info");
-  assert.match(hugeResult.message, /too big/);
-});
-
-test("#375: with no clipboard adapter, \"paste\" is just dictation", async () => {
-  const harness = createIntake({ transcript: "paste" });
-  const result = await harness.intake.complete(completedWav);
-  assert.equal(result.status, "delivered");
-  assert.deepEqual(harness.delivered, ["Paste."]);
+  const { delivered } = await deliveredText({ transcript: "paste" });
+  assert.deepEqual(delivered, ["Paste."]);
 });
 
 test("delivery failure holds the complete finished text without retrying delivery", async () => {

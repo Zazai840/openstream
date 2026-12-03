@@ -564,7 +564,7 @@ export default function Settings({ group }: { group: SettingsGroup | null }) {
         <SettingRow
           stacked
           title="Line breaks by app"
-          desc="A spoken “new paragraph” becomes a real line break only in these apps, since a newline can send a half-typed message elsewhere."
+          desc="A paragraph break in a long dictation is inserted only in these apps, since a newline can send a half-typed message elsewhere."
         >
           <BreakSafeAppsSettings />
         </SettingRow>
