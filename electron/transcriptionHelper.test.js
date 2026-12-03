@@ -384,3 +384,44 @@ test("#254: restart() clears a failed state", async () => {
   assert.equal(helper.status(), "starting");
   helper.stop();
 });
+
+// OPEN-6: the helper loads one model per process, so the chosen model is a
+// command-line argument and a change of choice starts a new process.
+test("OPEN-6: the helper starts with the chosen model and switching restarts it", () => {
+  const launches = [];
+  const helper = createTranscriptionHelper({
+    modelId: "parakeet-v2",
+    spawnProcess: (_bin, args) => {
+      launches.push(args);
+      return fakeProcess();
+    },
+    stderr: captureStream([]),
+  });
+  helper.start();
+  assert.deepEqual(launches, [["--model", "parakeet-v2"]]);
+
+  helper.setModel("parakeet-v2");
+  assert.equal(launches.length, 1);
+
+  helper.setModel("cohere-transcribe");
+  assert.deepEqual(launches[1], ["--model", "cohere-transcribe"]);
+  assert.equal(helper.status(), "starting");
+  assert.throws(() => helper.setModel("whisper"), /unknown transcription model/);
+  helper.stop();
+});
+
+test("OPEN-6: switching while stopped is remembered for the next start", () => {
+  const launches = [];
+  const helper = createTranscriptionHelper({
+    spawnProcess: (_bin, args) => {
+      launches.push(args);
+      return fakeProcess();
+    },
+    stderr: captureStream([]),
+  });
+  helper.setModel("parakeet-unified-en");
+  assert.deepEqual(launches, []);
+  helper.start();
+  assert.deepEqual(launches, [["--model", "parakeet-unified-en"]]);
+  helper.stop();
+});

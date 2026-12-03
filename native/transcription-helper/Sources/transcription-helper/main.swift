@@ -8,6 +8,12 @@ import AudioShaping
 // (electron/transcriptionHelper.js) supervises this process and waits for
 // the {"event":"ready"} line before it lets a dictation through.
 //
+// Launch: transcription-helper [--model <id>]. The id names one of the five
+// models in electron/modelCatalog.js (parakeet-unified-en, parakeet-v2,
+// parakeet-v3, parakeet-tdt-ctc-110m, cohere-transcribe); the default is
+// parakeet-v3. One model is loaded for the process's life, so the app starts
+// a new helper to switch.
+//
 // Protocol
 //   -> {"id":"1","cmd":"transcribe","wav":"<base64 WAV>","lang":"en","terms":["Siobhan"]}
 //   <- {"id":"1","status":"ok","text":"...","ms":312}
@@ -121,23 +127,125 @@ final class NamesBooster: @unchecked Sendable {
 
 // MARK: - Model load
 
-elog("loading Parakeet TDT 0.6b v3 (CoreML / ANE) - the first run downloads the model bundles from Hugging Face, which takes a few minutes")
+// The engine behind the loaded model. Dictation hands it 16 kHz mono samples;
+// a dropped file hands it a path.
+protocol SpeechEngine: Sendable {
+    func transcribe(samples: [Float], language: Language?, terms: [String]) async throws -> String
+    func transcribeFile(url: URL, language: Language?) async throws -> String
+}
 
-let loaded = blocking { () -> Result<AsrManager, Error> in
+// Parakeet TDT (v2, v3, 110M): the engine this helper was built around.
+final class TdtEngine: SpeechEngine {
+    private let asr: AsrManager
+    init(version: AsrModelVersion) async throws {
+        let models = try await AsrModels.downloadAndLoad(version: version)
+        asr = AsrManager(config: .default)
+        try await asr.loadModels(models)
+    }
+
+    func transcribe(samples: [Float], language: Language?, terms: [String]) async throws -> String {
+        // Only this engine gets the names boost, which needs the token
+        // timings that TDT returns.
+        let booster = terms.isEmpty ? nil : boosterLoader.current()
+        var state = TdtDecoderState.make(decoderLayers: await asr.decoderLayerCount)
+        let result = try await asr.transcribe(samples, decoderState: &state, language: language)
+        if let booster {
+            return await booster.boost(text: result.text, result: result, samples: samples, terms: terms)
+        }
+        return result.text
+    }
+
+    func transcribeFile(url: URL, language: Language?) async throws -> String {
+        var state = TdtDecoderState.make(decoderLayers: await asr.decoderLayerCount)
+        return try await asr.transcribe(url, decoderState: &state, language: language).text
+    }
+}
+
+// Parakeet Unified 0.6B (English). Decodes in overlapping 15 s windows, so a
+// long file needs no chunking here.
+final class UnifiedEngine: SpeechEngine {
+    private let manager = UnifiedAsrManager()
+    init() async throws {
+        try await manager.loadModels()
+    }
+
+    func transcribe(samples: [Float], language: Language?, terms: [String]) async throws -> String {
+        try await manager.transcribe(samples)
+    }
+
+    func transcribeFile(url: URL, language: Language?) async throws -> String {
+        try await manager.transcribe(try AudioConverter().resampleAudioFile(url))
+    }
+}
+
+// Cohere Transcribe, q8 CoreML. The language is a required input to the
+// model, so "auto" and languages Cohere lacks fall back to English.
+final class CohereEngine: SpeechEngine {
+    private let pipeline = CoherePipeline()
+    private let models: CoherePipeline.LoadedModels
+
+    init() async throws {
+        let base = try FileManager.default
+            .url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+            .appendingPathComponent("FluidAudio/Models")
+        let target = base.appendingPathComponent("cohere-transcribe/q8")
+        let needed = [
+            ModelNames.CohereTranscribe.encoderCompiledFile,
+            ModelNames.CohereTranscribe.decoderCacheExternalV2CompiledFile,
+            ModelNames.CohereTranscribe.vocab,
+        ]
+        if needed.contains(where: { !FileManager.default.fileExists(atPath: target.appendingPathComponent($0).path) }) {
+            try await ModelHub.download(.cohereTranscribeCoreml, to: base)
+        }
+        models = try await CoherePipeline.loadModels(encoderDir: target, decoderDir: target, vocabDir: target)
+    }
+
+    private func cohereLanguage(_ language: Language?) -> CohereAsrConfig.Language {
+        CohereAsrConfig.Language(rawValue: language?.rawValue ?? "en") ?? .english
+    }
+
+    func transcribe(samples: [Float], language: Language?, terms: [String]) async throws -> String {
+        try await pipeline.transcribeLong(audio: samples, models: models, language: cohereLanguage(language)).text
+    }
+
+    func transcribeFile(url: URL, language: Language?) async throws -> String {
+        try await transcribe(samples: try AudioConverter().resampleAudioFile(url), language: language, terms: [])
+    }
+}
+
+func modelArgument() -> String {
+    let arguments = CommandLine.arguments
+    if let flag = arguments.firstIndex(of: "--model"), flag + 1 < arguments.count {
+        return arguments[flag + 1]
+    }
+    return "parakeet-v3"
+}
+
+let modelId = modelArgument()
+
+elog("loading \(modelId) (CoreML) - the first run downloads the model from Hugging Face, which can take a few minutes")
+
+let loaded = blocking { () -> Result<SpeechEngine, Error> in
     do {
-        let models = try await AsrModels.downloadAndLoad(version: .v3)
-        let manager = AsrManager(config: .default)
-        try await manager.loadModels(models)
-        return .success(manager)
+        switch modelId {
+        case "parakeet-v3": return .success(try await TdtEngine(version: .v3))
+        case "parakeet-v2": return .success(try await TdtEngine(version: .v2))
+        case "parakeet-tdt-ctc-110m": return .success(try await TdtEngine(version: .tdtCtc110m))
+        case "parakeet-unified-en": return .success(try await UnifiedEngine())
+        case "cohere-transcribe": return .success(try await CohereEngine())
+        default:
+            throw NSError(domain: "transcription-helper", code: 1,
+                          userInfo: [NSLocalizedDescriptionKey: "unknown model \"\(modelId)\""])
+        }
     } catch {
         return .failure(error)
     }
 }
 
-let asr: AsrManager
+let engine: SpeechEngine
 switch loaded {
-case .success(let manager):
-    asr = manager
+case .success(let loadedEngine):
+    engine = loadedEngine
 case .failure(let error):
     emit(["event": "error", "message": "\(error)"])
     elog("model load failed: \(error)")
@@ -234,17 +342,10 @@ while let line = readLine(strippingNewline: true) {
             padded = shaped
         }
 
-        let booster = terms.isEmpty ? nil : boosterLoader.current()
         let startedAt = Date()
         let outcome = blocking { () -> Result<String, Error> in
             do {
-                var state = TdtDecoderState.make(decoderLayers: await asr.decoderLayerCount)
-                let result = try await asr.transcribe(padded, decoderState: &state, language: language)
-                var text = result.text
-                if let booster {
-                    text = await booster.boost(text: text, result: result, samples: padded, terms: terms)
-                }
-                return .success(text)
+                return .success(try await engine.transcribe(samples: padded, language: language, terms: terms))
             } catch {
                 return .failure(error)
             }
@@ -280,9 +381,7 @@ while let line = readLine(strippingNewline: true) {
         let startedAt = Date()
         let outcome = blocking { () -> Result<String, Error> in
             do {
-                var state = TdtDecoderState.make(decoderLayers: await asr.decoderLayerCount)
-                let result = try await asr.transcribe(url, decoderState: &state, language: language)
-                return .success(result.text)
+                return .success(try await engine.transcribeFile(url: url, language: language))
             } catch {
                 return .failure(error)
             }

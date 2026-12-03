@@ -14,6 +14,7 @@ const { resourcesRoot } = require("./paths");
 // request/reply pairs.
 
 const { CRASH_LOOP_THRESHOLD } = require("./modelSupervisor");
+const { DEFAULT_MODEL_ID, isModelId } = require("./modelCatalog");
 
 const BIN_PATH = path.join(resourcesRoot(), "bin", "transcription-helper");
 const RESTART_DELAY_MS = 1000;
@@ -60,6 +61,7 @@ function namesList(prompt, names) {
 }
 
 function createTranscriptionHelper({
+  modelId = DEFAULT_MODEL_ID,
   spawnProcess = spawn,
   restartDelayMs = RESTART_DELAY_MS,
   requestTimeoutMs = REQUEST_TIMEOUT_MS,
@@ -74,6 +76,7 @@ function createTranscriptionHelper({
   failureWindowMs = FAILURE_WINDOW_MS,
 } = {}) {
   let child = null;
+  let currentModelId = isModelId(modelId) ? modelId : DEFAULT_MODEL_ID;
   let stopping = false;
   let restartTimer = null;
   let nextId = 1;
@@ -175,7 +178,7 @@ function createTranscriptionHelper({
     if (child) return;
     stopping = false;
     lastStartAt = now();
-    const spawnedChild = spawnProcess(BIN_PATH);
+    const spawnedChild = spawnProcess(BIN_PATH, ["--model", currentModelId]);
     child = spawnedChild;
 
     readline.createInterface({ input: spawnedChild.stdout }).on("line", handleLine);
@@ -216,6 +219,16 @@ function createTranscriptionHelper({
       runningChild.kill();
     }
     resetReadyGate();
+  }
+
+  // OPEN-6: the helper loads one model for its whole life, so a change means
+  // a new process. A helper that is not running just remembers the choice for
+  // its next start (the idle unloader stops it on purpose).
+  function setModel(id) {
+    if (!isModelId(id)) throw new Error(`unknown transcription model "${id}"`);
+    if (id === currentModelId) return;
+    currentModelId = id;
+    if (child) restart();
   }
 
   function isReady() {
@@ -299,7 +312,7 @@ function createTranscriptionHelper({
     start();
   }
 
-  return { start, stop, restart, isReady, whenReady, status, onStatusChange, transcribe, transcribeFile };
+  return { start, stop, restart, setModel, isReady, whenReady, status, onStatusChange, transcribe, transcribeFile };
 }
 
 module.exports = {

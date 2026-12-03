@@ -4,6 +4,7 @@ const { DEFAULT_BREAK_SAFE_BUNDLE_IDS } = require("./breakSafety");
 const { STANDALONE_OPTION_KEY_CODE, isSupportedSingleKeyShortcut } = require("./hotkeyDefinitions");
 const { OVERLAY_POSITIONS, DEFAULT_OVERLAY_POSITION } = require("./overlayPosition");
 const { isSupportedLanguage } = require("./languages");
+const { DEFAULT_MODEL_ID, isModelId } = require("./modelCatalog");
 const { MAX_ENTRIES: DEFAULT_HISTORY_MAX_ENTRIES, DEFAULT_RETENTION_DAYS } = require("./recordingHistoryStore");
 
 // Matches hotkeyHelper.js's standalone Option default and breakSafety.js's
@@ -40,6 +41,9 @@ const DEFAULT_SETTINGS = {
   // #252: transcription input language. "en" (unchanged behaviour), "auto"
   // to let the model detect it, or a specific code from languages.js.
   inputLanguage: "en",
+  // OPEN-6: which transcription model runs (an id from modelCatalog.js). The
+  // default is the model the app used before the choice existed.
+  transcriptionModel: DEFAULT_MODEL_ID,
   // #137: a specific input device's id (from the renderer's
   // enumerateDevices()), or null for the OS default - unchanged behaviour.
   microphoneDeviceId: null,
@@ -73,6 +77,12 @@ function validateOverlayPosition(position) {
 function validateInputLanguage(language) {
   if (typeof language !== "string" || !isSupportedLanguage(language)) {
     throw new Error('inputLanguage must be "auto" or a supported language code');
+  }
+}
+
+function validateTranscriptionModel(id) {
+  if (!isModelId(id)) {
+    throw new Error("transcriptionModel must be the id of a model in the catalog");
   }
 }
 
@@ -348,6 +358,11 @@ function createSettingsStore({ filePath }) {
     return commit({ ...load(), inputLanguage: language });
   }
 
+  function setTranscriptionModel(id) {
+    validateTranscriptionModel(id);
+    return commit({ ...load(), transcriptionModel: id });
+  }
+
   function setMicrophoneDeviceId(deviceId) {
     validateMicrophoneDeviceId(deviceId);
     return commit({ ...load(), microphoneDeviceId: deviceId });
@@ -398,6 +413,7 @@ function createSettingsStore({ filePath }) {
     setSoundCues,
     setOverlayPosition,
     setInputLanguage,
+    setTranscriptionModel,
     setMicrophoneDeviceId,
     setHistoryRetentionDays,
     setHistoryMaxEntries,

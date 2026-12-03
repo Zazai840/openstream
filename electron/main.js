@@ -22,6 +22,8 @@ const { performance } = require("node:perf_hooks");
 const { computeOverlayPosition } = require("./overlayPosition");
 const { LANGUAGE_NAMES } = require("./languages");
 const transcriptionHelper = require("./transcriptionHelper");
+const { adviseModels } = require("./modelAdvisor");
+const { DEFAULT_MODEL_ID, isModelId } = require("./modelCatalog");
 const rewriteModelServer = require("./rewriteModelServer");
 const { ensureModels, modelsMissing } = require("./modelStore");
 const hotkeyHelper = require("./hotkeyHelper");
@@ -1127,6 +1129,22 @@ ipcMain.handle("settings:set-input-language", (event, language) => {
   return settingsStore.setInputLanguage(language);
 });
 
+// OPEN-6: the five models described for this Mac and the current dictation
+// language, with the recommended one marked, plus the one in use.
+ipcMain.handle("models:catalog", async () => {
+  const settings = settingsStore.get();
+  const advice = await adviseModels(settings.inputLanguage, { systemVersion: process.getSystemVersion() });
+  return { ...advice, selectedId: settings.transcriptionModel };
+});
+
+ipcMain.handle("settings:set-transcription-model", (event, id) => {
+  const settings = settingsStore.setTranscriptionModel(id);
+  // The helper loads one model per process, so this restarts it; the first
+  // dictation on a model not yet downloaded waits for the download.
+  transcriptionHelper.setModel(id);
+  return settings;
+});
+
 ipcMain.handle("settings:set-microphone-device", (event, deviceId) => {
   // #137: the store validates; pushMicrophoneDevice (subscribed to
   // settingsStore.onChange in createCaptureWindow) picks the change up and
@@ -1356,6 +1374,8 @@ app.whenReady().then(() => {
   // few seconds so the ~15-20s Metal warm-up isn't competing with
   // everything else macOS is starting.
   const startModelServers = () => {
+    const storedModel = settingsStore.get().transcriptionModel;
+    transcriptionHelper.setModel(isModelId(storedModel) ? storedModel : DEFAULT_MODEL_ID);
     transcriptionHelper.start();
     rewriteModelServer.start();
     // #254: a crash-looping server updates the tray tooltip and nudges the
