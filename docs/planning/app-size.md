@@ -6,7 +6,7 @@
 
 App size is OpenStream's most visible competitive weakness. OpenSuperWhisper's DMG is **11 MB**; ours, after #249 and Tier 0, is **128 MB**, and most of that is still the Electron runtime. To be the obvious choice for a local dictation tool, the download has to feel light.
 
-**Hard guardrail:** transcription accuracy (Parakeet TDT 0.6b v3, since [ADR-0003](../adr/0003-parakeet-for-transcription.md)) and the deterministic cleanup must not regress. The only quality lever genuinely at risk is paragraph-break placement, which is the one thing the resident rewrite model does.
+**Hard guardrail:** transcription accuracy (Parakeet TDT 0.6b v3, since [ADR-0003](../adr/0003-parakeet-for-transcription.md)) and the deterministic cleanup must not regress. The only quality lever genuinely at risk is paragraph-break placement and the light edit of long dictations (ADR-0005), the two things the resident rewrite model does.
 
 ## Where the bytes are (measured, post-#326/#272, arm64 `.app` → DMG, `npm run dist` on real hardware)
 
@@ -42,7 +42,7 @@ The work: port `electron/*.js` — the main process, the IPC surface, the dictat
 
 ### Tier 2 — drop the resident rewrite model (~45 → ~18 MB)
 
-SmolLM2 is ~1 GB on disk and ~1 GB RAM, resident, doing **only** paragraph-break placement for long (3+ sentence) dictations in break-safe apps. Dropping it removes `resources/bin/llama/` (~26 MB) entirely and halves resident RAM.
+The rewrite model (now Qwen3 1.7B, ADR-0005; SmolLM2 when this was written) is ~1 GB on disk and ~1 GB RAM, resident. It places paragraph breaks for long (3+ sentence) dictations in break-safe apps and makes the light edit of dictations of 12+ words, so dropping it also drops the edit. Dropping it removes `resources/bin/llama/` (~26 MB) entirely and halves resident RAM.
 
 Options, in rising quality:
 1. **Deterministic break placement** — a rule (topic-shift heuristic, sentence count). We already have `segmentSentences`. Lower quality; measure how much.

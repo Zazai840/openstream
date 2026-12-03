@@ -247,3 +247,14 @@ test("runOnSplit: false keeps a long run-on as one sentence; the default still s
   assert.match(cleanup(runOn), /\. (And|But|So|Because)\b/);
   assert.doesNotMatch(cleanup(runOn, { runOnSplit: false }), /\. (And|But|So|Because)\b/);
 });
+
+// Intent: a model reply re-cased a term the user's correction already wrote;
+// restoring it must not run the correction again ("next" -> "Next.js").
+test("restoreWrittenForms puts a written form back without re-applying the heard form", () => {
+  const { restoreWrittenForms, applyCorrections } = require("./rules");
+  const entries = [{ heard: "claude", write: "Claude Code" }];
+  const once = applyCorrections("ask claude about it", entries);
+  assert.equal(once, "ask Claude Code about it");
+  assert.equal(restoreWrittenForms("Ask claude code about it", entries), "Ask Claude Code about it");
+  assert.equal(restoreWrittenForms(once, entries), once);
+});

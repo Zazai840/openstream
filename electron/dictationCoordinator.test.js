@@ -989,3 +989,13 @@ test("light edit: user term corrections survive a model that re-cased them", asy
   }).intake.complete(completedWav);
   assert.equal(result.text, "We should ship on monday, because the Zazan tests are still flaky.");
 });
+
+test("light edit: a correction whose written form contains the heard form is not applied twice", async () => {
+  const { lightEdit } = lightEditHarness("We should ship on monday, because the next.js tests are still flaky.");
+  const result = await createIntake({
+    transcript: "we should ship on monday because the next tests are still flaky",
+    corrections: { getEntries: () => [{ heard: "next", write: "Next.js" }] },
+    lightEdit,
+  }).intake.complete(completedWav);
+  assert.equal(result.text, "We should ship on monday, because the Next.js tests are still flaky.");
+});

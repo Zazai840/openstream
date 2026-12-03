@@ -26,10 +26,13 @@ const EXAMPLES = [
   },
 ];
 
-// Prompt + examples + reply must fit llama-server's 2048-token context
-// (rewriteModelServer.js). About 330 prompt tokens leaves room for roughly
-// 700 tokens each way; 350 words is that with margin.
-const MAX_WORDS = 350;
+// Generation runs at about 68 tokens/s (about 17 ms a word) on the Mac this was
+// measured on (a 1.7B Q4_K_M model; evidence/speed-proxy-smollm2.txt), so a
+// reply this long already takes about 4-5 s. Above it the edit is skipped:
+// the wait would be far past the one-second budget for text the rules
+// already made readable. It also keeps prompt + examples + reply inside
+// llama-server's 2048-token context (rewriteModelServer.js).
+const MAX_WORDS = 200;
 
 function words(text) {
   return text
@@ -80,10 +83,11 @@ function createLightEditHttpAdapter(options) {
   const {
     chatCompletionsUrl,
     fetchImpl = fetch,
-    // A flat floor plus a per-word allowance: generation time grows with the
-    // reply, and a flat limit would abort every long dictation.
+    // A flat floor (the ~330-token prompt takes about 0.5 s to read) plus a
+    // per-word allowance of roughly 1.5x the measured 17 ms a word: a flat
+    // limit would abort every long dictation.
     baseTimeoutMs = 1500,
-    perWordTimeoutMs = 10,
+    perWordTimeoutMs = 30,
     // Same reason as breakPlacementHttpAdapter: AbortSignal.timeout's
     // unref'd timer trips node --test on Node 22.
     timeoutSignal = (ms) => AbortSignal.timeout(ms),

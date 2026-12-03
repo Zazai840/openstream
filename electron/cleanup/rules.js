@@ -261,21 +261,38 @@ function applyVocab(text) {
 // at near-misses (that needs the eval corpus, #171, and a different design).
 const CORRECTION_WORD_CHAR = "[\\p{L}\\p{N}_]";
 
+function termPattern(term) {
+  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // Word-boundary guard, but only on a side where the term actually ends in
+  // a word character: "Nabil" won't match inside "Nabila", yet a term like
+  // "C#" still matches with a space right after it.
+  const lead = new RegExp(`^${CORRECTION_WORD_CHAR}`, "u").test(term) ? `(?<!${CORRECTION_WORD_CHAR})` : "";
+  const trail = new RegExp(`${CORRECTION_WORD_CHAR}$`, "u").test(term) ? `(?!${CORRECTION_WORD_CHAR})` : "";
+  return new RegExp(`${lead}${escaped}${trail}`, "giu");
+}
+
 function applyCorrections(text, corrections) {
   if (!Array.isArray(corrections)) return text;
   for (const entry of corrections) {
     const heard = typeof entry?.heard === "string" ? entry.heard.trim() : "";
     const write = typeof entry?.write === "string" ? entry.write : "";
     if (!heard) continue;
-    const escaped = heard.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    // Word-boundary guard, but only on a side where `heard` actually ends in
-    // a word character: "Nabil" won't match inside "Nabila", yet a term like
-    // "C#" still matches with a space right after it.
-    const lead = new RegExp(`^${CORRECTION_WORD_CHAR}`, "u").test(heard) ? `(?<!${CORRECTION_WORD_CHAR})` : "";
-    const trail = new RegExp(`${CORRECTION_WORD_CHAR}$`, "u").test(heard) ? `(?!${CORRECTION_WORD_CHAR})` : "";
-    const pattern = new RegExp(`${lead}${escaped}${trail}`, "giu");
     // A function replacement so a `$` in the user's text stays literal.
-    text = text.replace(pattern, () => write);
+    text = text.replace(termPattern(heard), () => write);
+  }
+  return text;
+}
+
+// For text that already had applyCorrections run and was then re-cased by a
+// model: puts each written form back exactly as the user typed it. It never
+// matches on the heard form, so a correction whose written form contains its
+// heard form ("next" -> "Next.js") cannot apply twice.
+function restoreWrittenForms(text, corrections) {
+  if (!Array.isArray(corrections)) return text;
+  for (const entry of corrections) {
+    const write = typeof entry?.write === "string" ? entry.write.trim() : "";
+    if (!write) continue;
+    text = text.replace(termPattern(write), () => write);
   }
   return text;
 }
@@ -297,11 +314,13 @@ function capitalise(text) {
 
 // The casing and punctuation tail of cleanup(), shared with the light edit:
 // a model's reply is re-finished the same way rules text is, so macOS or a
-// user correction survives a model that re-cased it.
-function finish(text, { oneLineBox = false, corrections } = {}) {
+// user correction's casing survives a model that re-cased it. A reply passes
+// restoreCorrections, not corrections: the rules text already had them applied.
+function finish(text, { oneLineBox = false, corrections, restoreCorrections } = {}) {
   text = capitalise(text);
   text = applyVocab(text);
   text = applyCorrections(text, corrections);
+  text = restoreWrittenForms(text, restoreCorrections);
   text = oneLineBox ? text.replace(/\.\s*$/, "").replace(/\s+$/, "") : terminalPunct(text);
   text = text.replace(/ {2,}/g, " ");
   return text.trim();
@@ -377,6 +396,7 @@ module.exports = {
   segmentSentences,
   applyVocab,
   applyCorrections,
+  restoreWrittenForms,
   capitalise,
   terminalPunct,
   finish,
