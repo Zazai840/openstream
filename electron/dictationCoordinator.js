@@ -218,7 +218,7 @@ function createDictationIntake(options) {
           original = finishedText;
           finishedText = finish(reply, {
             oneLineBox: treatAsOneLine,
-            corrections: correctionEntries,
+            restoreCorrections: correctionEntries,
           });
         } else {
           emitDiagnostic("lightEdit.rejected", verdict.reason);
