@@ -42,7 +42,7 @@ git clone https://github.com/Nabzx/openstream.git
 cd openstream && ./install.sh
 ```
 
-You need Apple Silicon, macOS 14 or newer, Node 22.12+ and the Xcode command line tools; the script checks all of these first and says what is missing (`./install.sh --check` only does that). The first run compiles three Swift helpers, so it takes a few minutes. The models are not part of the build: the app downloads the transcription model (about 470 MB) and the rewrite model (about 1 GB) the first time you open it.
+You need Apple Silicon, macOS 14 or newer, Node 22.12+ and the Xcode command line tools; the script checks all of these first and says what is missing (`./install.sh --check` only does that). The first run compiles three Swift helpers, so it takes a few minutes. The models are not part of the build: the app downloads the transcription model (about 470 MB) and the rewrite model (about 1 GB) the first time you open it, and a small names-boost model (about 100 MB) the first time you dictate with names to recognise.
 
 To update, pull and run `./install.sh` again. For development, `npm install && npm start` runs it straight from the checkout instead.
 
