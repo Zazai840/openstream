@@ -159,8 +159,7 @@ body[data-state="held"] .overlay {
   transition: opacity 180ms ease, filter 180ms ease;
 }
 .layer--word { opacity: 0; filter: blur(2px); }
-body[data-state="recording"] .layer--bars,
-body[data-state="idle"] .layer--bars { opacity: 1; filter: none; }
+body[data-state="recording"] .layer--bars { opacity: 1; filter: none; }
 body[data-state="transcribing"] .layer--bars,
 body[data-state="editing"] .layer--bars,
 body[data-state="edit-message"] .layer--bars { opacity: 0; filter: blur(2px); }
@@ -212,7 +211,9 @@ body[data-state="transcribing"] [data-status] {
 .cancel {
   position: absolute;
   top: 50%;
-  right: 8px;
+  /* Outside the swelling strip so it never moves off the hit box in
+     overlayHover.js; 7px + the 1px border = its 8px inset from the window. */
+  right: 7px;
   width: 18px;
   height: 18px;
   padding: 0;
