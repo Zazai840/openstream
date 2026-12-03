@@ -41,8 +41,14 @@ function createPermissionWatcher({
     return reading;
   }
 
+  // Each loop remembers the generation it was started in. start, stop and
+  // wake bump it, so a loop that is mid-reading when one of them happens ends
+  // quietly instead of rescheduling beside its replacement.
+  let generation = 0;
+
   function schedule(delay) {
     if (!running) return;
+    const mine = generation;
     timer = setTimer(async () => {
       timer = null;
       let verdict = null;
@@ -51,6 +57,7 @@ function createPermissionWatcher({
       } catch (error) {
         console.error("[permissions] watch failed:", error);
       }
+      if (mine !== generation) return;
       schedule(!verdict || wantsFast(verdict) ? fastMs : slowMs);
     }, delay);
   }
@@ -59,10 +66,12 @@ function createPermissionWatcher({
     start() {
       if (running) return;
       running = true;
+      generation += 1;
       schedule(0);
     },
     stop() {
       running = false;
+      generation += 1;
       if (timer) clearTimer(timer);
       timer = null;
     },
@@ -72,6 +81,7 @@ function createPermissionWatcher({
     // that depended on state that just changed (the window opening) applies now.
     wake() {
       if (!running) return;
+      generation += 1;
       if (timer) clearTimer(timer);
       timer = null;
       schedule(0);

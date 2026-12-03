@@ -176,3 +176,31 @@ test("wake replaces a pending slow wait with an immediate poll", async () => {
   watcher.wake();
   assert.deepEqual(timers.scheduled.map((t) => t.ms), [0]);
 });
+
+// Intent: OPEN-27 review - opening the window while a probe is in flight must
+// not leave two polling loops, each starting a helper process every second.
+test("wake while a reading is in flight leaves exactly one loop scheduled once the reading ends", async () => {
+  const timers = fakeTimers();
+  let release;
+  let calls = 0;
+  const watcher = createPermissionWatcher({
+    check: () => {
+      calls += 1;
+      return calls === 1 ? new Promise((r) => (release = () => r(verdict(false)))) : Promise.resolve(verdict(false));
+    },
+    onChange: () => {},
+    fastMs: 1000,
+    setTimer: timers.setTimer,
+    clearTimer: timers.clearTimer,
+  });
+  watcher.start();
+  const firstTick = timers.fire();
+  await new Promise((r) => setImmediate(r));
+  watcher.wake();
+  release();
+  await firstTick;
+
+  assert.deepEqual(timers.scheduled.map((t) => t.ms), [0]);
+  await timers.fire();
+  assert.deepEqual(timers.scheduled.map((t) => t.ms), [1000]);
+});
