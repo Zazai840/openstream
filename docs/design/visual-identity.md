@@ -2,6 +2,33 @@
 
 *Direction for the app, the overlay, the icons, and the landing page.*
 
+> **Update, December 2026: the app window and push-to-talk overlay now use the Paper theme.** This section is current for those two surfaces. Where the rest of this file describes blue glass, vibrancy, the brand blue `#8FC4FF`, glow, or "dark only, no light variant" for the window or overlay, the Paper theme replaces it. The icon, menu-bar icons, landing page and installer art still use blue glass until a later recolouring change.
+
+## Paper theme (window and overlay)
+
+Warm paper, ink-blue accent, New York serif headings. Calm to read transcripts in, and deliberately not a developer-tool look. The maintainer picked it from four proposals (Clear glass, Native, Studio, Paper) and chose to follow the Mac's light/dark setting. Layout, wording and behaviour are unchanged; this pass changes colour, type, material, spacing and motion only.
+
+- **Appearance:** follows macOS through `prefers-color-scheme` (`color-scheme: light dark`). `nativeTheme.themeSource` stays `"system"`. `electron/main.js` repaints the window ground when the Mac switches, and never shows or focuses the window to do so.
+- **Material:** solid. No vibrancy, no `backdrop-filter`, no gradients, no glows, no drop shadows in the window. Depth is a 1px line. The overlay window is transparent only so its rounded corners show; its panel is solid.
+- **Colour roles** (`:root` in `src/index.css`; the overlay repeats the subset it uses in `electron/overlay/overlay.css` and must be kept in step). No raw colour appears outside those blocks.
+
+| Role | Light | Dark | Use |
+|---|---|---|---|
+| `--ground` | `#F4F1EA` | `#181715` | window |
+| `--surface` | `#FBF9F4` | `#211F1C` | cards, toolbar, overlay panel |
+| `--inset` | `#ECE7DC` | `#121110` | fields, keycaps, pills, tiles |
+| `--line` / `--line-hi` | `#D9D2C2` / `#8F8672` | `#34312B` / `#7C7567` | hairlines / control edges |
+| `--fg-hi` / `--fg` | `#1C1913` / `#2B2822` | `#F6F2E9` / `#E4DFD2` | headings / body |
+| `--muted` / `--faint` | `#5A5448` / `#675F50` | `#B8B1A2` / `#A39C8C` | secondary / small labels |
+| `--acc`, `--btn`, `--live` | `#2B4C8C` | `#9DB4E8` | links, primary button, recording signal |
+| `--ok` / `--wait` / `--err` | `#2F6B3F` / `#7F5400` / `#B0301C` | `#8CC49A` / `#E3B764` / `#F29682` | ready, starting, error (each with a `-tint` pill ground) |
+
+- **Contrast:** every text role is at least 4.5:1 on ground, surface and inset in both appearances (lowest: faint on inset, light, 5.1:1; error pill, light, 4.8:1). Control edges are at least 3:1 against the surface they sit on. State is never colour alone: pills keep their words.
+- **Type:** system sans at 13px; sizes 11, 12, 13, 15 and 21px. Headings (`h1`, group and setting names, drop-zone title, overlay error title) use `--font-head` (`ui-serif`, New York on macOS). JetBrains Mono stays for keys, commands and held text. Numerals are tabular.
+- **Spacing:** a 4px scale (4, 8, 12, 16, 20, 24, 32).
+- **Motion:** ease-out `cubic-bezier(0.23, 1, 0.32, 1)`; button press scales to 0.97 over 120ms; nothing over 300ms; no entrance animation on the overlay. Reduce Motion drops the press scale and the recording-mark fade.
+- **Accessibility settings:** Increase Contrast (`prefers-contrast: more`) raises muted/faint text to body text and hairlines to control edges. Reduce Transparency needs no fallback because nothing is translucent.
+
 ## History
 
 This identity has moved twice. Phase 4's window pass (#242) gave the app a macOS-native look. The launch rebrand (#276, #278–#282) then committed to **terminal / phosphor** — Space Mono, phosphor green on near-black, hard edges, a scanline. Days later (#300, August 2026) the direction changed again to **blue glass**: the terminal structure stays, but the green rotates to blue, the geometry softens, the font changes, and the push-to-talk overlay becomes a real macOS glass panel. This doc describes the blue-glass identity as shipped; the earlier passes are in the git history.
@@ -111,6 +138,8 @@ Structure: a 100vh hero with the looping demo terminal (which now shows the brea
 Can't theme the OS chrome. Copy matches the voice: tray tooltip `openstream — idle` / `openstream — listening`, menu items lowercase.
 
 ## Decisions
+
+- **2026-12: Paper theme for the window and overlay**, following the Mac's light/dark setting. Replaces blue glass (#300, #350, #358) and the dark-only rule for those surfaces; the brand blue, icon, site and installer art are recoloured in a separate later change. Chosen by the maintainer from four prototypes.
 
 - **Reference direction**: *(Aug 30 2026)* blue glass — calm, luminous, soft-cornered. Supersedes the terminal / phosphor direction settled two weeks earlier, which itself superseded the macOS-native look. Each pivot was the maintainer's call, made against prototypes.
 - **Colour** *(current, #350)*: `#8FC4FF` soft blue accent, white text, navy `#0A1420` fallback ground. `#52E6D6` aqua for pending state only. One red `#FF6B54` for genuine errors. No second bright hue. **Dark-only** — no light variant. (Was `#7FCBFF` on `#14335F` before Liquid.)

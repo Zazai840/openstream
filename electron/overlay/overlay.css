@@ -1,9 +1,8 @@
-/* Push-to-talk overlay - the "Liquid" blue glass, matching the app
-   window (src/index.css) since #358. Its own file, its own CSP
-   (default-src 'self'; style-src 'self'). The UI runs on the system
-   sans (no bundling, always present); the bundled JetBrains Mono is
-   kept for the held text only - the one place literal characters
-   matter. */
+/* Push-to-talk overlay - the Paper theme, matching the app window
+   (src/index.css). A solid panel with a 1px line; the window itself is
+   transparent only so the rounded corners show. Its own file, its own CSP
+   (default-src 'self'; style-src 'self'). No entrance animation: the
+   overlay appears on every dictation. */
 
 @font-face {
   font-family: "JetBrains Mono";
@@ -14,28 +13,53 @@
 }
 
 :root {
-  color-scheme: dark;
+  color-scheme: light dark;
 
   --font-ui: system-ui, -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif;
+  --font-head: ui-serif, "New York", Georgia, serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
   font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
 
-  --screen: rgba(255, 255, 255, 0.09);
-  --screen-2: rgba(255, 255, 255, 0.06);
-  --rim: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -1px 0 rgba(255, 255, 255, 0.06);
-  --acc: #8FC4FF;
-  --acc-2: #52E6D6;
-  --err: #FF7A63;
-  --fg: #EAF2FF;
-  --fg-hi: #FFFFFF;
-  --muted: #C2D2E6;
-  --faint: #93A6BF;
-  --line: rgba(255, 255, 255, 0.12);
-  --line-hi: rgba(255, 255, 255, 0.22);
-  --glow: rgba(143, 196, 255, 0.5);
-  --shadow-text: 0 1px 3px rgba(0, 0, 0, 0.45);
+  /* Same colour roles as the window (src/index.css); keep them in step. */
+  --surface: #FBF9F4;
+  --inset: #ECE7DC;
+  --line-hi: #8F8672;
+  --fg: #2B2822;
+  --fg-hi: #1C1913;
+  --muted: #5A5448;
+  --faint: #675F50;
+  --acc: #2B4C8C;
+  --btn: #2B4C8C;
+  --on-btn: #FFFFFF;
+  --live: #2B4C8C;
+  --err: #B0301C;
+  --hover: rgba(28, 25, 19, 0.05);
   --r: 10px;
   --r-sm: 7px;
+  --ease: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #211F1C;
+    --inset: #121110;
+    --line-hi: #7C7567;
+    --fg: #E4DFD2;
+    --fg-hi: #F6F2E9;
+    --muted: #B8B1A2;
+    --faint: #A39C8C;
+    --acc: #9DB4E8;
+    --btn: #9DB4E8;
+    --on-btn: #12182A;
+    --live: #9DB4E8;
+    --err: #F29682;
+    --hover: rgba(246, 242, 233, 0.06);
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root { --muted: var(--fg); --faint: var(--fg); }
 }
 
 html,
@@ -49,13 +73,6 @@ body {
   display: flex;
 }
 
-/* The overlay window carries a native macOS "hud" vibrancy material (see
-   createOverlayWindow: vibrancy + roundedCorners + hasShadow). This is
-   the same near-clear film the app cards use: a bright low-opacity
-   layer, low blur, a refracting rim, one soft drop shadow for the float.
-   The window is rounded and sized to the panel, so the panel fills it
-   with a matching radius. Reduce Transparency users get the OS-flattened
-   material plus this film, which stays legible. */
 .overlay {
   box-sizing: border-box;
   position: relative;
@@ -65,11 +82,8 @@ body {
   overflow: hidden;
   border-radius: 13px;
   color: var(--fg);
-  background: var(--screen);
-  -webkit-backdrop-filter: blur(8px) saturate(1.7);
-  backdrop-filter: blur(8px) saturate(1.7);
+  background: var(--surface);
   border: 1px solid var(--line-hi);
-  box-shadow: var(--rim), 0 10px 30px -8px rgba(0, 0, 0, 0.45);
   font-size: 13px;
 }
 
@@ -88,7 +102,6 @@ body {
   color: var(--fg-hi);
   font-weight: 600;
   letter-spacing: -0.01em;
-  text-shadow: var(--shadow-text);
 }
 
 .waveform {
@@ -104,11 +117,10 @@ body {
   width: 3.5px;
   height: 100%;
   border-radius: 2px;
-  background: var(--acc);
-  box-shadow: 0 0 8px var(--glow);
+  background: var(--live);
   transform: scaleY(var(--level, 0.4));
   transform-origin: center;
-  transition: transform 90ms ease-out;
+  transition: transform 90ms var(--ease);
 }
 
 /* --- held-result panel: an error block --- */
@@ -117,19 +129,19 @@ body {
   display: none;
   flex-direction: column;
   flex: 1;
-  padding: 13px 16px 15px;
+  padding: 12px 16px 16px;
 }
 
 .held-result h1 {
-  margin: 0 0 3px;
-  font-size: 12.5px;
-  font-weight: 700;
+  margin: 0 0 4px;
+  font-family: var(--font-head);
+  font-size: 15px;
+  font-weight: 600;
   color: var(--err);
-  text-shadow: var(--shadow-text);
 }
 
 .held-result p {
-  margin: 0 0 10px;
+  margin: 0 0 12px;
   font-size: 12px;
   color: var(--muted);
 }
@@ -141,12 +153,11 @@ body {
   max-height: 160px;
   margin: 0;
   overflow: auto;
-  padding: 9px 11px;
+  padding: 8px 12px;
   border-radius: var(--r-sm);
   color: var(--fg-hi);
-  background: var(--screen-2);
+  background: var(--inset);
   border: 1px solid var(--line-hi);
-  box-shadow: var(--rim);
   font: 12px/1.5 var(--font-mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -165,23 +176,23 @@ button {
   padding: 0 13px;
   border-radius: var(--r-sm);
   color: var(--acc);
-  background: var(--screen-2);
+  background: var(--inset);
   border: 1px solid var(--line-hi);
-  box-shadow: var(--rim);
   font: inherit;
   font-size: 12px;
   cursor: pointer;
 }
 button:hover {
-  background: var(--acc);
-  color: #06162c;
-  border-color: var(--acc);
+  background: var(--btn);
+  color: var(--on-btn);
+  border-color: var(--btn);
 }
+button:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) { button:active { transform: none; } }
 button.secondary {
   color: var(--muted);
   background: transparent;
   border-color: transparent;
-  box-shadow: none;
 }
 button.secondary:hover {
   background: transparent;
@@ -200,12 +211,10 @@ body[data-state="edit-message"] .waveform { display: none; }
 body[data-state="edit-message"] [data-status] {
   color: var(--fg);
   font-weight: 400;
-  text-shadow: var(--shadow-text);
 }
 
 body[data-state="idle"] .waveform__bar {
   background: var(--faint);
-  box-shadow: none;
   transform: scaleY(0.15);
-  transition: transform 300ms ease-out;
+  transition: transform 300ms var(--ease);
 }

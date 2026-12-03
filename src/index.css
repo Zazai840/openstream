@@ -1,11 +1,9 @@
-/* OpenStream desktop window - blue-glass identity, "Liquid" direction
-   (docs/design/visual-identity.md). System sans, white text, one soft
-   blue accent. Panels are near-clear glass: a bright low-opacity film
-   over the native "hud" vibrancy material (#350; "under-window" was too
-   dark and desaturated for the clear look), low blur, a refracting rim,
-   so the desktop reads through. With Reduce Transparency the whole thing
-   falls back to a solid navy (see the media query near the end). The
-   macOS chrome (traffic lights, hidden-inset title bar) stays. Dark only. */
+/* OpenStream desktop window - the Paper theme (docs/design/visual-identity.md).
+   Warm paper ground, ink-blue accent, New York serif headings, the system
+   sans for everything else. Solid surfaces, depth from 1px lines only: no
+   glass, glows, gradients or drop shadows. Follows the Mac's light/dark
+   setting through prefers-color-scheme. Every raw colour lives in the
+   role blocks below; the rest of the file uses the roles. */
 
 /* The UI and prose run on the system sans (SF Pro on macOS) - a monospace
    chrome reads as a terminal cosplay. JetBrains Mono is kept, still
@@ -21,27 +19,33 @@
   src: url("./fonts/jetbrains-mono.woff2") format("woff2");
 }
 
+/* Colour roles. Light is the base block; dark overrides it. Text pairs
+   are >= 4.5:1 and control edges / live signal >= 3:1 in both. */
 :root {
-  color-scheme: dark;
+  color-scheme: light dark;
 
-  --bg: #0a1420;           /* solid navy - the Reduce-Transparency fallback */
-  --screen: rgba(255, 255, 255, 0.07);     /* panels, cards - a bright film, near-clear glass */
-  --screen-2: rgba(255, 255, 255, 0.055);  /* keycaps, fields, icon tiles, insets */
-  --rim: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -1px 0 rgba(255, 255, 255, 0.06);
-  --acc: #8FC4FF;          /* primary: headings, prompts, live state, primary button */
-  --acc-2: #52E6D6;        /* secondary: pending / secondary state, small tags */
-  --err: #FF6B54;          /* genuine errors only: missing permission, dead server */
-  --fg: #EAF2FF;           /* body text */
-  --fg-hi: #FFFFFF;        /* headings, active labels */
-  --muted: #C2D2E6;        /* captions, disabled */
-  --faint: #93A6BF;        /* labels, dividers-as-text */
-  --line: rgba(255, 255, 255, 0.12);       /* hairlines */
-  --line-hi: rgba(255, 255, 255, 0.22);    /* visible borders */
-  --acc-tint: rgba(143, 196, 255, 0.18);
-  --acc2-tint: rgba(82, 230, 214, 0.16);
-  --err-tint: rgba(255, 107, 84, 0.18);
-  --glow: rgba(143, 196, 255, 0.5);   /* the mark only - see #343 */
-  --shadow-text: 0 1px 3px rgba(0, 0, 0, 0.42);   /* one pass for text over near-clear glass, never stacked */
+  --ground: #F4F1EA;       /* window */
+  --surface: #FBF9F4;      /* cards, panels */
+  --inset: #ECE7DC;        /* fields, keycaps, tiles, insets */
+  --line: #D9D2C2;         /* hairlines between rows */
+  --line-hi: #8F8672;      /* control edges, visible borders (>= 3:1) */
+  --fg: #2B2822;           /* body text */
+  --fg-hi: #1C1913;        /* headings, active labels */
+  --muted: #5A5448;        /* captions, secondary text */
+  --faint: #675F50;        /* small labels, empty-state text */
+  --acc: #2B4C8C;          /* ink blue: links, live state, focus */
+  --btn: #2B4C8C;          /* primary button fill */
+  --on-btn: #FFFFFF;
+  --live: #2B4C8C;         /* the recording signal */
+  --ok: #2F6B3F;
+  --wait: #7F5400;
+  --err: #B0301C;
+  --acc-tint: #DDE5F3;
+  --ok-tint: #DCEBDD;
+  --wait-tint: #F1E4C6;
+  --err-tint: #F6DAD3;
+  --hover: rgba(28, 25, 19, 0.05);
+  --switch-off: #6F675A;
 
   --r: 10px;               /* cards, panels, the mark */
   --r-sm: 7px;             /* buttons, fields, keycaps, tabs */
@@ -52,38 +56,59 @@
   --space-4: 16px;
   --space-5: 20px;
   --space-6: 24px;
-  --space-7: 28px;
+  --space-8: 32px;
+
+  --ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --dur-press: 120ms;
+  --dur-ui: 160ms;
 
   --font-ui: system-ui, -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif;
+  --font-head: ui-serif, "New York", Georgia, serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
 
   font-family: var(--font-ui);
-  font-size: 13.5px;
-  line-height: 1.6;
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #181715;
+    --surface: #211F1C;
+    --inset: #121110;
+    --line: #34312B;
+    --line-hi: #7C7567;
+    --fg: #E4DFD2;
+    --fg-hi: #F6F2E9;
+    --muted: #B8B1A2;
+    --faint: #A39C8C;
+    --acc: #9DB4E8;
+    --btn: #9DB4E8;
+    --on-btn: #12182A;
+    --live: #9DB4E8;
+    --ok: #8CC49A;
+    --wait: #E3B764;
+    --err: #F29682;
+    --acc-tint: #25304A;
+    --ok-tint: #22332A;
+    --wait-tint: #3B2F18;
+    --err-tint: #432520;
+    --hover: rgba(246, 242, 233, 0.06);
+    --switch-off: #8A8374;
+  }
 }
 
 * { box-sizing: border-box; }
 
-/* Near-transparent so the native "under-window" vibrancy carries the
-   glass and the desktop reads through. A faint top-down wash keeps text
-   legible near the toolbar. The Reduce-Transparency fallback is the
-   media query at the end of this file, not this rule. */
 body {
   margin: 0;
-  background: linear-gradient(180deg, rgba(12, 20, 34, 0.28), rgba(8, 13, 22, 0.34));
+  background: var(--ground);
   color: var(--fg);
   -webkit-font-smoothing: antialiased;
 }
 
 button { font: inherit; }
-
-/* Text sits over a translucent panel over the desktop - a hairline shadow
-   keeps it readable when the wallpaper behind is bright or busy. */
-.hero h1, .hero p, .group > h2, .group-desc, .row-label, .row-label small,
-.card-label, .perm-item__title, .perm-item__why, .cmd-say, .cmd-becomes,
-.hint, .setting h2, .setting-guidance, .setup-item__head, .empty {
-  text-shadow: var(--shadow-text);
-}
 
 :focus-visible {
   outline: 2px solid var(--acc);
@@ -105,11 +130,8 @@ button { font: inherit; }
   align-items: center;
   justify-content: center;
   padding: 0 var(--space-4) 0 92px; /* room for the inset traffic lights */
-  background: rgba(255, 255, 255, 0.05);
-  -webkit-backdrop-filter: blur(12px) saturate(1.6);
-  backdrop-filter: blur(12px) saturate(1.6);
-  border-bottom: 1px solid var(--line-hi);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
   -webkit-app-region: drag;
 }
 
@@ -130,28 +152,29 @@ button { font: inherit; }
   gap: 2px;
   padding: 2px;
   border-radius: var(--r-sm);
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--inset);
   -webkit-app-region: no-drag;
 }
 
 .segmented__item {
   height: 26px;
-  padding: 0 14px;
+  padding: 0 12px;
   border: 0;
   border-radius: 6px;
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
   cursor: default;
-  transition: color 0.1s ease, background 0.1s ease;
+  transition: color var(--dur-press) var(--ease), background var(--dur-press) var(--ease);
 }
 
 .segmented__item:hover:not([aria-selected="true"]) { color: var(--fg); }
 
 .segmented__item[aria-selected="true"] {
   color: var(--fg-hi);
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line-hi);
 }
 
 /* On a narrow window the wordmark would crowd the centred control. */
@@ -162,7 +185,7 @@ button { font: inherit; }
 .page {
   flex: 1;
   overflow: auto;
-  padding: var(--space-7);
+  padding: var(--space-8);
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
@@ -171,19 +194,16 @@ button { font: inherit; }
 /* --- building blocks --- */
 
 .card {
-  background: var(--screen);
-  -webkit-backdrop-filter: blur(8px) saturate(1.7);
-  backdrop-filter: blur(8px) saturate(1.7);
+  background: var(--surface);
   border: 1px solid var(--line-hi);
   border-radius: var(--r);
-  box-shadow: var(--rim);
   overflow: hidden;
 }
 
 /* A quiet section header for a grouped list, not an accent banner. */
 .card-label {
-  padding: 12px 15px 7px;
-  font-size: 10.5px;
+  padding: 12px 16px 8px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -193,8 +213,8 @@ button { font: inherit; }
 .row {
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 13px 16px;
+  gap: 12px;
+  padding: 12px 16px;
   border-top: 1px solid var(--line);
   min-height: 48px;
 }
@@ -210,13 +230,13 @@ button { font: inherit; }
   text-align: left;
   cursor: default;
 }
-.row--disclosure:hover { background: rgba(255, 255, 255, 0.04); }
+.row--disclosure:hover { background: var(--hover); }
 
 .disclosure-chevron {
   width: 13px;
   height: 13px;
   color: var(--muted);
-  transition: transform 0.15s ease;
+  transition: transform var(--dur-ui) var(--ease);
 }
 .row--disclosure[aria-expanded="true"] .disclosure-chevron { transform: rotate(180deg); }
 
@@ -227,11 +247,11 @@ button { font: inherit; }
   color: var(--muted);
 }
 
-.row-label { flex: 1; color: var(--fg-hi); text-shadow: var(--shadow-text); }
+.row-label { flex: 1; color: var(--fg-hi); }
 
 .row-label small {
   display: block;
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--muted);
   margin-top: 1px;
 }
@@ -244,8 +264,9 @@ button { font: inherit; }
 
 .group > h2 {
   margin: 0 1px;
-  font-size: 13px;
-  font-weight: 700;
+  font-family: var(--font-head);
+  font-size: 15px;
+  font-weight: 600;
   color: var(--fg-hi);
 }
 
@@ -260,7 +281,7 @@ button { font: inherit; }
    its place here; everywhere else the UI is sans. Ligatures off. */
 .mono {
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 11px;
   font-feature-settings: "liga" 0, "calt" 0;
 }
 
@@ -271,28 +292,28 @@ button { font: inherit; }
   padding: 0 16px;
   border: 1px solid var(--line-hi);
   border-radius: var(--r-sm);
-  background: var(--screen-2);
-  box-shadow: var(--rim);
+  background: var(--inset);
   color: var(--acc);
   font-size: 12px;
   cursor: default;
-  transition: background 0.1s ease, color 0.1s ease;
+  transition: background var(--dur-press) var(--ease), color var(--dur-press) var(--ease), transform var(--dur-press) var(--ease);
 }
+.btn:active:not(:disabled),
+.setting button:active:not(:disabled) { transform: scale(0.97); }
 .btn:hover:not(:disabled) {
   background: var(--acc);
-  color: #05152c;
+  color: var(--on-btn);
   border-color: var(--acc);
 }
 .btn:disabled { opacity: 0.4; }
 
 .btn--primary {
-  background: linear-gradient(180deg, #6cc0ff, #3f97e8);
-  color: #05152c;
-  border-color: #7cc8ff;
-  font-weight: 700;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 2px 8px -3px rgba(0, 0, 0, 0.45);
+  background: var(--btn);
+  color: var(--on-btn);
+  border-color: var(--btn);
+  font-weight: 600;
 }
-.btn--primary:hover:not(:disabled) { background: linear-gradient(180deg, #7cc8ff, #4aa2f0); }
+.btn--primary:hover:not(:disabled) { background: var(--btn); opacity: 0.88; }
 
 .btn--ghost {
   border-color: transparent;
@@ -328,8 +349,7 @@ button { font: inherit; }
   padding: 0 12px;
   border: 1px solid var(--line-hi);
   border-radius: var(--r-sm);
-  background: var(--screen-2);
-  box-shadow: var(--rim);
+  background: var(--inset);
   color: var(--fg-hi);
   font: inherit;
   font-size: 12px;
@@ -363,8 +383,7 @@ select.field option { color: initial; }
   padding: 0 8px 0 12px;
   border: 1px solid var(--line-hi);
   border-radius: var(--r-sm);
-  background: var(--screen-2);
-  box-shadow: var(--rim);
+  background: var(--inset);
   color: var(--fg);
   font-size: 12px;
 }
@@ -377,10 +396,10 @@ select.field option { color: initial; }
   border: 1px solid var(--line-hi);
   border-radius: 999px;
   padding: 0;
-  background: var(--screen-2);
+  background: var(--inset);
   position: relative;
   cursor: default;
-  transition: border-color 0.14s ease, background 0.14s ease;
+  transition: border-color var(--dur-ui) var(--ease), background var(--dur-ui) var(--ease);
 }
 .switch::after {
   content: "";
@@ -390,16 +409,16 @@ select.field option { color: initial; }
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: var(--muted);
-  transition: left 0.14s ease, background 0.14s ease;
+  background: var(--switch-off);
+  transition: left var(--dur-ui) var(--ease), background var(--dur-ui) var(--ease);
 }
 .switch[aria-checked="true"] {
-  background: rgba(143, 196, 255, 0.4);
-  border-color: var(--acc);
+  background: var(--btn);
+  border-color: var(--btn);
 }
 .switch[aria-checked="true"]::after {
   left: 22px;
-  background: #fff;
+  background: var(--on-btn);
 }
 
 .keys { display: inline-flex; align-items: center; gap: 4px; }
@@ -411,13 +430,12 @@ select.field option { color: initial; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--screen-2);
+  background: var(--inset);
   border: 1px solid var(--line-hi);
   border-radius: var(--r-sm);
   color: var(--fg-hi);
   font-family: var(--font-mono);
-  font-size: 11.5px;
-  box-shadow: var(--rim);
+  font-size: 11px;
 }
 
 /* --- status pills --- */
@@ -428,72 +446,74 @@ select.field option { color: initial; }
   gap: 4px;
   padding: 3px 10px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--inset);
   color: var(--muted);
   font-size: 11px;
   letter-spacing: 0.01em;
   white-space: nowrap;
 }
 .pill svg { width: 11px; height: 11px; }
-.pill--ok { background: var(--acc-tint); color: var(--acc); }
-.pill--wait { background: var(--acc2-tint); color: var(--acc-2); }
+.pill--ok { background: var(--ok-tint); color: var(--ok); }
+.pill--wait { background: var(--wait-tint); color: var(--wait); }
 .pill--err { background: var(--err-tint); color: var(--err); }
-.pill--muted { background: rgba(255, 255, 255, 0.06); color: var(--muted); }
+.pill--muted { background: var(--inset); color: var(--muted); }
 
 /* --- home --- */
 
 .hero {
   display: flex;
   align-items: flex-start;
-  gap: 14px;
+  gap: 12px;
   padding: 4px 2px 0;
 }
 
 .hero h1 {
   margin: 0;
-  font-size: 19px;
-  font-weight: 700;
-  letter-spacing: -0.015em;
+  font-family: var(--font-head);
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   color: var(--fg-hi);
-  text-shadow: var(--shadow-text);
 }
 
 .hero p {
-  margin: 5px 0 0;
+  margin: 4px 0 0;
   color: var(--muted);
   max-width: 56ch;
 }
 .hero p .keys { margin: 0 1px; }
 
-/* the mark: a small solid glass tile with the stream glyph. The old
-   glowing ring suited the frosted look; the clear material wants an
-   edge light and one tight halo, not a bloom (#352). */
+/* the mark: a solid tile with the stream glyph; the live state is shown by
+   the ink colour and a slow fade, never a halo. */
 .mark {
   width: 32px;
   height: 32px;
   flex: 0 0 32px;
   margin-top: 2px;
-  border: 1px solid rgba(255, 255, 255, 0.45);
+  border: 1px solid var(--line-hi);
   border-radius: 9px;
   display: grid;
   place-items: center;
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--surface);
   color: var(--acc);
-  box-shadow: var(--rim), 0 0 18px -7px var(--glow);
 }
 .mark svg { width: 18px; height: 18px; }
 
 .mark--attention {
-  border-color: rgba(255, 175, 160, 0.5);
+  border-color: var(--err);
   background: var(--err-tint);
   color: var(--err);
-  box-shadow: var(--rim);
 }
 
-.mark--recording { animation: mark-pulse 1.7s ease-out infinite; }
+.mark--recording {
+  border-color: var(--live);
+  background: var(--acc-tint);
+  color: var(--live);
+  animation: mark-pulse 1.4s ease-in-out infinite alternate;
+}
 @keyframes mark-pulse {
-  from { box-shadow: var(--rim), 0 0 0 0 var(--acc-tint); }
-  to { box-shadow: var(--rim), 0 0 0 10px transparent; }
+  from { opacity: 1; }
+  to { opacity: 0.55; }
 }
 @media (prefers-reduced-motion: reduce) { .mark--recording { animation: none; } }
 
@@ -502,7 +522,7 @@ select.field option { color: initial; }
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  padding: 22px 14px 26px;
+  padding: 22px 12px 26px;
   color: var(--faint);
   text-align: center;
   font-size: 12px;
@@ -511,12 +531,12 @@ select.field option { color: initial; }
 
 .hint {
   margin: 4px 1px 0;
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--muted);
 }
 
 .tag {
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--faint);
@@ -531,7 +551,7 @@ select.field option { color: initial; }
 /* --- setup page --- */
 
 .setup-item {
-  padding: 14px 16px;
+  padding: 12px 16px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -552,13 +572,13 @@ select.field option { color: initial; }
   height: 8px;
   border: 1px solid var(--line-hi);
   border-radius: 999px;
-  background: var(--screen-2);
+  background: var(--inset);
   overflow: hidden;
 }
 .progress__fill {
   height: 100%;
-  background: linear-gradient(90deg, var(--acc-2), var(--acc));
-  transition: width 0.3s ease;
+  background: var(--acc);
+  transition: width 0.3s var(--ease);
 }
 .progress__fill--indeterminate {
   width: 35%;
@@ -576,7 +596,7 @@ select.field option { color: initial; }
 
 .cmd-group-note {
   margin: 2px 1px 6px;
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--muted);
   max-width: 68ch;
 }
@@ -585,14 +605,14 @@ select.field option { color: initial; }
   display: flex;
   align-items: baseline;
   gap: 10px;
-  padding: 10px 15px;
+  padding: 10px 16px;
   border-top: 1px solid var(--line);
 }
 .cmd-row:first-child { border-top: 0; }
 
-.cmd-say { flex: 0 0 42%; color: var(--fg-hi); font-family: var(--font-mono); font-size: 12.5px; }
+.cmd-say { flex: 0 0 42%; color: var(--fg-hi); font-family: var(--font-mono); font-size: 13px; }
 .cmd-arrow { flex: 0 0 auto; color: var(--faint); }
-.cmd-becomes { flex: 1; color: var(--muted); font-family: var(--font-mono); font-size: 12.5px; }
+.cmd-becomes { flex: 1; color: var(--muted); font-family: var(--font-mono); font-size: 13px; }
 .cmd-becomes.mono { font-size: 12px; color: var(--acc); }
 
 /* --- permissions page --- */
@@ -613,13 +633,10 @@ select.field option { color: initial; }
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  padding: 14px 16px;
-  background: var(--screen);
-  -webkit-backdrop-filter: blur(8px) saturate(1.7);
-  backdrop-filter: blur(8px) saturate(1.7);
+  padding: 12px 16px;
+  background: var(--surface);
   border: 1px solid var(--line-hi);
   border-radius: var(--r);
-  box-shadow: var(--rim);
 }
 .perm-item[data-granted="true"] { opacity: 0.6; }
 
@@ -631,7 +648,7 @@ select.field option { color: initial; }
   border-radius: var(--r-sm);
   display: grid;
   place-items: center;
-  background: var(--screen-2);
+  background: var(--inset);
   color: var(--muted);
 }
 .perm-item[data-granted="true"] .perm-item__icon {
@@ -644,7 +661,7 @@ select.field option { color: initial; }
 .perm-item__title {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   font-weight: 700;
   font-size: 13px;
   color: var(--fg-hi);
@@ -691,7 +708,8 @@ select.field option { color: initial; }
 .setting-item__name,
 .setting h2 {
   margin: 0;
-  font-size: 13.5px;
+  font-family: var(--font-head);
+  font-size: 15px;
   font-weight: 600;
   color: var(--fg-hi);
 }
@@ -699,7 +717,7 @@ select.field option { color: initial; }
 
 .setting-item__desc,
 .setting-guidance {
-  margin: 0 0 9px;
+  margin: 0 0 8px;
   font-size: 12px;
   color: var(--muted);
   max-width: 60ch;
@@ -719,30 +737,29 @@ select.field option { color: initial; }
   order: 3;
   align-self: flex-start;
   margin: 0;
-  padding: 7px 12px;
-  background: var(--screen-2);
+  padding: 8px 12px;
+  background: var(--inset);
   border: 1px solid var(--line-hi);
   border-radius: var(--r-sm);
-  box-shadow: var(--rim);
   font-family: var(--font-mono);
-  font-size: 14px;
-  font-weight: 700;
+  font-size: 15px;
+  font-weight: 600;
   color: var(--acc);
 }
 .setting button {
   order: 4;
   align-self: flex-start;
-  margin-top: 9px;
+  margin-top: 8px;
   height: 32px;
   padding: 0 16px;
   border: 1px solid var(--line-hi);
   border-radius: var(--r-sm);
-  background: var(--screen-2);
+  background: var(--inset);
   color: var(--acc);
   font-size: 12px;
   cursor: default;
 }
-.setting button:hover:not(:disabled) { background: var(--acc); color: #05152c; border-color: var(--acc); }
+.setting button:hover:not(:disabled) { background: var(--acc); color: var(--on-btn); border-color: var(--acc); }
 .setting button:disabled { opacity: 0.4; }
 .setting-error { order: 5; color: var(--err); font-size: 12px; margin: 6px 0 0; }
 
@@ -751,22 +768,22 @@ select.field option { color: initial; }
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-bottom: 9px;
+  margin-bottom: 8px;
 }
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 5px 7px 5px 11px;
+  gap: 8px;
+  padding: 4px 8px 4px 12px;
   font-size: 12px;
   border-radius: var(--r-sm);
-  background: var(--screen-2);
+  background: var(--inset);
   border: 1px solid var(--line-hi);
   color: var(--fg-hi);
 }
 .chip small {
   color: var(--faint);
-  font-size: 10.5px;
+  font-size: 11px;
 }
 .chip button {
   border: 0;
@@ -774,7 +791,7 @@ select.field option { color: initial; }
   color: var(--faint);
   cursor: default;
   padding: 0 2px;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1;
 }
 .chip button:hover { color: var(--err); }
@@ -789,16 +806,16 @@ select.field option { color: initial; }
   display: flex;
   flex-direction: column;
   gap: 4px;
-  margin-bottom: 9px;
+  margin-bottom: 8px;
 }
 .correction-row {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 7px 4px 11px;
+  padding: 4px 8px 4px 12px;
   font-size: 12px;
   border-radius: var(--r-sm);
-  background: var(--screen-2);
+  background: var(--inset);
   border: 1px solid var(--line-hi);
   color: var(--fg-hi);
   align-self: flex-start;
@@ -812,7 +829,7 @@ select.field option { color: initial; }
   cursor: default;
   padding: 0 2px;
   margin-left: 2px;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1;
 }
 .correction-row button:hover { color: var(--err); }
@@ -846,12 +863,12 @@ select.field option { color: initial; }
   flex-direction: column;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-7) var(--space-4);
+  padding: var(--space-8) var(--space-4);
   border: 2px dashed var(--line-hi);
   border-radius: var(--r);
-  background: var(--screen-2);
+  background: var(--inset);
   text-align: center;
-  transition: border-color 0.12s ease, background 0.12s ease;
+  transition: border-color var(--dur-ui) var(--ease), background var(--dur-ui) var(--ease);
 }
 .drop-zone--active {
   border-color: var(--acc);
@@ -866,7 +883,8 @@ select.field option { color: initial; }
 .drop-zone--active .drop-zone__icon { color: var(--acc); }
 .drop-zone__title {
   margin: 0;
-  font-size: 14px;
+  font-family: var(--font-head);
+  font-size: 15px;
   font-weight: 600;
   color: var(--fg-hi);
 }
@@ -878,11 +896,10 @@ select.field option { color: initial; }
 
 .queue-row__name {
   color: var(--fg-hi);
-  text-shadow: var(--shadow-text);
 }
 .queue-row__error {
   display: block;
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--err);
   margin-top: 1px;
 }
@@ -893,29 +910,20 @@ select.field option { color: initial; }
   flex: 0 0 auto;
 }
 
-/* --- Reduce Transparency fallback --------------------------------------
-   The clear glass depends on the vibrancy material and a desktop behind
-   it. When the user turns on Reduce Transparency, macOS flattens the
-   material and the near-clear panels would vanish. Swap the whole thing
-   to a solid navy: opaque panels, an opaque body, no rims, no blur. */
-@media (prefers-reduced-transparency: reduce) {
+
+/* Increase Contrast: stronger edges and text, same palette. */
+@media (prefers-contrast: more) {
   :root {
-    --screen: #17273c;
-    --screen-2: #101d2e;
-    --line: rgba(180, 205, 235, 0.16);
-    --line-hi: rgba(190, 212, 240, 0.3);
-    --rim: none;
-    --shadow-text: none;
+    --line: var(--line-hi);
+    --muted: var(--fg);
+    --faint: var(--fg);
   }
-  body { background: var(--bg); }
-  .toolbar {
-    background: #0d1a29;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    box-shadow: none;
-  }
-  .card, .perm-item {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
+}
+
+/* Reduce Motion keeps fades and drops movement. */
+@media (prefers-reduced-motion: reduce) {
+  .btn:active:not(:disabled),
+  .setting button:active:not(:disabled) { transform: none; }
+  .switch::after { transition: background var(--dur-ui) var(--ease); }
+  .disclosure-chevron { transition: none; }
 }
