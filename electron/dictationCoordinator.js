@@ -275,6 +275,11 @@ function createDictationIntake(options) {
         throw new Error("post-process hook adapter returned a non-string result");
       }
       emitDiagnostic("postProcess.applied", hooked !== finishedText);
+      // The original is the text from before the model edit. If the user's
+      // script then changed the text (a redaction filter, say), keeping the
+      // original would bypass the script on disk and on the clipboard.
+      
+      if (hooked !== finishedText) original = undefined;
       finishedText = hooked;
     } catch (error) {
       emitDiagnostic("postProcess.failure", errorMessage(error));

@@ -999,3 +999,19 @@ test("light edit: a correction whose written form contains the heard form is not
   }).intake.complete(completedWav);
   assert.equal(result.text, "We should ship on monday, because the Next.js tests are still flaky.");
 });
+
+test("light edit: no original is kept when the post-process script changed the text", async () => {
+  const { lightEdit } = lightEditHarness("We should probably ship on Monday, because the tests are still flaky.");
+  const changed = createIntake({
+    transcript: TWELVE_WORDS,
+    lightEdit,
+    postProcess: { run: async (text) => text.replace("Monday", "[redacted]") },
+  });
+  const result = await changed.intake.complete(completedWav);
+  assert.equal(result.text, "We should probably ship on [redacted], because the tests are still flaky.");
+  assert.equal(result.original, undefined);
+
+  const unchanged = createIntake({ transcript: TWELVE_WORDS, lightEdit, postProcess: { run: async (text) => text } });
+  const kept = await unchanged.intake.complete(completedWav);
+  assert.equal(kept.original, "We should probably ship on monday because the tests are still flaky.");
+});
