@@ -1,0 +1,71 @@
+{
+  "source": "LibriSpeech dev-clean (http://www.openslr.org/12), CC BY 4.0",
+  "clips": [
+    {
+      "id": "84-121123-0000",
+      "kind": "short",
+      "durationSeconds": 2.09,
+      "text": "go do you hear"
+    },
+    {
+      "id": "174-84280-0000",
+      "kind": "short",
+      "durationSeconds": 2.4,
+      "text": "how we must simplify"
+    },
+    {
+      "id": "251-137823-0024",
+      "kind": "short",
+      "durationSeconds": 2.46,
+      "text": "tom nodded unhappily"
+    },
+    {
+      "id": "251-136532-0006",
+      "kind": "short",
+      "durationSeconds": 2.56,
+      "text": "tony's found the martians"
+    },
+    {
+      "id": "84-121123-0009",
+      "kind": "short",
+      "durationSeconds": 2.7,
+      "text": "do you know the assassin asked morrel"
+    },
+    {
+      "id": "174-50561-0017",
+      "kind": "short",
+      "durationSeconds": 2.83,
+      "text": "i don't know what becomes of the ladies"
+    },
+    {
+      "id": "84-121123-0014",
+      "kind": "short",
+      "durationSeconds": 2.88,
+      "text": "must i leave alone no"
+    },
+    {
+      "id": "251-118436-0010",
+      "kind": "short",
+      "durationSeconds": 3.25,
+      "text": "point of contact inquired the other"
+    },
+    {
+      "id": "251-118436-0004",
+      "kind": "short",
+      "durationSeconds": 3.33,
+      "text": "a low confused moan waned from his mouth"
+    },
+    {
+      "id": "84-121123-0027",
+      "kind": "short",
+      "durationSeconds": 3.07,
+      "text": "i only wish to be alone you will excuse me will you not"
+    },
+    {
+      "id": "422-122949-0019",
+      "kind": "long",
+      "durationSeconds": 19.11,
+      "text": "the noble soul accepts the fact of his egoism without question and also without consciousness of harshness constraint or arbitrariness therein but rather as something that may have its basis in the primary law of things if he sought a designation for it he would say it is justice itself"
+    }
+  ]
+}

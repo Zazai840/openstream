@@ -107,7 +107,10 @@ function createDictationIntake(options) {
     try {
       const vocabularyPrompt = vocabulary.getPrompt();
       emitDiagnostic("vocabulary.promptLength", vocabularyPrompt.length);
-      const transcript = await transcription.transcribe(wavBuffer, vocabularyPrompt, inputLanguage);
+      // #322: the written side of each term correction is a name the user
+      // wants spelled right, so it goes to the transcriber's names list too.
+      const correctionNames = (corrections.getEntries() || []).map((entry) => entry.write);
+      const transcript = await transcription.transcribe(wavBuffer, vocabularyPrompt, inputLanguage, correctionNames);
       if (typeof transcript !== "string") {
         throw new Error("transcription adapter returned a non-string transcript");
       }

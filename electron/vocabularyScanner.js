@@ -1,8 +1,7 @@
 // #16: scan a git repo for project-specific identifiers and rank them into
 // a vocabulary list to bias transcription towards. Built for whisper.cpp's
-// per-request "prompt" field originally; Parakeet (ADR-0003) doesn't expose
-// an equivalent, so the list is currently produced but unused, kept for the
-// FluidAudio keyword-boosting path (#322) that will consume it.
+// per-request "prompt" field originally; Parakeet (ADR-0003) has no
+// equivalent, so the list feeds the helper's CTC names boost (#322) instead.
 const path = require("path");
 const { execFile } = require("child_process");
 const { promisify } = require("util");

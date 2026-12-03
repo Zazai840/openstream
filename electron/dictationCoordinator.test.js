@@ -109,6 +109,21 @@ test("#16: the vocabulary adapter's prompt is passed to transcribe", async () =>
   assert.deepEqual(transcriptionCalls, ["useEffect, useState"]);
 });
 
+test("#322: the written side of each term correction is passed to transcribe as a name to boost", async () => {
+  const nameCalls = [];
+  const harness = createIntake({
+    transcribe: async (_wav, _prompt, _language, names) => {
+      nameCalls.push(names);
+      return "call Siobhan";
+    },
+    corrections: { getEntries: () => [{ heard: "shivon", write: "Siobhan" }, { heard: "pg", write: "PostgreSQL" }] },
+  });
+
+  await harness.intake.complete(completedWav);
+
+  assert.deepEqual(nameCalls, [["Siobhan", "PostgreSQL"]]);
+});
+
 test("#16: with no vocabulary adapter configured, transcribe gets an empty prompt", async () => {
   const transcriptionCalls = [];
   const harness = createIntake({

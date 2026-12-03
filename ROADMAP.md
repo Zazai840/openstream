@@ -112,7 +112,7 @@ The read on the competition is in [docs/competitive/opensuperwhisper.md](docs/co
 
 ### Shipped since v1.0 planning
 
-- **Parakeet TDT 0.6b v3 as the transcription model server** — replaced `whisper base.en` ([#317](https://github.com/Nabzx/openstream/pull/317), [ADR-0003](docs/adr/0003-parakeet-for-transcription.md)). Runs as CoreML on the Neural Engine via FluidAudio. Pipeline shape unchanged ([ADR-0002](docs/adr/0002-no-one-model-dictation-engine.md)). Remaining accuracy follow-ups: [#320](https://github.com/Nabzx/openstream/issues/320) (done), [#321](https://github.com/Nabzx/openstream/issues/321) (done), [#322](https://github.com/Nabzx/openstream/issues/322).
+- **Parakeet TDT 0.6b v3 as the transcription model server** — replaced `whisper base.en` ([#317](https://github.com/Nabzx/openstream/pull/317), [ADR-0003](docs/adr/0003-parakeet-for-transcription.md)). Runs as CoreML on the Neural Engine via FluidAudio. Pipeline shape unchanged ([ADR-0002](docs/adr/0002-no-one-model-dictation-engine.md)). Remaining accuracy follow-ups: [#320](https://github.com/Nabzx/openstream/issues/320) (done), [#321](https://github.com/Nabzx/openstream/issues/321) (done), [#322](https://github.com/Nabzx/openstream/issues/322) (done).
 
 ### v1.1 — parity + the quick wins their users are begging for
 
