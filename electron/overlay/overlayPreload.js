@@ -16,6 +16,15 @@ contextBridge.exposeInMainWorld("openstreamOverlay", {
   onHeldResultCopied(callback) {
     ipcRenderer.on("held-result-copied", () => callback());
   },
+  onLeaving(callback) {
+    ipcRenderer.on("overlay-leaving", () => callback());
+  },
+  onHover(callback) {
+    ipcRenderer.on("overlay-hover", (_event, over) => callback(over === true));
+  },
+  cancelDictation() {
+    ipcRenderer.send("cancel-dictation");
+  },
   copyHeldResult() {
     ipcRenderer.send("copy-held-result");
   },
