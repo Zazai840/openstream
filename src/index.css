@@ -856,7 +856,7 @@ select.field option { color: initial; }
   min-height: 24px; /* the confirm line swaps in without moving the page */
   color: var(--muted);
 }
-.linkbtn--quiet { color: var(--muted); }
+.linkbtn--quiet { color: var(--muted); padding-left: 0; }
 .linkbtn--danger { color: var(--err); }
 
 .settings-advanced { margin-top: 12px; }
