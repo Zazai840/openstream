@@ -44,6 +44,7 @@ jobs:
       - run: swift test --package-path native/hotkey-helper
       - run: swift test --package-path native/accessibility-helper
       # The transcription helper's audio shaping lives in its own library
-      # target so it can be tested without loading a model; the full helper
-      # is still not built in CI.
+      # target so it can be tested without loading a model. swift test still
+      # compiles the whole package, FluidAudio and the helper included, but
+      # only the audio shaping is tested.
       - run: swift test --package-path native/transcription-helper
