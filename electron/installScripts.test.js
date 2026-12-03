@@ -139,6 +139,12 @@ test("sign-app.sh never reads or writes the login keychain and restores the sear
     for (const l of keychainCalls) assert.ok(l.includes(s.keychain), `targets the dedicated keychain: ${l}`);
     assert.ok(lines.every((l) => !/delete-|default-keychain|login\.keychain.*(import|unlock)/.test(l)));
     assert.ok(lines.includes(`security list-keychains -d user -s ${LOGIN}`), "search list restored to its original entries");
+    // codesign cannot find a self-signed identity unless its keychain is on the search list while it signs.
+    const added = lines.indexOf(`security list-keychains -d user -s ${LOGIN} ${s.keychain}`);
+    const firstSign = lines.findIndex((l) => l.startsWith("codesign --force"));
+    assert.ok(added >= 0 && added < firstSign, "keychain is on the search list before the first codesign");
+    assert.equal(lines[lines.length - 1].startsWith("codesign"), false);
+    assert.equal(lines.lastIndexOf(`security list-keychains -d user -s ${LOGIN}`) > firstSign, true, "restored after signing");
   } finally {
     s.cleanup();
   }

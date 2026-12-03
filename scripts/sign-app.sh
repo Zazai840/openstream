@@ -36,6 +36,20 @@ CERT_NAME="OpenStream Local Signing"
 # password.
 OPENSSL=/usr/bin/openssl
 
+ORIGINAL_KEYCHAINS=()
+while IFS= read -r line; do
+  line="${line#"${line%%[![:space:]]*}"}"; line="${line%\"}"; line="${line#\"}"
+  [ -n "$line" ] && ORIGINAL_KEYCHAINS+=("$line")
+done < <(security list-keychains -d user)
+
+restore_search_list() {
+  if [ "${#ORIGINAL_KEYCHAINS[@]}" -gt 0 ]; then
+    security list-keychains -d user -s "${ORIGINAL_KEYCHAINS[@]}" >/dev/null
+  fi
+}
+# However the script ends, the user's search list goes back to what it was.
+trap restore_search_list EXIT
+
 identity_hash() {
   [ -f "$KEYCHAIN" ] || return 0
   # Plain find-identity (not -v): a self-signed certificate is never "valid"
@@ -72,19 +86,10 @@ CNF
   "$OPENSSL" pkcs12 -export -inkey "$work/key.pem" -in "$work/cert.pem" \
     -name "$CERT_NAME" -passout "pass:$p12_pass" -out "$work/identity.p12"
 
-  # create-keychain adds the new file to the user's keychain search list. Put
-  # the list back as it was so the login keychain stays the only default.
-  local before=()
-  while IFS= read -r line; do
-    line="${line#"${line%%[![:space:]]*}"}"; line="${line%\"}"; line="${line#\"}"
-    [ -n "$line" ] && before+=("$line")
-  done < <(security list-keychains -d user)
-
   rm -f "$KEYCHAIN"
   security create-keychain -p "" "$KEYCHAIN"
-  if [ "${#before[@]}" -gt 0 ]; then
-    security list-keychains -d user -s "${before[@]}"
-  fi
+  # create-keychain also adds the file to the search list; the trap below
+  # puts the list back.
   security set-keychain-settings "$KEYCHAIN"
   security unlock-keychain -p "" "$KEYCHAIN"
   security import "$work/identity.p12" -k "$KEYCHAIN" -P "$p12_pass" -T /usr/bin/codesign >/dev/null
@@ -103,6 +108,11 @@ else
   echo "==> reusing the local signing certificate"
   security unlock-keychain -p "" "$KEYCHAIN"
 fi
+
+# codesign cannot find a self-signed identity through --keychain alone ("The
+# specified item could not be found in the keychain"); the keychain has to be
+# on the search list while it signs. The EXIT trap takes it off again.
+security list-keychains -d user -s "${ORIGINAL_KEYCHAINS[@]}" "$KEYCHAIN" >/dev/null
 
 sign() {
   codesign --force --sign "$HASH" --keychain "$KEYCHAIN" --timestamp=none "$@"
