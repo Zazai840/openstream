@@ -105,11 +105,14 @@ function createRecordingHistoryStore({
     return [...purged];
   }
 
-  function record({ text, delivered, bundleId, reason, at }) {
+  function record({ text, original, delivered, bundleId, reason, at }) {
     if (typeof text !== "string" || !text.trim()) return list();
     const entry = {
       id: crypto.randomUUID(),
       text,
+      // ADR-0005: the pre-edit text, kept only when it differs, so a model
+      // edit that reads wrong can be copied back without redictating.
+      original: typeof original === "string" && original.trim() && original !== text ? original : null,
       delivered: delivered === true,
       bundleId: typeof bundleId === "string" && bundleId ? bundleId : null,
       reason: typeof reason === "string" && reason ? reason : null,

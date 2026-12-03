@@ -267,7 +267,7 @@ done
 if [[ ! -x node_modules/electron/dist/Electron.app/Contents/MacOS/Electron || \
       ! -x resources/bin/transcription-helper || ! -x resources/bin/llama-server || \
       ! -x resources/bin/hotkey-helper || ! -x resources/bin/accessibility-helper || \
-      ! -f resources/models/smollm2-1.7b-instruct-q4_k_m.gguf ]]; then
+      ! -f resources/models/Qwen3-1.7B-Q4_K_M.gguf ]]; then
   say "The built helpers or the rewrite model are missing. npm install builds or fetches them."
   warn "The first build compiles FluidAudio and can take a few minutes. Parakeet's CoreML bundles (~470 MB) download on the transcription helper's first run, not now."
   if confirm "Run npm install now?"; then

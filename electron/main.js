@@ -41,6 +41,7 @@ const { createSoundCues } = require("./soundCues");
 const { setBreakSafeApplications, DEFAULT_BREAK_SAFE_BUNDLE_IDS } = require("./breakSafety");
 const { createBundleIdReader } = require("./appBundleId");
 const { createBreakPlacementHttpAdapter } = require("./breakPlacementHttpAdapter");
+const { createLightEditHttpAdapter } = require("./lightEdit");
 const { createDictationIntake } = require("./dictationCoordinator");
 const { createFileTranscriptionQueue } = require("./fileTranscriptionQueue");
 const { createAppNameLookup } = require("./appNames");
@@ -224,6 +225,9 @@ const transcription = transcriptionHelper;
 const breakPlacement = createBreakPlacementHttpAdapter({
   chatCompletionsUrl: rewriteModelServer.chatCompletionsUrl,
 });
+const lightEdit = createLightEditHttpAdapter({
+  chatCompletionsUrl: rewriteModelServer.chatCompletionsUrl,
+});
 const vocabulary = createVocabularyCache();
 // #256: short sounds at the edges of a dictation. Each call is gated on the
 // setting at its call site and is a no-op otherwise.
@@ -262,6 +266,7 @@ const dictationIntake = createDictationIntake({
   transcription,
   contextDetection: accessibilityHelper,
   breakPlacement,
+  lightEdit,
   delivery: accessibilityHelper,
   vocabulary,
   // #321: the user's term-correction table, read fresh from settings on every
@@ -664,7 +669,12 @@ async function transcribeAndPrint(wavBuffer, timing, recordStartBundleId) {
     console.log(`[dictation] ${result.text}`);
     console.log("[dictation] inserted through accessibility");
     maybeCopyTranscript(result.text);
-    recordingHistoryStore?.record({ text: result.text, delivered: true, bundleId: lastDictationBundleId });
+    recordingHistoryStore?.record({
+      text: result.text,
+      original: result.original,
+      delivered: true,
+      bundleId: lastDictationBundleId,
+    });
     if (soundCuesEnabled()) soundCues.textDelivered();
     if (Number.isFinite(timing?.releasedAtMs)) {
       const latencyMs = performance.now() - timing.releasedAtMs;
@@ -677,6 +687,7 @@ async function transcribeAndPrint(wavBuffer, timing, recordStartBundleId) {
     maybeCopyTranscript(result.text);
     recordingHistoryStore?.record({
       text: result.text,
+      original: result.original,
       delivered: false,
       bundleId: lastDictationBundleId,
       reason: result.reason,

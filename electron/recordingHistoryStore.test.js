@@ -216,3 +216,29 @@ test("#264: a live policy change takes effect on the very next call, no store re
   policy = { maxEntries: 50, retentionDays: 7 };
   assert.deepEqual(store.list(), []);
 });
+
+// Intent: OPEN-32 plan part 4 - history keeps the text from before the model
+// edit, so an over-edit can be copied back without redictating.
+test("record keeps the original text when it differs from the final text", () => {
+  const store = createRecordingHistoryStore({ filePath: tempFilePath() });
+  store.record({ text: "Hello there.", original: "hello there", delivered: true });
+  assert.equal(store.list()[0].original, "hello there");
+});
+
+test("record stores no original when none was given or it equals the text", () => {
+  const store = createRecordingHistoryStore({ filePath: tempFilePath() });
+  store.record({ text: "Hello there.", delivered: true });
+  store.record({ text: "Same.", original: "Same.", delivered: true });
+  assert.deepEqual(store.list().map((entry) => entry.original), [null, null]);
+});
+
+test("an entry saved before original existed still loads", () => {
+  const filePath = tempFilePath();
+  fs.writeFileSync(
+    filePath,
+    JSON.stringify([{ id: "a", text: "Old.", delivered: true, bundleId: null, reason: null, at: Date.now() }]),
+  );
+  const [entry] = createRecordingHistoryStore({ filePath }).list();
+  assert.equal(entry.text, "Old.");
+  assert.equal(entry.original, undefined);
+});

@@ -43,7 +43,7 @@ The process that turns captured audio into text. Currently `transcription-helper
 _Avoid_: whisper, STT engine, the transcriber
 
 **Rewrite model server**:
-The process that rewrites existing text on request. It decides break placement during ordinary dictation. Fills the role currently held by `llama-server`, though the model in that role is not settled.
+The process that rewrites existing text on request. During ordinary dictation it decides break placement and, for long dictations, makes the **light edit**. Fills the role currently held by `llama-server`, running Qwen3 1.7B (ADR-0005).
 _Avoid_: llama-server, the LLM, cleanup model
 
 **Model supervisor**:
@@ -63,6 +63,10 @@ _Avoid_: Eviction, unloading, timeout kill
 **Rules cleanup**:
 Deterministic, non-model text tidying applied to every English dictation. Costs under a millisecond. It does all cleanup except break placement, which it asks the rewrite model server to decide. It is English-specific (filler words, repeats, capitalisation), and it interprets no spoken commands: the text is the words that were said, cleaned, so a dictation in another language (#252) skips it and gets whitespace tidy-up only. In "auto" mode that call is sharpened by the transcript's own script (#401) rather than guessed from the setting alone - there is no detected-language API to ask instead.
 _Avoid_: Post-processing, formatting pass
+
+**Light edit**:
+A model pass after rules cleanup on English dictations of 12 words or more (ADR-0005). It may fix punctuation and capitals, split run-ons and delete abandoned or repeated words, and nothing else. The **word check** accepts its reply only if every word is one the speaker said, in order, with at most one word in six removed; otherwise the rules text is used. History keeps the pre-edit text as the original.
+_Avoid_: LLM cleanup, rewrite, polish
 
 **Term correction**:
 A user-supplied "heard this, write that" pair (#321), applied during rules cleanup after the built-in vocabulary. It rewrites one exact word or phrase the transcription reliably gets wrong, most often a name. Deterministic and literal - it never guesses at a near-miss it was not told about.

@@ -63,6 +63,15 @@ function collapseRepeats(text) {
     prev = text;
     text = text.replace(/(?<![\w'])([\w']+)(\s+\1)+(?![\w'])/gi, "$1");
   }
+  // "or the or the" -> "or the": an immediately repeated two- to four-word
+  // phrase is a restart, never content. Longer repeats are left alone, and
+  // so is anything with punctuation between the copies, which can be a
+  // deliberate echo ("no way, no way").
+  prev = null;
+  while (prev !== text) {
+    prev = text;
+    text = text.replace(/(?<![\w'])((?:[\w']+\s+){1,3}[\w']+)(\s+\1)+(?![\w'])/gi, "$1");
+  }
   return text;
 }
 
@@ -286,6 +295,18 @@ function capitalise(text) {
     .join("");
 }
 
+// The casing and punctuation tail of cleanup(), shared with the light edit:
+// a model's reply is re-finished the same way rules text is, so macOS or a
+// user correction survives a model that re-cased it.
+function finish(text, { oneLineBox = false, corrections } = {}) {
+  text = capitalise(text);
+  text = applyVocab(text);
+  text = applyCorrections(text, corrections);
+  text = oneLineBox ? text.replace(/\.\s*$/, "").replace(/\s+$/, "") : terminalPunct(text);
+  text = text.replace(/ {2,}/g, " ");
+  return text.trim();
+}
+
 function terminalPunct(text) {
   text = text.replace(/\s+$/, "");
   if (text && !".!?:".includes(text[text.length - 1])) {
@@ -302,6 +323,8 @@ function terminalPunct(text) {
  * @param {{heard: string, write: string}[]} [options.corrections] - #321
  *   user-maintained term corrections from Settings, applied after the
  *   built-in vocabulary.
+ * @param {boolean} [options.runOnSplit=true] - false skips the conjunction
+ *   split of long run-ons, for text the light edit is about to punctuate.
  * @param {boolean} [options.englishRules=true] - #252. When false (the
  *   dictation is in another language), skip every English-specific rule -
  *   fillers, capitalisation, terminal punctuation - and
@@ -328,20 +351,13 @@ function cleanup(text, options = {}) {
   text = applyCurrency(text);
   text = applySpokenNumbers(text);
   text = stripLeadingFillers(text);
-  if (!oneLineBox) {
+  if (!oneLineBox && options.runOnSplit !== false) {
     text = segmentSentences(text);
   }
-  text = capitalise(text);
-  // Apply fixed casing after sentence capitalisation so names such as macOS
-  // keep their settled spelling even at the start of a dictation.
-  text = applyVocab(text);
-  // #321: user corrections run last of the vocab passes, so they can also
-  // override a built-in VOCAB rule the user disagrees with.
-  text = applyCorrections(text, options.corrections);
-  text = oneLineBox ? text.replace(/\.\s*$/, "").replace(/\s+$/, "") : terminalPunct(text);
-  text = text.replace(/ {2,}/g, " ");
-
-  return text.trim();
+  // Fixed casing is applied after sentence capitalisation so names such as
+  // macOS keep their settled spelling even at the start of a dictation, and
+  // #321 corrections run last so they can override a built-in VOCAB rule.
+  return finish(text, { oneLineBox, corrections: options.corrections });
 }
 
 module.exports = {
@@ -363,4 +379,5 @@ module.exports = {
   applyCorrections,
   capitalise,
   terminalPunct,
+  finish,
 };

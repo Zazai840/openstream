@@ -1,1 +1,18 @@
-[]
+[
+  {
+    "id": "captain-formatting-message",
+    "raw": "And then also I'm not really happy in the formatting of the output, so when someone speaks the text shows you need to be formatted. Think about a way we can do this of preserving keeping the posture and preserving the freeness Because right now I'm transcribing but I'm having to go back and change the changing the",
+    "expected": "And then also I'm not really happy in the formatting of the output, so when someone speaks the text shows you need to be formatted. Think about a way we can do this of preserving keeping the posture and preserving the freeness Because right now I'm transcribing but I'm having to go back and change the changing the.",
+    "options": {
+      "runOnSplit": false
+    },
+    "notes": "The captain's own dictated message (OPEN-32). Parakeet's stray capital on 'Because' and the trailing restart 'change the changing the' are deliberately kept: no rule may guess at them. This is the text handed to the light edit, which skips the run-on split."
+  },
+  {
+    "id": "captain-formatting-message-rules-only",
+    "raw": "And then also I'm not really happy in the formatting of the output, so when someone speaks the text shows you need to be formatted. Think about a way we can do this of preserving keeping the posture and preserving the freeness Because right now I'm transcribing but I'm having to go back and change the changing the",
+    "expected": "And then also I'm not really happy in the formatting of the output, so when someone speaks the text shows you need to be formatted. Think about a way we can do this of preserving keeping the posture. And preserving the freeness Because right now I'm transcribing but I'm having to go back and change the changing the.",
+    "options": {},
+    "notes": "Same dictation on the fallback path (no edit, or the word check rejected it). Documents a known wrong output: the conjunction split lands mid-thought ('posture. And preserving'). Kept as a regression record, not as the wanted result."
+  }
+]

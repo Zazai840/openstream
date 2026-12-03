@@ -6,7 +6,7 @@ const { createModelSupervisor } = require("./modelSupervisor");
 const HOST = "127.0.0.1";
 const PORT = 8179;
 const CONTEXT_SIZE = 2048;
-const MODEL_FILE = "smollm2-1.7b-instruct-q4_k_m.gguf";
+const MODEL_FILE = "Qwen3-1.7B-Q4_K_M.gguf";
 
 function createRewriteModelServer(options = {}) {
   const {

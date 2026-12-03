@@ -53,11 +53,12 @@ export default function History({ navigate }: { navigate: Navigate }) {
 
   const groups = useMemo(() => (entries ? groupByDay(entries, Date.now()) : []), [entries]);
 
-  function copy(entry: RecordingHistoryEntry) {
-    window.openstream.recordingHistory.copy(entry.text).then((ok) => {
+  function copy(entry: RecordingHistoryEntry, which: "text" | "original" = "text") {
+    const key = which === "original" ? `${entry.id}:original` : entry.id;
+    window.openstream.recordingHistory.copy(which === "original" ? (entry.original ?? "") : entry.text).then((ok) => {
       if (!ok) return;
-      setCopiedId(entry.id);
-      setTimeout(() => setCopiedId((current) => (current === entry.id ? null : current)), 1500);
+      setCopiedId(key);
+      setTimeout(() => setCopiedId((current) => (current === key ? null : current)), 1500);
     });
   }
 
@@ -118,6 +119,11 @@ export default function History({ navigate }: { navigate: Navigate }) {
                     <button type="button" className="linkbtn" onClick={() => copy(entry)}>
                       {copiedId === entry.id ? "Copied" : "Copy"}
                     </button>
+                    {entry.original && (
+                      <button type="button" className="linkbtn" onClick={() => copy(entry, "original")}>
+                        {copiedId === `${entry.id}:original` ? "Copied" : "Copy original"}
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="linkbtn history-row__remove"

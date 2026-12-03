@@ -38,6 +38,7 @@ test("posts numbered sentences to the local break-placement contract", async () 
     ],
     max_tokens: 32,
     temperature: 0,
+    chat_template_kwargs: { enable_thinking: false },
     stream: false,
   });
 });

@@ -50,6 +50,8 @@ function createBreakPlacementHttpAdapter(options) {
         max_tokens: 32,
         temperature: 0,
         stream: false,
+        // Qwen3 would spend the whole 32-token budget on a reasoning block.
+        chat_template_kwargs: { enable_thinking: false },
       }),
     });
 
