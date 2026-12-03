@@ -5,6 +5,7 @@
 //   node scripts/transcription-eval/run.js capture --out DIR [--capture-dir DIR] [--helper PATH] [--set short|long|all]
 //                                              [--lead-in-ms N] [--ready-offset-ms N] [--clips-dir DIR]
 //   node scripts/transcription-eval/run.js helper  --out DIR [--helper PATH]
+//   node scripts/transcription-eval/run.js tail    --out DIR
 //
 // `capture` plays each clip through a stand-in microphone (Chromium's fake
 // audio device) into electron/capture, then transcribes what capture.js
@@ -39,6 +40,29 @@ const helperPath = path.resolve(argument("helper", path.join(ROOT, "resources", 
 const captureDir = path.resolve(argument("capture-dir", path.join(ROOT, "electron", "capture")));
 const clipSet = argument("set", "all");
 fs.mkdirSync(outDir, { recursive: true });
+
+// The list the app sends on every dictation: this repository's own scanned
+// vocabulary (about 80-100 identifiers) plus a few term-correction names.
+async function realisticTerms() {
+  const { scanRepository, buildPrompt } = require("../../electron/vocabularyScanner");
+  const { terms } = await scanRepository(ROOT);
+  return { prompt: buildPrompt(terms), names: ["Siobhan", "PostgreSQL", "Supabase"] };
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// The helper loads its names-boost model on the first request that carries
+// terms; that request is unboosted. Send one and wait for the load so later
+// timings are the steady state, and time the first boosted request, which
+// also builds the list's index.
+async function warmBoost(helper, terms) {
+  const wav = fs.readFileSync(path.join(CLIPS_DIR, "84-121123-0000.wav"));
+  await helper.transcribe(wav, terms.prompt, "en", terms.names);
+  await sleep(Number(argument("boost-wait-ms", "20000")));
+  const startedAt = Date.now();
+  await helper.transcribe(wav, terms.prompt, "en", terms.names);
+  return Date.now() - startedAt;
+}
 
 function startHelper() {
   const helper = createTranscriptionHelper({
@@ -101,7 +125,7 @@ function paddedFile(clipFile, name) {
   return padded;
 }
 
-function runCapture({ fakeAudio, pressAtMs, releaseAtMs, name }) {
+function runCapture({ fakeAudio, pressAtMs, releaseAtMs, name, second }) {
   const outWav = path.join(outDir, `${name}-capture.wav`);
   const outJson = path.join(outDir, `${name}-capture.json`);
   fs.rmSync(outWav, { force: true });
@@ -109,7 +133,10 @@ function runCapture({ fakeAudio, pressAtMs, releaseAtMs, name }) {
   const run = spawnSync(electron, [path.join(__dirname, "captureHarness.js")], {
     env: {
       ...process.env,
-      CAPTURE_HARNESS: JSON.stringify({ captureDir, fakeAudio, pressAtMs, releaseAtMs, outWav, outJson }),
+      CAPTURE_HARNESS: JSON.stringify({
+        captureDir, fakeAudio, pressAtMs, releaseAtMs, outWav, outJson,
+        ...(second ? { secondPressAtMs: second.pressAtMs, secondReleaseAtMs: second.releaseAtMs } : {}),
+      }),
     },
     encoding: "utf8",
     timeout: 60000,
@@ -125,6 +152,9 @@ async function captureMode() {
   const clips = manifest.clips.filter((clip) => clipSet === "all" || clip.kind === clipSet);
   const helper = startHelper();
   await helper.whenReady();
+  const terms = await realisticTerms();
+  const firstBoostedMs = await warmBoost(helper, terms);
+  console.log(`first boosted request ${firstBoostedMs} ms`);
 
   // The fake microphone starts playing when the stream opens, a little
   // before capture.js reports ready. Press a known time after ready on a
@@ -164,7 +194,7 @@ async function captureMode() {
 
     const timed = async (wav) => {
       const startedAt = Date.now();
-      const text = await helper.transcribe(wav, "", "en");
+      const text = await helper.transcribe(wav, terms.prompt, "en", terms.names);
       return { text, ms: Date.now() - startedAt };
     };
     const whole = await timed(fs.readFileSync(clipFile));
@@ -214,10 +244,41 @@ async function captureMode() {
     longWhole: rate("wholeErrors", "long"),
     longCaptured: rate("capturedErrors", "long"),
     stopToTextP95Ms: p95,
+    termCount: terms.prompt.split(", ").length + terms.names.length,
+    firstBoostedRequestMs: firstBoostedMs,
     rows,
   };
   fs.writeFileSync(path.join(outDir, "capture-summary.json"), JSON.stringify(summary, null, 2));
   console.log(JSON.stringify({ ...summary, rows: undefined }, null, 2));
+}
+
+// A second press 100 ms after the first release, inside its 200 ms tail:
+// both recordings must arrive, each with its own press id, the first
+// holding the whole first phrase.
+async function tailMode() {
+  const clipId = "84-121123-0027";
+  const clipFile = path.join(CLIPS_DIR, `${clipId}.wav`);
+  const manifest = JSON.parse(fs.readFileSync(path.join(CLIPS_DIR, "manifest.json"), "utf8"));
+  const reference = manifest.clips.find((clip) => clip.id === clipId).text;
+  const fakeAudio = paddedFile(clipFile, "tail");
+  const span = speechSpan(readWav(clipFile));
+  const readyToFileMs = Number(argument("ready-offset-ms", "-12"));
+  const speechEnd = SILENCE_MS + span.endMs;
+  const releaseAt = speechEnd + 50;
+  const capture = runCapture({
+    fakeAudio,
+    name: "tail",
+    pressAtMs: SILENCE_MS + span.startMs - 300 - readyToFileMs,
+    releaseAtMs: releaseAt - readyToFileMs,
+    second: { pressAtMs: releaseAt + 100 - readyToFileMs, releaseAtMs: releaseAt + 700 - readyToFileMs },
+  });
+  const helper = startHelper();
+  await helper.whenReady();
+  const first = await helper.transcribe(fs.readFileSync(capture.outWav), "", "en");
+  helper.stop();
+  const result = { arrivals: capture.arrivals, firstText: first, firstErrors: wordErrors(reference, first).errors, reference };
+  fs.writeFileSync(path.join(outDir, "tail-summary.json"), JSON.stringify(result, null, 2));
+  console.log(JSON.stringify(result, null, 2));
 }
 
 function say(text, name) {
@@ -251,6 +312,11 @@ async function helperMode() {
   const helper = startHelper();
   await helper.whenReady();
   const report = { names: [], shortAudio: [] };
+  const terms = await realisticTerms();
+  // OAuth and Zanzibar sit in the names list as decoys that no clip says.
+  const decoys = ["OAuth", "Zanzibar"];
+  report.firstBoostedRequestMs = await warmBoost(helper, { prompt: terms.prompt, names: [...terms.names, ...decoys] });
+  console.log(`first boosted request ${report.firstBoostedRequestMs} ms`);
 
   const phrases = [
     { say: "Call Siobhan tomorrow", terms: ["Siobhan"], expected: "Siobhan" },
@@ -262,21 +328,20 @@ async function helperMode() {
   for (const [index, phrase] of phrases.entries()) {
     const wav = say(phrase.say, `names-${index}`);
     const without = await helper.transcribe(wav, "", "en", []);
-    const withTerms = await helper.transcribe(wav, "", "en", phrase.terms);
-    const unrelated = await helper.transcribe(wav, "", "en", ["Zanzibar", "Worcestershire"]);
+    const withTerms = await helper.transcribe(wav, terms.prompt, "en", [...phrase.terms, ...terms.names, ...decoys]);
+    const unrelated = await helper.transcribe(wav, terms.prompt, "en", [...terms.names, ...decoys]);
     report.names.push({ spoken: phrase.say, without, withTerms, unrelatedList: unrelated, expected: phrase.expected });
     console.log(`"${phrase.say}": none -> "${without}" | listed -> "${withTerms}" | unrelated list -> "${unrelated}"`);
   }
 
   // A list of identifiers must leave ordinary speech alone: transcribe every
-  // short LibriSpeech clip with and without a list of typical code terms.
-  const identifiers = ["useState", "useEffect", "PostgreSQL", "Kubernetes", "main", "dev", "null", "Siobhan", "Zanzibar", "OAuth"];
+  // short LibriSpeech clip with and without the realistic list.
   const manifest = JSON.parse(fs.readFileSync(path.join(CLIPS_DIR, "manifest.json"), "utf8"));
   report.ordinarySpeech = [];
   for (const clip of manifest.clips.filter((entry) => entry.kind === "short")) {
     const wav = fs.readFileSync(path.join(CLIPS_DIR, `${clip.id}.wav`));
     const without = await helper.transcribe(wav, "", "en", []);
-    const withList = await helper.transcribe(wav, "", "en", identifiers);
+    const withList = await helper.transcribe(wav, terms.prompt, "en", [...terms.names, ...decoys]);
     report.ordinarySpeech.push({ id: clip.id, without, withList, same: without === withList });
   }
   console.log(`ordinary speech unchanged by an identifier list: ${report.ordinarySpeech.filter((row) => row.same).length}/${report.ordinarySpeech.length}`);
@@ -296,7 +361,7 @@ async function helperMode() {
   fs.writeFileSync(path.join(outDir, "helper-summary.json"), JSON.stringify(report, null, 2));
 }
 
-(mode === "capture" ? captureMode() : mode === "helper" ? helperMode() : Promise.reject(new Error("usage: run.js capture|helper"))).catch(
+(mode === "capture" ? captureMode() : mode === "helper" ? helperMode() : mode === "tail" ? tailMode() : Promise.reject(new Error("usage: run.js capture|helper"))).catch(
   (error) => {
     console.error(error);
     process.exit(1);

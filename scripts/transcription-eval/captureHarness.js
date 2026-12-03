@@ -6,8 +6,12 @@
 // and nothing else.
 //
 // Configuration arrives as JSON in CAPTURE_HARNESS:
-//   { captureDir, fakeAudio, pressAtMs, releaseAtMs, outWav, outJson }
-// Times are milliseconds after capture.js reports ready.
+//   { captureDir, fakeAudio, pressAtMs, releaseAtMs, outWav, outJson,
+//     secondPressAtMs?, secondReleaseAtMs? }
+// Times are milliseconds after capture.js reports ready. With the second
+// pair set, a second push-to-talk follows the first, so a press can land
+// inside the first recording's tail; each stop carries a pressId in its
+// timing, as main.js does, and the harness records which arrived with which.
 const { app, BrowserWindow, ipcMain } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -21,7 +25,8 @@ app.commandLine.appendSwitch("use-fake-device-for-media-stream");
 app.commandLine.appendSwitch("use-fake-ui-for-media-stream");
 app.commandLine.appendSwitch("use-file-for-fake-audio-capture", `${config.fakeAudio}%noloop`);
 
-const result = { pressedAtMs: null, releasedAtMs: null, trackSettings: null, error: null };
+const result = { pressedAtMs: null, releasedAtMs: null, trackSettings: null, error: null, arrivals: [] };
+const expectedRecordings = config.secondPressAtMs === undefined ? 1 : 2;
 let win = null;
 let stopSentAt = null;
 
@@ -32,9 +37,6 @@ function finish() {
 
 ipcMain.on("capture-ready", async () => {
   const readyAt = Date.now();
-  result.trackSettings = await win.webContents.executeJavaScript(
-    "activeStream.getAudioTracks()[0].getSettings()",
-  );
   setTimeout(() => {
     result.pressedAtMs = Date.now() - readyAt;
     win.webContents.send("start-recording");
@@ -42,18 +44,34 @@ ipcMain.on("capture-ready", async () => {
   setTimeout(() => {
     result.releasedAtMs = Date.now() - readyAt;
     stopSentAt = Date.now();
-    win.webContents.send("stop-recording", {});
+    win.webContents.send("stop-recording", { pressId: 1 });
   }, config.releaseAtMs);
+  if (expectedRecordings === 2) {
+    setTimeout(() => win.webContents.send("start-recording"), config.secondPressAtMs);
+    setTimeout(() => {
+      stopSentAt = Date.now();
+      win.webContents.send("stop-recording", { pressId: 2 });
+    }, config.secondReleaseAtMs);
+  }
   setTimeout(() => {
     result.error = "no recording arrived";
     finish();
-  }, config.releaseAtMs + 5000);
+  }, (config.secondReleaseAtMs ?? config.releaseAtMs) + 5000);
+  // Started without awaiting: a slow call on a busy machine would otherwise
+  // push the press and release later.
+  win.webContents
+    .executeJavaScript("activeStream.getAudioTracks()[0].getSettings()")
+    .then((settings) => {
+      result.trackSettings = settings;
+    });
 });
 
-ipcMain.on("recording-complete", (_event, arrayBuffer) => {
+ipcMain.on("recording-complete", (_event, arrayBuffer, timing) => {
   result.stopToRecordingMs = Date.now() - stopSentAt;
-  fs.writeFileSync(config.outWav, Buffer.from(arrayBuffer));
-  finish();
+  const out = result.arrivals.length === 0 ? config.outWav : config.outWav.replace(/\.wav$/, "-2.wav");
+  fs.writeFileSync(out, Buffer.from(arrayBuffer));
+  result.arrivals.push({ pressId: timing?.pressId, bytes: arrayBuffer.byteLength });
+  if (result.arrivals.length === expectedRecordings) finish();
 });
 
 ipcMain.on("recording-error", (_event, message) => {

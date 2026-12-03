@@ -72,7 +72,15 @@ async function prepareCapture(deviceId) {
     }
     const source = audioContext.createMediaStreamSource(stream);
 
-    await audioContext.audioWorklet.addModule("captureWorklet.js");
+    try {
+      await audioContext.audioWorklet.addModule("captureWorklet.js");
+    } catch (error) {
+      for (const track of stream.getTracks()) track.stop();
+      activeStream = null;
+      await audioContext.close();
+      audioContext = null;
+      throw error;
+    }
     // No outputs: the node is only a tap on the microphone, so nothing is
     // routed to the speakers.
     workletNode = new AudioWorkletNode(audioContext, "capture-processor", {

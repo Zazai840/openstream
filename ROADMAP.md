@@ -116,7 +116,7 @@ The read on the competition is in [docs/competitive/opensuperwhisper.md](docs/co
 
 ### v1.1 — parity + the quick wins their users are begging for
 
-- **Codebase vocabulary biasing** ([#250](https://github.com/Nabzx/openstream/issues/250)) — un-shelve [#16](https://github.com/Nabzx/openstream/issues/16). Note: Parakeet has no `initial_prompt`; the boosting route is [#322](https://github.com/Nabzx/openstream/issues/322) (FluidAudio keyword spotter) plus [#321](https://github.com/Nabzx/openstream/issues/321) (a post-hoc correction table, done).
+- **Codebase vocabulary biasing** ([#250](https://github.com/Nabzx/openstream/issues/250)) (done) — un-shelved [#16](https://github.com/Nabzx/openstream/issues/16). Parakeet has no `initial_prompt`; the scanned vocabulary and the written side of the term corrections ([#321](https://github.com/Nabzx/openstream/issues/321)) feed the helper's FluidAudio CTC names boost ([#322](https://github.com/Nabzx/openstream/issues/322)).
 - **Remove the dormant whisper.cpp path** ([#326](https://github.com/Nabzx/openstream/issues/326)) (done) — kept as a revert path while Parakeet proved out; removed once [#228](https://github.com/Nabzx/openstream/issues/228) confirmed it.
 - **Eval corpus** ([#171](https://github.com/Nabzx/openstream/issues/171)), **semantic voice edits spike** ([#222](https://github.com/Nabzx/openstream/issues/222)).
 - **In-app model picker + download** ([#251](https://github.com/Nabzx/openstream/issues/251)) (done), **multiple languages + auto-detect** ([#252](https://github.com/Nabzx/openstream/issues/252)) (done), **drag-and-drop file transcription** ([#253](https://github.com/Nabzx/openstream/issues/253)) (PR open, pending a manual pass on the native Swift piece).

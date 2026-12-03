@@ -1,5 +1,6 @@
 import Foundation
 import FluidAudio
+import AudioShaping
 
 // Transcription model server (#204). Same shape as the other Swift helpers:
 // one newline-delimited JSON object per line on stdin, one reply per line on
@@ -58,52 +59,6 @@ func blocking<T>(_ operation: @Sendable @escaping () async -> Result<T, Error>) 
     }
     semaphore.wait()
     return box.value!
-}
-
-// MARK: - Audio shaping (dictation only)
-
-// The capture window records 16 kHz mono 16-bit PCM. Parakeet drops leading
-// speech when a clip starts abruptly, and FluidAudio throws on clips under
-// 0.3 s, so a dictation is padded with silence and a clip too short to hold a
-// word is reported as no speech instead of as an error.
-let sampleRate = 16000
-let leadPadSamples = sampleRate / 2          // 0.5 s
-let tailPadSamples = sampleRate * 3 / 10     // 0.3 s
-let minSpeechSamples = sampleRate * 3 / 10   // 0.3 s
-
-func decodeWav(_ wav: Data) -> [Float]? {
-    let bytes = [UInt8](wav)
-    func u16(_ at: Int) -> Int { Int(bytes[at]) | Int(bytes[at + 1]) << 8 }
-    func u32(_ at: Int) -> Int { u16(at) | u16(at + 2) << 16 }
-    guard bytes.count >= 12, String(decoding: bytes[0..<4], as: UTF8.self) == "RIFF",
-          String(decoding: bytes[8..<12], as: UTF8.self) == "WAVE"
-    else { return nil }
-    var format = false
-    var offset = 12
-    while offset + 8 <= bytes.count {
-        let id = String(decoding: bytes[offset..<offset + 4], as: UTF8.self)
-        let size = u32(offset + 4)
-        let body = offset + 8
-        if id == "fmt " {
-            guard body + 16 <= bytes.count, u16(body) == 1, u16(body + 2) == 1,
-                  u32(body + 4) == sampleRate, u16(body + 14) == 16
-            else { return nil }
-            format = true
-        } else if id == "data" {
-            guard format else { return nil }
-            let end = min(body + size, bytes.count)
-            var samples = [Float]()
-            samples.reserveCapacity((end - body) / 2)
-            var at = body
-            while at + 1 < end {
-                samples.append(Float(Int16(bitPattern: UInt16(u16(at)))) / 32768)
-                at += 2
-            }
-            return samples
-        }
-        offset = body + size + (size & 1)
-    }
-    return nil
 }
 
 // MARK: - Names boost (#322)
@@ -189,26 +144,43 @@ case .failure(let error):
     exit(1)
 }
 
-// The CTC model for the names boost is optional: if it cannot be fetched or
-// loaded, dictation still works, just without the boost.
-let booster: NamesBooster? = {
-    let loaded = blocking { () -> Result<NamesBooster, Error> in
-        do {
-            let models = try await CtcModels.downloadAndLoad(variant: .ctc110m)
-            let tokenizer = try await CtcTokenizer.load(from: CtcModels.defaultCacheDirectory(for: .ctc110m))
-            return .success(NamesBooster(models: models, tokenizer: tokenizer))
-        } catch {
-            return .failure(error)
+// The CTC model for the names boost is optional and, on a first run, a second
+// download, so it loads off the request path: the first dictation that
+// carries a names list starts the load and is transcribed without the boost,
+// and later ones use it once it is ready. A dictation with no names never
+// loads it. If it cannot be fetched or loaded, dictation just goes on
+// without the boost.
+final class BoosterLoader: @unchecked Sendable {
+    private let lock = NSLock()
+    private var booster: NamesBooster?
+    private var started = false
+
+    private func install(_ loaded: NamesBooster) {
+        lock.withLock { booster = loaded }
+    }
+
+    func current() -> NamesBooster? {
+        let shouldLoad = lock.withLock { () -> Bool in
+            defer { started = true }
+            return !started
         }
+        if shouldLoad {
+            Task.detached { [self] in
+                do {
+                    let models = try await CtcModels.downloadAndLoad(variant: .ctc110m)
+                    let tokenizer = try await CtcTokenizer.load(from: CtcModels.defaultCacheDirectory(for: .ctc110m))
+                    install(NamesBooster(models: models, tokenizer: tokenizer))
+                    elog("names boost ready")
+                } catch {
+                    elog("names boost unavailable: \(error)")
+                }
+            }
+        }
+        return lock.withLock { booster }
     }
-    switch loaded {
-    case .success(let booster):
-        return booster
-    case .failure(let error):
-        elog("names boost unavailable: \(error)")
-        return nil
-    }
-}()
+}
+
+let boosterLoader = BoosterLoader()
 
 emit(["event": "ready"])
 elog("ready")
@@ -248,19 +220,21 @@ while let line = readLine(strippingNewline: true) {
         let language = languageHint(object)
         let terms = (object["terms"] as? [String]) ?? []
 
-        guard var audio = decodeWav(wav) else {
+        guard let decoded = AudioShaping.decodeWav(wav) else {
             emit(["id": id, "status": "error", "reason": "the WAV must be 16 kHz mono 16-bit PCM"])
             continue
         }
-        if audio.count < minSpeechSamples {
+        let padded: [Float]
+        switch AudioShaping.shape(decoded) {
+        case .tooShort:
             emit(["id": id, "status": "ok", "text": "", "ms": 0])
-            elog("ignored \(audio.count) samples of audio, too short to hold speech")
+            elog("ignored \(decoded.count) samples of audio, too short to hold speech")
             continue
+        case .audio(let shaped):
+            padded = shaped
         }
-        let spoken = audio
-        audio = [Float](repeating: 0, count: leadPadSamples) + audio + [Float](repeating: 0, count: tailPadSamples)
-        let padded = audio
 
+        let booster = terms.isEmpty ? nil : boosterLoader.current()
         let startedAt = Date()
         let outcome = blocking { () -> Result<String, Error> in
             do {
@@ -280,7 +254,7 @@ while let line = readLine(strippingNewline: true) {
         case .success(let text):
             let ms = Int(Date().timeIntervalSince(startedAt) * 1000)
             emit(["id": id, "status": "ok", "text": text, "ms": ms])
-            elog("transcribed \(spoken.count) samples of audio in \(ms)ms")
+            elog("transcribed \(decoded.count) samples of audio in \(ms)ms")
         case .failure(let error):
             emit(["id": id, "status": "error", "reason": "\(error)"])
             elog("transcription failed: \(error)")

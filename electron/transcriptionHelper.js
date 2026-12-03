@@ -36,8 +36,17 @@ const FILE_REQUEST_TIMEOUT_MS = 30 * 60 * 1000;
 // frequency-ranked, so the cut drops the rarest terms.
 const MAX_BOOST_TERMS = 150;
 
+// The scanned vocabulary is mostly ordinary words ("the", "model",
+// "dictation"): listing them let the boost overwrite correct words, since the
+// model already spells those well. Only identifiers shaped like code
+// (keyCode, PostgreSQL, snake_case, utf8) are worth boosting. The user's own
+// correction names are kept whatever their shape.
+function isCodeShaped(term) {
+  return /[a-z][A-Z]|[A-Z]{2,}|[0-9_.-]/.test(term);
+}
+
 function namesList(prompt, names) {
-  const fromPrompt = typeof prompt === "string" ? prompt.split(", ") : [];
+  const fromPrompt = typeof prompt === "string" ? prompt.split(", ").filter(isCodeShaped) : [];
   const seen = new Set();
   const terms = [];
   for (const raw of [...(Array.isArray(names) ? names : []), ...fromPrompt]) {

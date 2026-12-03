@@ -296,7 +296,8 @@ const fileTranscriptionQueue = createFileTranscriptionQueue({
 // injection engine's own max-chars guard exists to avoid.
 const VOICE_EDIT_MAX_CHARS = 5000;
 
-// Set at key-down (the async selection read), consumed at recording-complete.
+// Set at key-down (the async selection read), claimed by the recording that
+// key-down starts.
 let pendingSelectionRead = null;
 // #355: which app was frontmost when the key went down, read the same way
 // (async, never delays recording). dictationIntake compares this against
@@ -305,6 +306,14 @@ let pendingSelectionRead = null;
 // in - a keystroke or paste can be destructive there even when the words
 // themselves are innocent.
 let pendingFrontmostAtRecordStart = null;
+// A recording is only delivered 200 ms after its key-up (capture.js's tail),
+// so a quick second press can start before the first recording arrives. Each
+// recording therefore owns the reads taken at its own key-down, found again
+// by the id that travels with it through stop-recording and back.
+const recordingPresses = new Map();
+let nextPressId = 1;
+let currentPressId = null;
+const MAX_UNCLAIMED_PRESSES = 8;
 
 // The desktop window is only ever opened from an explicit user action -
 // the tray item, a Dock-icon click (the `activate` handler), a second
@@ -599,13 +608,10 @@ function beginPushToTalk() {
 }
 
 async function handleCompletedRecording(wavBuffer, timing) {
-  const selectionRead = pendingSelectionRead;
-  pendingSelectionRead = null;
-  const selection = selectionRead ? await selectionRead : null;
-
-  const frontmostRead = pendingFrontmostAtRecordStart;
-  pendingFrontmostAtRecordStart = null;
-  const recordStartBundleId = frontmostRead ? await frontmostRead : null;
+  const press = recordingPresses.get(timing?.pressId) || {};
+  recordingPresses.delete(timing?.pressId);
+  const selection = press.selectionRead ? await press.selectionRead : null;
+  const recordStartBundleId = press.frontmostRead ? await press.frontmostRead : null;
 
   try {
     if (selection && selection.text.length > 0 && selection.text.length <= VOICE_EDIT_MAX_CHARS) {
@@ -790,6 +796,15 @@ function disarmCancelShortcut() {
 const pushToTalkCoordinator = createPushToTalkCoordinator({
   startCapture() {
     if (!captureWin) return;
+    currentPressId = nextPressId++;
+    recordingPresses.set(currentPressId, {
+      selectionRead: pendingSelectionRead,
+      frontmostRead: pendingFrontmostAtRecordStart,
+    });
+    pendingSelectionRead = null;
+    pendingFrontmostAtRecordStart = null;
+    // A recording that never arrives (capture error) must not pile up reads.
+    if (recordingPresses.size > MAX_UNCLAIMED_PRESSES) recordingPresses.delete(recordingPresses.keys().next().value);
     captureWin.webContents.send("start-recording");
     armCancelShortcut();
     // #265: fire-and-forget - the osascript round-trip must not delay the
@@ -805,9 +820,10 @@ const pushToTalkCoordinator = createPushToTalkCoordinator({
     disarmCancelShortcut();
     void mediaPause.resumeAfterRecording();
     if (!captureWin) return;
-    captureWin.webContents.send("stop-recording", timing);
+    captureWin.webContents.send("stop-recording", { ...timing, pressId: currentPressId });
   },
   cancelCapture() {
+    recordingPresses.delete(currentPressId);
     disarmCancelShortcut();
     void mediaPause.resumeAfterRecording();
     if (captureWin) captureWin.webContents.send("cancel-recording");
