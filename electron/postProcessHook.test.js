@@ -57,6 +57,25 @@ test("a script that hangs past the timeout is killed and the call rejects", asyn
   assert.ok(Date.now() - started < 2000, "should not wait for the full sleep");
 });
 
+test("a timed-out script's own child processes are killed too, not just its shell", async () => {
+  const pidFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "openstream-hook-pid-")), "pid");
+  const scriptPath = writeScript(`sleep 30 &\necho $! > "${pidFile}"\nwait`);
+  const hook = createPostProcessHook({ getScriptPath: () => scriptPath, timeoutMs: 300 });
+  await assert.rejects(() => hook.run("text"), /timed out/);
+  const childPid = Number(fs.readFileSync(pidFile, "utf8"));
+  let alive = true;
+  for (let i = 0; i < 20 && alive; i++) {
+    try {
+      process.kill(childPid, 0);
+      await new Promise((r) => setTimeout(r, 25));
+    } catch {
+      alive = false;
+    }
+  }
+  if (alive) process.kill(childPid, "SIGKILL");
+  assert.equal(alive, false, "the grandchild sleep should die with the process group");
+});
+
 test("a script that ignores stdin still resolves from its exit, no EPIPE hang", async () => {
   const scriptPath = writeScript('echo "fixed output"');
   const hook = createPostProcessHook({ getScriptPath: () => scriptPath });

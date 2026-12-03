@@ -12,6 +12,20 @@ const { spawn } = require("child_process");
 // a fake; this file is what gets tested against real child processes.
 const DEFAULT_TIMEOUT_MS = 10_000;
 
+const IS_POSIX = process.platform !== "win32";
+
+// The hook runs in its own process group (detached) so a timeout can kill the
+// whole group: killing only the shell leaves its children (e.g. `sleep`)
+// holding the stdio pipes open until they exit on their own.
+function killTree(child) {
+  try {
+    if (IS_POSIX && child.pid) process.kill(-child.pid, "SIGKILL");
+    else child.kill("SIGKILL");
+  } catch {
+    child.kill("SIGKILL");
+  }
+}
+
 function createPostProcessHook({ getScriptPath, timeoutMs = DEFAULT_TIMEOUT_MS, spawnFn = spawn }) {
   async function run(text) {
     const scriptPath = getScriptPath();
@@ -26,7 +40,7 @@ function runScript(spawnFn, scriptPath, text, timeoutMs) {
   return new Promise((resolve, reject) => {
     let child;
     try {
-      child = spawnFn(scriptPath, [], { stdio: ["pipe", "pipe", "pipe"] });
+      child = spawnFn(scriptPath, [], { stdio: ["pipe", "pipe", "pipe"], detached: IS_POSIX });
     } catch (error) {
       reject(error);
       return;
@@ -39,7 +53,7 @@ function runScript(spawnFn, scriptPath, text, timeoutMs) {
     const timer = setTimeout(() => {
       if (settled) return;
       settled = true;
-      child.kill("SIGKILL");
+      killTree(child);
       reject(new Error(`post-process hook timed out after ${timeoutMs}ms`));
     }, timeoutMs);
 
