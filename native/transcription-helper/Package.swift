@@ -14,12 +14,24 @@ let package = Package(
         .package(url: "https://github.com/FluidInference/FluidAudio.git", exact: "0.15.6"),
     ],
     targets: [
+        // The WAV decoding and silence padding, apart from FluidAudio so a
+        // test can run without the model engine.
+        .target(
+            name: "AudioShaping",
+            path: "Sources/AudioShaping"
+        ),
         .executableTarget(
             name: "transcription-helper",
             dependencies: [
+                "AudioShaping",
                 .product(name: "FluidAudio", package: "FluidAudio"),
             ],
             path: "Sources/transcription-helper"
+        ),
+        .testTarget(
+            name: "AudioShapingTests",
+            dependencies: ["AudioShaping"],
+            path: "Tests/AudioShapingTests"
         ),
     ]
 )

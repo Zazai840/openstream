@@ -1,5 +1,6 @@
 import Foundation
 import FluidAudio
+import AudioShaping
 
 // Transcription model server (#204). Same shape as the other Swift helpers:
 // one newline-delimited JSON object per line on stdin, one reply per line on
@@ -8,7 +9,7 @@ import FluidAudio
 // the {"event":"ready"} line before it lets a dictation through.
 //
 // Protocol
-//   -> {"id":"1","cmd":"transcribe","wav":"<base64 WAV>","lang":"en"}
+//   -> {"id":"1","cmd":"transcribe","wav":"<base64 WAV>","lang":"en","terms":["Siobhan"]}
 //   <- {"id":"1","status":"ok","text":"...","ms":312}
 //   <- {"id":"1","status":"error","reason":"..."}
 //   -> {"id":"2","cmd":"ping"}          <- {"id":"2","status":"ok"}
@@ -60,6 +61,64 @@ func blocking<T>(_ operation: @Sendable @escaping () async -> Result<T, Error>) 
     return box.value!
 }
 
+// MARK: - Names boost (#322)
+
+// FluidAudio boosts vocabulary with a separate CTC model that spots the
+// listed terms in the audio and rewrites the transcript where its acoustic
+// evidence beats the primary model's word. The session is rebuilt only when
+// the term list changes, since tokenising and indexing it is the slow part.
+final class NamesBooster: @unchecked Sendable {
+    // The spotter-anchored rescue swaps in a listed term whenever the CTC
+    // model hears it, even when the transcript's own word looks nothing
+    // like it, so a list of project identifiers rewrote correct words
+    // ("Call Zanzibar"). Without it a term replaces only a word the primary
+    // model already spelled something like it, which is the case that
+    // matters for a misheard name.
+    private static let rescorerConfig = VocabularyRescorer.Config(spotterRescueEnabled: false)
+
+    // Raised from FluidAudio's 0.52 after "mouth" became "OAuth" in an
+    // ordinary sentence.
+    private static let minSimilarity: Float = 0.65
+
+    private let models: CtcModels
+    private let tokenizer: CtcTokenizer
+    private var termsKey = ""
+    private var session: VocabularyBoostingSession?
+
+    init(models: CtcModels, tokenizer: CtcTokenizer) {
+        self.models = models
+        self.tokenizer = tokenizer
+    }
+
+    private func session(for terms: [String]) async -> VocabularyBoostingSession? {
+        let key = terms.joined(separator: "\n")
+        if key == termsKey { return session }
+        termsKey = key
+        session = nil
+        let tokenised = terms.compactMap { text -> CustomVocabularyTerm? in
+            let ids = tokenizer.encode(text)
+            return ids.isEmpty ? nil : CustomVocabularyTerm(text: text, ctcTokenIds: ids)
+        }
+        guard !tokenised.isEmpty else { return nil }
+        do {
+            session = try await VocabularyBoostingSession(
+                vocabulary: CustomVocabularyContext(terms: tokenised, minSimilarity: Self.minSimilarity),
+                ctcModels: models,
+                config: Self.rescorerConfig)
+        } catch {
+            elog("could not build the names list, boosting is off for it: \(error)")
+        }
+        return session
+    }
+
+    func boost(text: String, result: ASRResult, samples: [Float], terms: [String]) async -> String {
+        guard !terms.isEmpty, let timings = result.tokenTimings,
+              let session = await session(for: terms)
+        else { return text }
+        return await session.rescore(text: text, tokenTimings: timings, audioSamples: samples)?.text ?? text
+    }
+}
+
 // MARK: - Model load
 
 elog("loading Parakeet TDT 0.6b v3 (CoreML / ANE) - the first run downloads the model bundles from Hugging Face, which takes a few minutes")
@@ -84,6 +143,44 @@ case .failure(let error):
     elog("model load failed: \(error)")
     exit(1)
 }
+
+// The CTC model for the names boost is optional and, on a first run, a second
+// download, so it loads off the request path: the first dictation that
+// carries a names list starts the load and is transcribed without the boost,
+// and later ones use it once it is ready. A dictation with no names never
+// loads it. If it cannot be fetched or loaded, dictation just goes on
+// without the boost.
+final class BoosterLoader: @unchecked Sendable {
+    private let lock = NSLock()
+    private var booster: NamesBooster?
+    private var started = false
+
+    private func install(_ loaded: NamesBooster) {
+        lock.withLock { booster = loaded }
+    }
+
+    func current() -> NamesBooster? {
+        let shouldLoad = lock.withLock { () -> Bool in
+            defer { started = true }
+            return !started
+        }
+        if shouldLoad {
+            Task.detached { [self] in
+                do {
+                    let models = try await CtcModels.downloadAndLoad(variant: .ctc110m)
+                    let tokenizer = try await CtcTokenizer.load(from: CtcModels.defaultCacheDirectory(for: .ctc110m))
+                    install(NamesBooster(models: models, tokenizer: tokenizer))
+                    elog("names boost ready")
+                } catch {
+                    elog("names boost unavailable: \(error)")
+                }
+            }
+        }
+        return lock.withLock { booster }
+    }
+}
+
+let boosterLoader = BoosterLoader()
 
 emit(["event": "ready"])
 elog("ready")
@@ -121,33 +218,43 @@ while let line = readLine(strippingNewline: true) {
         }
 
         let language = languageHint(object)
+        let terms = (object["terms"] as? [String]) ?? []
 
-        let scratch = FileManager.default.temporaryDirectory
-            .appendingPathComponent("openstream-dictation-\(id).wav")
-        do {
-            try wav.write(to: scratch)
-        } catch {
-            emit(["id": id, "status": "error", "reason": "could not stage the audio: \(error)"])
+        guard let decoded = AudioShaping.decodeWav(wav) else {
+            emit(["id": id, "status": "error", "reason": "the WAV must be 16 kHz mono 16-bit PCM"])
             continue
         }
+        let padded: [Float]
+        switch AudioShaping.shape(decoded) {
+        case .tooShort:
+            emit(["id": id, "status": "ok", "text": "", "ms": 0])
+            elog("ignored \(decoded.count) samples of audio, too short to hold speech")
+            continue
+        case .audio(let shaped):
+            padded = shaped
+        }
 
+        let booster = terms.isEmpty ? nil : boosterLoader.current()
         let startedAt = Date()
         let outcome = blocking { () -> Result<String, Error> in
             do {
                 var state = TdtDecoderState.make(decoderLayers: await asr.decoderLayerCount)
-                let result = try await asr.transcribe(scratch, decoderState: &state, language: language)
-                return .success(result.text)
+                let result = try await asr.transcribe(padded, decoderState: &state, language: language)
+                var text = result.text
+                if let booster {
+                    text = await booster.boost(text: text, result: result, samples: padded, terms: terms)
+                }
+                return .success(text)
             } catch {
                 return .failure(error)
             }
         }
-        try? FileManager.default.removeItem(at: scratch)
 
         switch outcome {
         case .success(let text):
             let ms = Int(Date().timeIntervalSince(startedAt) * 1000)
             emit(["id": id, "status": "ok", "text": text, "ms": ms])
-            elog("transcribed \(wav.count) bytes of audio in \(ms)ms")
+            elog("transcribed \(decoded.count) samples of audio in \(ms)ms")
         case .failure(let error):
             emit(["id": id, "status": "error", "reason": "\(error)"])
             elog("transcription failed: \(error)")

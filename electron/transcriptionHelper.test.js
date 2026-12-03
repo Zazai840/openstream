@@ -66,7 +66,7 @@ test("transcribe sends the WAV as base64 and returns the trimmed text", async ()
   helper.start();
   child.stdout.write('{"event":"ready"}\n');
 
-  const promise = helper.transcribe(wav, "ignored vocab prompt");
+  const promise = helper.transcribe(wav);
   await nextTurn();
 
   assert.equal(requests.length, 1);
@@ -77,6 +77,48 @@ test("transcribe sends the WAV as base64 and returns the trimmed text", async ()
   child.stdout.write('{"id":"1","status":"ok","text":"  Hello there.  ","ms":210}\n');
   assert.equal(await promise, "Hello there.");
   assert.equal("lang" in requests[0], false, "no lang field when none is passed");
+  helper.stop();
+});
+
+test("#322: the vocabulary prompt and correction names go to the helper as one deduplicated terms list", async () => {
+  const child = fakeProcess();
+  const requests = readRequests(child);
+  const helper = createTranscriptionHelper({ spawnProcess: () => child });
+  helper.start();
+  child.stdout.write('{"event":"ready"}\n');
+
+  helper.transcribe(wav, "useEffect, PostgreSQL, useState", "en", ["Siobhan", "postgresql", "  "]);
+  await nextTurn();
+  assert.deepEqual(requests[0].terms, ["Siobhan", "postgresql", "useEffect", "useState"]);
+  child.stdout.write('{"id":"1","status":"ok","text":"x","ms":10}\n');
+
+  // Ordinary words from a codebase scan are left out; a correction name is
+  // kept whatever its shape.
+  helper.transcribe(wav, "the, model, dictation, keyCode, Error, snake_case", "en", ["Hannah"]);
+  await nextTurn();
+  assert.deepEqual(requests[1].terms, ["Hannah", "keyCode", "snake_case"]);
+  child.stdout.write('{"id":"2","status":"ok","text":"x","ms":10}\n');
+
+  helper.transcribe(wav, "", "en", []);
+  await nextTurn();
+  assert.equal("terms" in requests[2], false, "no terms field when there is nothing to boost");
+  child.stdout.write('{"id":"3","status":"ok","text":"x","ms":10}\n');
+  helper.stop();
+});
+
+test("#322: the terms list is capped so a large codebase cannot slow every dictation", async () => {
+  const child = fakeProcess();
+  const requests = readRequests(child);
+  const helper = createTranscriptionHelper({ spawnProcess: () => child });
+  helper.start();
+  child.stdout.write('{"event":"ready"}\n');
+
+  const prompt = Array.from({ length: 400 }, (_, index) => `termNo${index}`).join(", ");
+  helper.transcribe(wav, prompt, "en");
+  await nextTurn();
+  assert.equal(requests[0].terms.length, 150);
+  assert.equal(requests[0].terms[0], "termNo0");
+  child.stdout.write('{"id":"1","status":"ok","text":"x","ms":10}\n');
   helper.stop();
 });
 

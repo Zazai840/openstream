@@ -39,7 +39,12 @@ jobs:
       # test suites, wired as .testTarget in their Package.swift, that no
       # CI workflow or npm script ever invoked - a native-side regression
       # could merge on a green check the same way #425's electron tests
-      # could. transcription-helper has no test target yet (needs FluidAudio
-      # mocked out first) and isn't built here either - still open.
+      # could. transcription-helper's model code has no test target (needs FluidAudio
+      # mocked out first) - still open.
       - run: swift test --package-path native/hotkey-helper
       - run: swift test --package-path native/accessibility-helper
+      # The transcription helper's audio shaping lives in its own library
+      # target so it can be tested without loading a model. swift test still
+      # compiles the whole package, FluidAudio and the helper included, but
+      # only the audio shaping is tested.
+      - run: swift test --package-path native/transcription-helper

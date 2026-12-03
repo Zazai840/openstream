@@ -47,10 +47,13 @@ The two-stage shape ADR-0002 fixed is unchanged: Parakeet returns raw text, then
   ([#249](https://github.com/Nabzx/openstream/issues/249) parity is a follow-up.)
 - **macOS floor rises to 14.** FluidAudio requires Swift 6 and macOS 14; the app was
   nominally macOS 13. Parakeet-on-ANE wants a recent OS regardless.
-- **`#16` vocabulary biasing does not apply.** Parakeet has no `initial_prompt` the way
-  whisper did. FluidAudio exposes a separate vocabulary-boosting API that a later pass
-  can wire in; for now the coordinator still builds the prompt and the helper ignores
-  it.
+- **`#16` vocabulary biasing works differently.** Parakeet has no `initial_prompt` the
+  way whisper did. Instead the helper loads FluidAudio's small CTC model and, after
+  transcribing, rewrites a word to a listed term when the audio supports it
+  ([#322](https://github.com/Nabzx/openstream/issues/322)). The list is the codebase
+  vocabulary plus the written side of the term corrections. The spotter-anchored
+  rescue is off and the similarity floor is raised, because a list of identifiers
+  otherwise replaced correct words ("mouth" became "OAuth").
 - **whisper.cpp was kept dormant, then removed.** For one release cycle
   `whisperServer.js`, `transcriptionHttpAdapter.js`, `build-whisper.sh`, the
   `model-artifacts.mjs` transcription role and the `ggml-base.en.bin` entry in

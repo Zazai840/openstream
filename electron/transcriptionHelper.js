@@ -32,6 +32,33 @@ const REQUEST_TIMEOUT_MS = 30000;
 // point is "don't time out a real job", not a tight ceiling.
 const FILE_REQUEST_TIMEOUT_MS = 30 * 60 * 1000;
 
+// The boost cost grows with the list, so it is capped; vocabulary comes
+// frequency-ranked, so the cut drops the rarest terms.
+const MAX_BOOST_TERMS = 150;
+
+// The scanned vocabulary is mostly ordinary words ("the", "model",
+// "dictation"): listing them let the boost overwrite correct words, since the
+// model already spells those well. Only identifiers shaped like code
+// (keyCode, PostgreSQL, snake_case, utf8) are worth boosting. The user's own
+// correction names are kept whatever their shape.
+function isCodeShaped(term) {
+  return /[a-z][A-Z]|[A-Z]{2,}|[0-9_.-]/.test(term);
+}
+
+function namesList(prompt, names) {
+  const fromPrompt = typeof prompt === "string" ? prompt.split(", ").filter(isCodeShaped) : [];
+  const seen = new Set();
+  const terms = [];
+  for (const raw of [...(Array.isArray(names) ? names : []), ...fromPrompt]) {
+    const term = typeof raw === "string" ? raw.trim() : "";
+    if (term && !seen.has(term.toLowerCase())) {
+      seen.add(term.toLowerCase());
+      terms.push(term);
+    }
+  }
+  return terms.slice(0, MAX_BOOST_TERMS);
+}
+
 function createTranscriptionHelper({
   spawnProcess = spawn,
   restartDelayMs = RESTART_DELAY_MS,
@@ -227,17 +254,19 @@ function createTranscriptionHelper({
   }
 
   // Matches the transcription adapter the dictation coordinator expects.
-  // `prompt` is accepted and ignored: Parakeet has no initial-prompt
-  // biasing the way whisper did, so #16's vocabulary prompt does not apply
-  // to this engine (FluidAudio exposes a separate vocabulary-boosting API
-  // that a later pass can wire in).
+  // `prompt` is #16's comma-separated vocabulary and `names` the written
+  // side of the user's term corrections; together they become the helper's
+  // names list (#322), which it spots in the audio with a CTC model and
+  // swaps into the transcript where the audio supports them.
   //
   // #252: `language` is a script hint - "auto"/undefined lets the model
   // detect the content, a code biases its token filter towards that script.
-  async function transcribe(wavBuffer, _prompt, language) {
+  async function transcribe(wavBuffer, prompt, language, names = []) {
     const buffer = Buffer.isBuffer(wavBuffer) ? wavBuffer : Buffer.from(wavBuffer);
     const payload = { wav: buffer.toString("base64") };
     if (typeof language === "string" && language) payload.lang = language;
+    const terms = namesList(prompt, names);
+    if (terms.length > 0) payload.terms = terms;
     const reply = await request("transcribe", payload);
     if (reply.status !== "ok" || typeof reply.text !== "string") {
       throw new Error(
