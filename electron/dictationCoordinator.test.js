@@ -881,7 +881,7 @@ test("a failed recording does not stop later queued recordings", async () => {
   ]);
 });
 
-// Intent: OPEN-32 approved plan part 1 and the captain's choice of "12 words
+// Intent: the approved plan for the light edit and the project owner's choice of "12 words
 // or more": the model edits long dictations, a word check guards its reply,
 // and any other outcome pastes the rules text.
 const TWELVE_WORDS = "so we should probably ship on monday because the tests are still flaky";

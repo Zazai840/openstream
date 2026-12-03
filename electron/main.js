@@ -191,11 +191,9 @@ let trayState = "idle";
 let captureWin = null;
 let overlayWin = null;
 let hotkeyStarted = false;
-// #249: the hotkey only arms once the capture window is up AND the model
-// weights are in place (a packaged first run downloads them).
+// #249: the hotkey arms once the capture window is up and transcription has
+// been started. It does not wait for the rewrite model's download.
 let captureReady = false;
-// True once dictation may arm: transcription needs no download from us, so
-// this no longer waits for the rewrite model weights.
 let modelsReady = false;
 // The rewrite model (break placement and the light edit) is optional - both
 // fall back to the rules text without it - so it is downloaded in the
@@ -447,8 +445,8 @@ function sendSetupProgress(progress) {
   }
 }
 
-// The hotkey arms only once both the capture window is ready and the model
-// weights are in place.
+// The hotkey arms once both the capture window is ready and transcription is
+// started; the optional rewrite model downloads in the background.
 function maybeStartHotkey() {
   if (hotkeyStarted || !captureReady || !modelsReady || !pushToTalkShortcut) return;
   hotkeyStarted = true;
@@ -1510,10 +1508,8 @@ app.whenReady().then(() => {
   // it: an upgrade that changes the rewrite model would otherwise leave the
   // hotkey off for the whole 1 GB download, though dictation works without
   // the model.
-  let transcriptionStarted = false;
   const bringUpModels = async () => {
-    if (!transcriptionStarted) {
-      transcriptionStarted = true;
+    if (!modelsReady) {
       modelsReady = true;
       startTranscription();
       maybeStartHotkey();
@@ -1531,7 +1527,8 @@ app.whenReady().then(() => {
 
   if (modelsMissing()) {
     openWindowTo("permissions");
-    bringUpModels().then(checkPermissionsAndSurface);
+    void bringUpModels();
+    checkPermissionsAndSurface();
   } else {
     if (launchedAtLogin) setTimeout(bringUpModels, 3000);
     else bringUpModels();

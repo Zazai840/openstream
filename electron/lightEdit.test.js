@@ -1,4 +1,4 @@
-// Intent: OPEN-32 approved plan part 1 - "every output word must be one the
+// Intent: the approved plan for the light edit - "every output word must be one the
 // speaker said, in order; removals are capped at one word in six; otherwise
 // the rules text is pasted". The model's wording is not deterministic, so
 // these pin the check and the HTTP contract, not what a model says.
@@ -6,7 +6,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { checkEdit, createLightEditHttpAdapter, words, MAX_WORDS } = require("./lightEdit");
 
-// The captain's own dictation (see cleanup/fixtures/real-dictation.json).
+// A real dictation (see cleanup/fixtures/real-dictation.json).
 const REAL =
   "And then also I'm not really happy in the formatting of the output, so when someone speaks the text shows you need to be formatted. Think about a way we can do this of preserving keeping the posture and preserving the freeness Because right now I'm transcribing but I'm having to go back and change the changing the.";
 
@@ -15,12 +15,12 @@ test("accepts the edit Qwen3 1.7B made to the real dictation: only a sentence br
   assert.deepEqual(checkEdit(REAL, edited), { ok: true, removed: 0 });
 });
 
-test("rejects a model that changed the ending to 'change the formatting' (SmolLM2 in OPEN-32)", () => {
+test("rejects a model that changed the ending to 'change the formatting' (SmolLM2 in testing)", () => {
   const edited = REAL.replace("change the changing the.", "change the formatting.");
   assert.deepEqual(checkEdit(REAL, edited), { ok: false, reason: "words-changed" });
 });
 
-test("rejects a swapped word: 'in the formatting' -> 'with the formatting' (Qwen3 4B in OPEN-32)", () => {
+test("rejects a swapped word: 'in the formatting' -> 'with the formatting' (Qwen3 4B in testing)", () => {
   const edited = REAL.replace("happy in the formatting", "happy with the formatting");
   assert.deepEqual(checkEdit(REAL, edited), { ok: false, reason: "words-changed" });
 });

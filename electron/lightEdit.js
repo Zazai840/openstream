@@ -14,7 +14,7 @@ const SYSTEM_PROMPT = [
 ].join("\n");
 
 // Two worked examples, not one: a single example anchors the model onto its
-// own wording (OPEN-32 measured this with the prompt unchanged).
+// own wording (seen in testing with a single example).
 const EXAMPLES = [
   {
     user: "so yeah I was going to say that we we could maybe move the call to to tuesday if that works for you or or wednesday",
@@ -26,9 +26,9 @@ const EXAMPLES = [
   },
 ];
 
-// Generation runs at about 68 tokens/s (about 17 ms a word) on the Mac this was
-// measured on (a 1.7B Q4_K_M model; evidence/speed-proxy-smollm2.txt), so a
-// reply this long already takes about 4-5 s. Above it the edit is skipped:
+// A 1.7B Q4_K_M model generated about 68 tokens/s (about 17 ms a word) in a
+// local llama-server on an Apple Silicon laptop, so a reply this long already
+// takes about 4-5 s. Above it the edit is skipped:
 // the wait would be far past the one-second budget for text the rules
 // already made readable. It also keeps prompt + examples + reply inside
 // llama-server's 2048-token context (rewriteModelServer.js).
@@ -115,7 +115,7 @@ function createLightEditHttpAdapter(options) {
           ...shots,
           { role: "user", content: text },
         ],
-        // Punctuation adds a few tokens beyond the words; 2x is generous.
+        // Punctuation adds tokens beyond the words, and a word can be several tokens; 3 a word plus 64 is generous.
         max_tokens: Math.min(900, wordCount * 3 + 64),
         temperature: 0,
         stream: false,

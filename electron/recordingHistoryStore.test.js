@@ -217,7 +217,7 @@ test("#264: a live policy change takes effect on the very next call, no store re
   assert.deepEqual(store.list(), []);
 });
 
-// Intent: OPEN-32 plan part 4 - history keeps the text from before the model
+// Intent: the light-edit plan - history keeps the text from before the model
 // edit, so an over-edit can be copied back without redictating.
 test("record keeps the original text when it differs from the final text", () => {
   const store = createRecordingHistoryStore({ filePath: tempFilePath() });

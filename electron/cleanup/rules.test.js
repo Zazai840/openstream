@@ -213,7 +213,7 @@ test("sweep over the spike sample set: coarse invariants hold", () => {
   }
 });
 
-// Intent: OPEN-32 plan part 3 - "collapse repeated phrases" ("or the or the").
+// Intent: the light-edit plan's rule fixes - "collapse repeated phrases" ("or the or the").
 test("collapses an immediately repeated two- to four-word phrase", () => {
   assert.equal(
     cleanup("we need to decide whether we go with the cheaper plan or the or the faster one"),
@@ -239,7 +239,7 @@ test("leaves a phrase echoed across punctuation and non-adjacent repeats alone",
   );
 });
 
-// Intent: OPEN-32 plan part 3 - skip the run-on split when the light edit
+// Intent: the light-edit plan's rule fixes - skip the run-on split when the light edit
 // punctuates the text instead; the split landed mid-thought.
 test("runOnSplit: false keeps a long run-on as one sentence; the default still splits it", () => {
   const runOn =

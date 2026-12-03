@@ -6,7 +6,7 @@
     "options": {
       "runOnSplit": false
     },
-    "notes": "The captain's own dictated message (OPEN-32). Parakeet's stray capital on 'Because' and the trailing restart 'change the changing the' are deliberately kept: no rule may guess at them. This is the text handed to the light edit, which skips the run-on split."
+    "notes": "A message the project owner dictated with OpenStream. Parakeet's stray capital on 'Because' and the trailing restart 'change the changing the' are deliberately kept: no rule may guess at them. This is the text handed to the light edit, which skips the run-on split."
   },
   {
     "id": "captain-formatting-message-rules-only",

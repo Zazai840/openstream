@@ -18,7 +18,7 @@ Anything else - a rejected reply, a failure, a timeout, a server that is down, a
 
 History records the rules text beside the delivered text, with a **Copy original** button, so an edit that reads wrong can be recovered without redictating.
 
-The model in the rewrite role is **Qwen3 1.7B** (Q4_K_M, Apache 2.0), replacing SmolLM2 1.7B, with thinking disabled per request. In OPEN-32's tests at temperature 0, SmolLM2 invented words (it changed the ending to "change the formatting"); Qwen3 1.7B kept the speaker's words on 5 of 5 texts and added 0.5-1.3 s; Qwen3 4B passed 4 of 5 and added 1.2-3.0 s. Those texts were one real dictation and four written sentences, so the sample is small.
+The model in the rewrite role is **Qwen3 1.7B** (Q4_K_M, Apache 2.0), replacing SmolLM2 1.7B, with thinking disabled per request. In tests at temperature 0, SmolLM2 invented words (it changed the ending to "change the formatting"); Qwen3 1.7B kept the speaker's words on 5 of 5 texts and added 0.5-1.3 s; Qwen3 4B passed 4 of 5 and added 1.2-3.0 s. Those texts were one real dictation and four written sentences, so the sample is small.
 
 ## What this supersedes
 
@@ -26,7 +26,7 @@ The model in the rewrite role is **Qwen3 1.7B** (Q4_K_M, Apache 2.0), replacing 
 
 ## Consequences
 
-- A long dictation now pays a model call: about 0.5-1.3 s in OPEN-32's tests on texts of about 50 words, and generation runs at about 17 ms a word (measured on a 1.7B model of the same size class), so a 200-word dictation waits about 4-5 s. That passes the one-second end-to-end target ADR-0001 set; it is the price, accepted by the project owner, of text that needs no fixing by hand, and why the edit stops at 200 words.
+- A long dictation now pays a model call: about 0.5-1.3 s in those tests on texts of about 50 words, and generation runs at about 17 ms a word (measured on a 1.7B model of the same size class), so a 200-word dictation waits about 4-5 s. That passes the one-second end-to-end target ADR-0001 set; it is the price, accepted by the project owner, of text that needs no fixing by hand, and why the edit stops at 200 words.
 - The check cannot see a removed word that carried meaning (within the cap) or a misplaced comma. Removal is capped and History keeps the original for this reason.
 - The model is not deterministic; tests cover the check and the fallbacks, not the model's wording.
 - Break placement now runs against Qwen3 instead of the model spikes #67 and #125 were measured on. Its placement quality against the new model has not been re-measured when this ADR is written; that check is part of the change's live proof and its result belongs in this ADR once known.
