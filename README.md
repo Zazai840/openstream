@@ -22,14 +22,16 @@ It also tries not to break your flow. Before it types a line break it checks whi
 
 ## Install
 
-From source, which is the supported path:
+From source, which is the supported path. One command builds the app, signs it and puts it in Applications:
 
 ```bash
 git clone https://github.com/Nabzx/openstream.git
-cd openstream && npm install && npm start
+cd openstream && ./install.sh
 ```
 
-You need Apple Silicon, macOS 14 or newer, Node 22.12+ and the Xcode command line tools. `npm install` builds three Swift helpers, so the first run is slow. The transcription model (about 470 MB) downloads the first time you open the app.
+You need Apple Silicon, macOS 14 or newer, Node 22.12+ and the Xcode command line tools; the script checks all of these first and says what is missing (`./install.sh --check` only does that). The first run compiles three Swift helpers, so it takes a few minutes. The models are not part of the build: the app downloads the transcription model (about 470 MB) and the rewrite model (about 1 GB) the first time you open it.
+
+To update, pull and run `./install.sh` again. For development, `npm install && npm start` runs it straight from the checkout instead.
 
 There is an unsigned beta DMG on the [releases page](https://github.com/Nabzx/openstream/releases), but Gatekeeper will complain and a rebuild wipes the permissions, so building from source is the better route.
 
@@ -37,7 +39,7 @@ There is an unsigned beta DMG on the [releases page](https://github.com/Nabzx/op
 
 macOS makes you allow three things, once: Microphone, Input Monitoring and Accessibility. The app tells you on launch if any are missing, or run `npm run doctor`. Grant them, quit, reopen.
 
-Rebuilding the app resets these grants, so delete the old OpenStream under System Settings > Privacy & Security before adding the new one.
+`./install.sh` signs every build with a certificate it creates once on your Mac, in its own keychain file under `~/Library/Application Support/OpenStream/signing` (your login keychain is not touched, and there is no password prompt). Because the certificate never changes, macOS keeps these permissions when you rebuild. The certificate is self-signed and only good for this Mac; it is not a distribution signature. If you run the app from `npm start` or `npm run dist`, rebuilds still reset the grants, so delete the old OpenStream under System Settings > Privacy & Security before adding the new one.
 
 ## How it works
 

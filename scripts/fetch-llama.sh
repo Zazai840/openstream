@@ -10,6 +10,10 @@
 #
 # Safe to re-run: skips the download if the binary or model is already
 # present and correct.
+#
+# OPENSTREAM_SKIP_MODEL=1 skips the 1 GiB weight: the app downloads and
+# verifies it itself on first launch (electron/modelStore.js), which is what
+# install.sh relies on so a build never waits on it.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -122,6 +126,12 @@ fi
 # Runs whether this was a fresh fetch or a skip - covers a bundle fetched
 # before this trim existed, not just a fresh one.
 prune_bin_dir
+
+if [ "${OPENSTREAM_SKIP_MODEL:-0}" = "1" ]; then
+  echo "==> smollm2-1.7b-instruct-q4_k_m.gguf: skipped (the app downloads it on first launch)"
+  echo "==> done"
+  exit 0
+fi
 
 echo "==> smollm2-1.7b-instruct-q4_k_m.gguf"
 mkdir -p "$MODEL_DIR"
