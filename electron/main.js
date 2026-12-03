@@ -20,6 +20,8 @@ const os = require("os");
 const path = require("path");
 const { performance } = require("node:perf_hooks");
 const { computeOverlayPosition } = require("./overlayPosition");
+const { createOverlayFade } = require("./overlay/overlayFade");
+const { pointerOverPill } = require("./overlay/overlayHover");
 const { LANGUAGE_NAMES } = require("./languages");
 const transcriptionHelper = require("./transcriptionHelper");
 const { adviseModels } = require("./modelAdvisor");
@@ -535,6 +537,39 @@ function resizeOverlay([width, height]) {
   if (currentWidth !== width || currentHeight !== height) overlayWin.setSize(width, height, false);
 }
 
+// The pill never takes clicks. While recording, main polls the cursor so the
+// pill can show a cancel cross on hover; the window accepts clicks only while
+// the pointer is over that cross (see overlay/overlayHover.js).
+const HOVER_POLL_MS = 50;
+let hoverTimer = null;
+let hoverState = { over: false, overCancel: false };
+
+function pollOverlayHover() {
+  if (!overlayWin || overlayWin.isDestroyed() || !overlayWin.isVisible()) return;
+  const next = pointerOverPill(screen.getCursorScreenPoint(), overlayWin.getBounds());
+  if (next.over !== hoverState.over) overlayWin.webContents.send("overlay-hover", next.over);
+  if (next.overCancel !== hoverState.overCancel) overlayWin.setIgnoreMouseEvents(!next.overCancel);
+  hoverState = next;
+}
+
+function trackOverlayHover(on) {
+  if (hoverTimer) clearInterval(hoverTimer);
+  hoverTimer = null;
+  hoverState = { over: false, overCancel: false };
+  if (!overlayWin || overlayWin.isDestroyed()) return;
+  overlayWin.setIgnoreMouseEvents(true);
+  if (on) hoverTimer = setInterval(pollOverlayHover, HOVER_POLL_MS);
+}
+
+const overlayFade = createOverlayFade({
+  sendLeaving() {
+    if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send("overlay-leaving");
+  },
+  hide() {
+    if (overlayWin && !overlayWin.isDestroyed()) overlayWin.hide();
+  },
+});
+
 function createOverlayWindow() {
   overlayWin = new BrowserWindow({
     width: OVERLAY_RESTING_SIZE[0],
@@ -542,10 +577,15 @@ function createOverlayWindow() {
     show: false,
     frame: false,
     transparent: true,
-    // Transparent only so the CSS panel's rounded corners show; the panel
-    // itself is solid (overlay.css).
+    // Transparent so the native vibrancy material and the rounded corners
+    // show. Glass covers the pill and its one-line messages; the held-text
+    // panel is solid, so showHeldResult() turns the material off.
     roundedCorners: true,
     hasShadow: true,
+    vibrancy: "hud",
+    // "follow-window" renders the dim inactive look for a window that is
+    // only ever shown with showInactive().
+    visualEffectState: "active",
     resizable: false,
     focusable: false,
     alwaysOnTop: true,
@@ -556,14 +596,20 @@ function createOverlayWindow() {
       nodeIntegration: false,
     },
   });
-  overlayWin.setIgnoreMouseEvents(true);
+  trackOverlayHover(false);
   overlayWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  // Passing vibrancy to the constructor alone has been unreliable for a
+  // frameless transparent window (it was reapplied here in the original
+  // glass overlay, 38ae2ed), so apply it again once the native window exists.
+  overlayWin.setVibrancy("hud");
   hardenWindow(overlayWin.webContents);
   overlayWin.loadFile(path.join(__dirname, "overlay", "overlay.html"));
 }
 
 function showHeldResult(text) {
   if (!overlayWin || overlayWin.isDestroyed()) return;
+  overlayFade.cancel();
+  overlayWin.setVibrancy(null);
   overlayWin.setFocusable(true);
   overlayWin.setIgnoreMouseEvents(false);
   overlayWin.setSize(432, 264, true);
@@ -576,9 +622,11 @@ function showHeldResult(text) {
 
 function hideHeldResult() {
   if (!overlayWin || overlayWin.isDestroyed()) return;
+  overlayFade.cancel();
   overlayWin.hide();
-  overlayWin.setIgnoreMouseEvents(true);
+  trackOverlayHover(false);
   overlayWin.setFocusable(false);
+  overlayWin.setVibrancy("hud");
   overlayWin.setSize(...OVERLAY_RESTING_SIZE, false);
 }
 
@@ -620,6 +668,8 @@ async function handleCompletedRecording(wavBuffer, timing) {
 function showOverlayMessage(text) {
   setTrayState("idle");
   if (!overlayWin || overlayWin.isDestroyed()) return;
+  overlayFade.cancel();
+  trackOverlayHover(false);
   resizeOverlay(OVERLAY_MESSAGE_SIZE);
   positionOverlay();
   overlayWin.webContents.send("voice-edit-message", text);
@@ -847,18 +897,25 @@ function setUserVisibleState(state, details) {
   setTrayState(state);
   if (!overlayWin || overlayWin.isDestroyed()) return;
 
-  if (state === "recording") {
-    heldResultController.dismiss();
-    resizeOverlay(OVERLAY_RESTING_SIZE);
-    positionOverlay();
-  }
-  overlayWin.webContents.send("dictation-state", state);
   // After the key is released the pill stays up, saying "Transcribing…",
   // until the text lands or the result is held (it never takes focus).
   if (state === "recording" || state === "transcribing") {
+    overlayFade.cancel();
+    if (state === "recording") {
+      heldResultController.dismiss();
+      resizeOverlay(OVERLAY_RESTING_SIZE);
+      positionOverlay();
+    }
+    // The cross exists only while recording: that is the one phase the
+    // pipeline can cancel (the same as Escape).
+    trackOverlayHover(state === "recording");
+    overlayWin.webContents.send("dictation-state", state);
     overlayWin.showInactive();
   } else {
-    overlayWin.hide();
+    // The renderer keeps what it shows while it fades, so it is told to
+    // leave rather than switched to an "idle" look.
+    trackOverlayHover(false);
+    if (overlayWin.isVisible()) overlayFade.leave();
   }
 }
 
@@ -950,6 +1007,11 @@ function isOverlaySender(event) {
 ipcMain.on("copy-held-result", (event) => {
   if (!isOverlaySender(event) || !heldResultController.copy()) return;
   overlayWin.webContents.send("held-result-copied");
+});
+
+ipcMain.on("cancel-dictation", (event) => {
+  if (!isOverlaySender(event)) return;
+  pushToTalkCoordinator.cancel();
 });
 
 ipcMain.on("dismiss-held-result", (event) => {

@@ -2,14 +2,15 @@
 
 *Direction for the app, the overlay, the icons, and the landing page.*
 
-> **Update, December 2026: the app window and push-to-talk overlay now use the Paper theme.** This section is current for those two surfaces. Where the rest of this file describes blue glass, vibrancy, the brand blue `#8FC4FF`, glow, or "dark only, no light variant" for the window or overlay, the Paper theme replaces it. The icon, menu-bar icons, landing page and installer art still use blue glass until a later recolouring change.
+> **Update, December 2026: the app window and push-to-talk overlay now use the Paper theme.** This section is current for those two surfaces. Where the rest of this file describes blue glass, vibrancy, the brand blue `#8FC4FF`, glow, or "dark only, no light variant" for the window or overlay, the Paper theme replaces it, except the push-to-talk pill's glass (described below). The icon, menu-bar icons, landing page and installer art still use blue glass until a later recolouring change.
 
 ## Paper theme (window and overlay)
 
 Warm paper, ink-blue accent, New York serif headings. Calm to read transcripts in, and deliberately not a developer-tool look. The maintainer picked it from four proposals (Clear glass, Native, Studio, Paper) and chose to follow the Mac's light/dark setting. Layout, wording and behaviour are unchanged; this pass changes colour, type, material, spacing and motion only.
 
 - **Appearance:** follows macOS through `prefers-color-scheme` (`color-scheme: light dark`). `nativeTheme.themeSource` stays `"system"`. `electron/main.js` repaints the window ground when the Mac switches, and never shows or focuses the window to do so.
-- **Material:** solid. No vibrancy, no `backdrop-filter`, no gradients, no glows, no drop shadows in the window. Depth is a 1px line. The overlay window is transparent only so its rounded corners show; its panel is solid.
+- **Material:** solid. No vibrancy, no `backdrop-filter`, no gradients, no glows, no drop shadows in the window. Depth is a 1px line. The one exception is the push-to-talk pill (below).
+- **Overlay pill is glass:** the pill and its one-line messages use the window's native `vibrancy: "hud"` (`visualEffectState: "active"`, reapplied with `setVibrancy("hud")` after creation) under a Paper-coloured tint at 35%. CSS `backdrop-filter` cannot blur the desktop through a transparent Electron window, so the material is native and CSS adds only the tint, a 1px rim and a top highlight that brighten with the voice level. The "Couldn't place your text" panel stays solid Paper: `main.js` turns the vibrancy off while it shows and back on when it is dismissed. Reduce Transparency falls back to solid Paper in CSS. Motion: bars move on a lively spring (response 0.14 s, damping 0.62), the pill contents swell with the voice (the native material cannot scale), "Transcribing…" cross-fades in with a shimmer, and the pill fades out over 150 ms when the text lands. It still appears instantly on key-down. Reduce Motion turns springs, swell and shimmer off. While recording, hovering the pill shows a cross that cancels the dictation like Escape; `main.js` polls the cursor (the window ignores the mouse, and forwarded mouse moves were unreliable with no window open) and accepts clicks only over the cross.
 - **Colour roles** (`:root` in `src/index.css`; the overlay repeats the subset it uses in `electron/overlay/overlay.css` and must be kept in step). No raw colour appears outside those blocks.
 
 | Role | Light | Dark | Use |

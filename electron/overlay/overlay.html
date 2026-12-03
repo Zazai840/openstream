@@ -10,8 +10,8 @@
   <body data-state="recording">
     <main class="overlay" aria-live="polite">
       <section class="recording" data-recording>
-        <span data-status>Listening</span>
-        <span class="waveform" aria-hidden="true">
+        <span class="layer layer--word"><span data-status>Listening</span></span>
+        <span class="layer layer--bars"><span class="waveform" aria-hidden="true">
           <span class="waveform__bar" data-bar></span>
           <span class="waveform__bar" data-bar></span>
           <span class="waveform__bar" data-bar></span>
@@ -19,8 +19,11 @@
           <span class="waveform__bar" data-bar></span>
           <span class="waveform__bar" data-bar></span>
           <span class="waveform__bar" data-bar></span>
-        </span>
+        </span></span>
       </section>
+      <button type="button" class="cancel" data-cancel aria-label="Cancel dictation" tabindex="-1">
+        <svg viewBox="0 0 10 10" width="8" height="8" aria-hidden="true"><path d="M2 2l6 6M8 2l-6 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </button>
       <section class="held-result" data-held-result>
         <h1>Couldn't place your text</h1>
         <p>Still here. Copy it and paste it where you want.</p>
@@ -31,6 +34,7 @@
         </div>
       </section>
     </main>
+    <script src="overlaySpring.js"></script>
     <script src="overlay.js"></script>
   </body>
 </html>

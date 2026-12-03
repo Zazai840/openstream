@@ -1,8 +1,11 @@
-/* Push-to-talk overlay - the Paper theme, matching the app window
-   (src/index.css). A solid panel with a 1px line; the window itself is
-   transparent only so the rounded corners show. Its own file, its own CSP
+/* Push-to-talk overlay - Paper colours over glass. The pill and its
+   one-line messages sit on the window's native macOS vibrancy (main.js)
+   under a translucent Paper tint; backdrop-filter cannot blur the desktop
+   through a transparent Electron window, so the tint is all CSS adds. The
+   held-text panel stays solid Paper. Its own file, its own CSP
    (default-src 'self'; style-src 'self'). No entrance animation: the
-   overlay appears on every dictation. */
+   overlay appears instantly on every key-down (it is a keyboard-started
+   action); only leaving is animated. */
 
 @font-face {
   font-family: "JetBrains Mono";
@@ -36,6 +39,9 @@
   --err: #B0301C;
   --wait: #7F5400;
   --hover: rgba(28, 25, 19, 0.05);
+  --tint: 251, 249, 244;
+  --rim: 255, 255, 255;
+  --tint-a: 0.35;
   --r: 10px;
   --r-sm: 7px;
   --ease: cubic-bezier(0.23, 1, 0.32, 1);
@@ -57,6 +63,7 @@
     --err: #F29682;
     --wait: #E3B764;
     --hover: rgba(246, 242, 233, 0.06);
+    --tint: 33, 31, 28;
   }
 }
 
@@ -84,37 +91,87 @@ body {
   overflow: hidden;
   border-radius: 13px;
   color: var(--fg);
+  font-size: 13px;
+  /* Glass: Paper tint over the native material. --lvl (0..1, set from the
+     voice level) brightens the rim while you speak. */
+  background: rgba(var(--tint), var(--tint-a));
+  border: 1px solid rgba(var(--rim), calc(0.22 + var(--lvl, 0) * 0.35));
+  box-shadow: inset 0 1px 0 rgba(var(--rim), calc(0.35 + var(--lvl, 0) * 0.4));
+}
+
+@media (prefers-color-scheme: dark) {
+  .overlay {
+    border-color: rgba(255, 255, 255, calc(0.12 + var(--lvl, 0) * 0.25));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, calc(0.14 + var(--lvl, 0) * 0.3));
+  }
+}
+
+/* The held-text panel is solid Paper; main.js turns the vibrancy off for it. */
+body[data-state="held"] .overlay {
   background: var(--surface);
   border: 1px solid var(--line-hi);
-  font-size: 13px;
+  box-shadow: none;
+}
+
+/* Reduce Transparency: no glass at all. */
+@media (prefers-reduced-transparency: reduce) {
+  .overlay {
+    background: var(--surface);
+    border: 1px solid var(--line-hi);
+    box-shadow: none;
+  }
+}
+@media (prefers-contrast: more) {
+  .overlay { border-color: var(--line-hi); }
+}
+
+/* The 150 ms ease-out fade when the text lands (exits are faster than
+   entrances). main.js hides the window right after. */
+.overlay.is-leaving {
+  opacity: 0;
+  transform: scale(0.96);
+  transition: opacity 150ms var(--ease), transform 150ms var(--ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  .overlay.is-leaving { transform: none; transition-duration: 120ms; }
 }
 
 /* --- recording / transcribing / editing strip (132 x 36 px window) --- */
 
 .recording {
+  position: relative;
   flex: 1;
+  white-space: nowrap;
+  /* --swell is the voice-level spring; the native material cannot scale, so
+     the contents swell inside it. */
+  transform: scale(var(--swell, 1));
+}
+
+/* The bars and the word share the strip and cross-fade; a 2px blur hides the
+   swap. */
+.layer {
+  position: absolute;
+  inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
   padding: 0 16px;
-  white-space: nowrap;
+  transition: opacity 180ms ease, filter 180ms ease;
 }
+.layer--word { opacity: 0; filter: blur(2px); }
+body[data-state="recording"] .layer--bars { opacity: 1; filter: none; }
+body[data-state="transcribing"] .layer--bars,
+body[data-state="editing"] .layer--bars,
+body[data-state="edit-message"] .layer--bars { opacity: 0; filter: blur(2px); }
+body[data-state="transcribing"] .layer--word,
+body[data-state="editing"] .layer--word,
+body[data-state="edit-message"] .layer--word { opacity: 1; filter: none; }
+@media (prefers-reduced-motion: reduce) { .layer { transition: none; filter: none !important; } }
 
 [data-status] {
   color: var(--fg-hi);
   font-weight: 600;
   letter-spacing: -0.01em;
-}
-
-/* While the key is held the pill shows the waveform alone; the word stays
-   for screen readers. */
-body[data-state="recording"] [data-status] {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
 }
 
 .waveform {
@@ -130,10 +187,50 @@ body[data-state="recording"] [data-status] {
   height: 100%;
   border-radius: 2px;
   background: var(--live);
+  /* Springs in overlay.js set the transform each frame. */
   transform: scaleY(var(--level, 0.4));
   transform-origin: center;
-  transition: transform 90ms var(--ease);
+  will-change: transform;
 }
+
+/* "Transcribing…" with a light sweep. */
+body[data-state="transcribing"] [data-status] {
+  background: linear-gradient(100deg, var(--fg-hi) 0%, var(--fg-hi) 40%, color-mix(in srgb, var(--fg-hi) 35%, transparent) 50%, var(--fg-hi) 60%, var(--fg-hi) 100%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: sweep 1.4s linear infinite;
+}
+@keyframes sweep { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  body[data-state="transcribing"] [data-status] { animation: none; background: none; color: var(--fg-hi); }
+}
+
+/* The cancel cross: appears when main reports the pointer over the recording pill. */
+.cancel {
+  position: absolute;
+  top: 50%;
+  /* Outside the swelling strip so it never moves off the hit box in
+     overlayHover.js; 7px + the 1px border = its 8px inset from the window. */
+  right: 7px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  margin-top: -9px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--fg-hi);
+  background: rgba(var(--rim), 0.28);
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms var(--ease), background 120ms var(--ease);
+}
+body[data-state="recording"] .overlay.is-hovered .cancel { opacity: 1; pointer-events: auto; }
+body[data-state="recording"] .overlay.is-hovered .cancel:hover { background: var(--err); color: #fff; }
+@media (prefers-reduced-motion: reduce) { .cancel { transition: none; } }
 
 /* --- held-result panel: an error block --- */
 
@@ -224,10 +321,6 @@ button.secondary:hover {
 
 body[data-state="held"] .recording { display: none; }
 body[data-state="held"] .held-result { display: flex; }
-
-body[data-state="transcribing"] .waveform,
-body[data-state="editing"] .waveform,
-body[data-state="edit-message"] .waveform { display: none; }
 
 body[data-state="edit-message"] [data-status] {
   color: var(--fg);
