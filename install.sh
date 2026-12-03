@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# One command to build OpenStream from source and install it (OPEN-6 piece 3):
+# One command to build OpenStream from source and install it:
 #
 #   ./install.sh
 #

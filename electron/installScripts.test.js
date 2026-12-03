@@ -1,4 +1,4 @@
-// Intent: OPEN-6 piece 3 - "the build should be easy to do". These pin the two
+// Intent: the build should be easy to do. These pin the two
 // behaviours of the install flow that can be exercised without a real build:
 // it refuses early with a plain message when a prerequisite is missing, and
 // the signing step makes its certificate once, reuses it, and never touches the

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Signs an OpenStream.app with a local, self-signed code-signing identity
-# that is created once and then reused (OPEN-6 piece 3).
+# that is created once and then reused.
 #
 # Why: macOS ties the Microphone, Input Monitoring and Accessibility grants to
 # the app's code signature. An unsigned or ad-hoc build gets a new identity on
@@ -11,8 +11,11 @@
 #
 # The key lives in its own keychain file, never in the login keychain, so
 # nothing the user already keeps there is read or changed and there is no
-# password prompt. That keychain has an empty password: anyone who can read the
-# user's files can already sign as this app, which is all the key is good for.
+# password prompt. That keychain has an empty password and codesign may use its
+# key without asking, so any process running as this user can sign its own
+# binary as com.openstream.app. macOS would then give that binary OpenStream's
+# Accessibility, Input Monitoring and Microphone grants without asking. The
+# login keychain would carry about the same risk, so this is accepted.
 #
 # Usage: sign-app.sh path/to/OpenStream.app
 # Env:   OPENSTREAM_SIGNING_DIR  where the keychain lives
