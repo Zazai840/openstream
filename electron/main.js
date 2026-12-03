@@ -1013,7 +1013,16 @@ ipcMain.on("copy-held-result", (event) => {
 
 ipcMain.on("cancel-dictation", (event) => {
   if (!isOverlaySender(event)) return;
+  const priorApp = recordingPresses.get(currentPressId)?.frontmostRead;
   pushToTalkCoordinator.cancel();
+  // Clicking the cross makes macOS activate OpenStream even though the pill
+  // is not focusable (app.hide() did not hand focus back), so activate the
+  // app the user was dictating into. Activating another app never shows or
+  // focuses an OpenStream window.
+  void Promise.resolve(priorApp).then((bundleId) => {
+    if (typeof bundleId !== "string" || !/^[A-Za-z0-9.-]+$/.test(bundleId)) return;
+    require("child_process").execFile("/usr/bin/open", ["-b", bundleId], () => {});
+  });
 });
 
 ipcMain.on("dismiss-held-result", (event) => {
