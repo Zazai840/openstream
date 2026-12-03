@@ -49,7 +49,7 @@ There is an unsigned beta DMG on the [releases page](https://github.com/Nabzx/op
 
 ## Permissions
 
-macOS makes you allow three things, once: Microphone, Input Monitoring and Accessibility. The app tells you on launch if any are missing, or run `npm run doctor`. Grant them, quit, reopen.
+macOS makes you allow three things, once: Microphone, Input Monitoring and Accessibility. The first time you open the app, one setup window walks through each one with an Allow button and ticks it the moment you switch it on in System Settings, with no re-check and no restart. It also appears whenever a required grant goes missing; you can check from a terminal with `npm run doctor`. OpenStream lives in the menu bar; its Dock icon shows only while its window is open.
 
 `./install.sh` signs every build with a certificate it creates once on your Mac, in its own keychain file under `~/Library/Application Support/OpenStream/signing` (your login keychain is not touched, and there is no password prompt). Because the certificate never changes, macOS keeps these permissions when you rebuild. The certificate is self-signed and only good for this Mac; it is not a distribution signature. If you run the app from `npm start` or `npm run dist`, rebuilds still reset the grants, so delete the old OpenStream under System Settings > Privacy & Security before adding the new one.
 

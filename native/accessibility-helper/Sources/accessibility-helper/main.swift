@@ -19,12 +19,45 @@ func emit(_ dict: [String: Any]) {
     fflush(stdout)
 }
 
-// Accessibility, never Input Monitoring - the hotkey helper (#5) holds that
-// separately, per the two-helper split settled in #26.
-if !AXIsProcessTrusted() {
-    eprint("accessibility-helper: Accessibility access not yet granted, requesting it now")
-    let options: NSDictionary = [kAXTrustedCheckOptionPrompt.takeRetainedValue() as String: true]
-    _ = AXIsProcessTrustedWithOptions(options)
+// Input Monitoring as macOS answers right now. IOHIDCheckAccess is a passive
+// query - it does not claim the grant, so it can't clash with the hotkey
+// helper's event tap.
+func inputMonitoringState() -> String {
+    switch IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) {
+    case kIOHIDAccessTypeGranted: return "granted"
+    case kIOHIDAccessTypeDenied: return "denied"
+    default: return "unknown"
+    }
+}
+
+// One-shot modes. A fresh process asks macOS afresh: the long-running helper
+// answers AXIsProcessTrusted() from a per-process cache that only clears when
+// a system notice lands on the main run loop, and this process's main thread
+// sits in readLine(). So the app asks permissions of a throwaway process
+// (see electron/permissionProbe.js) instead of this one. The prompts also live
+// here, run only when the user presses Allow in onboarding - never at launch.
+let arguments = CommandLine.arguments
+if arguments.count >= 2 {
+    switch arguments[1] {
+    case "--check":
+        emit(["accessibility": AXIsProcessTrusted(), "inputMonitoring": inputMonitoringState()])
+        exit(0)
+    case "--request":
+        switch arguments.count >= 3 ? arguments[2] : "" {
+        case "accessibility":
+            let options: NSDictionary = [kAXTrustedCheckOptionPrompt.takeRetainedValue() as String: true]
+            _ = AXIsProcessTrustedWithOptions(options)
+        case "inputMonitoring":
+            _ = IOHIDRequestAccess(kIOHIDRequestTypeListenEvent)
+        default:
+            eprint("accessibility-helper: --request takes accessibility or inputMonitoring")
+            exit(2)
+        }
+        exit(0)
+    default:
+        eprint("accessibility-helper: unknown option \(arguments[1])")
+        exit(2)
+    }
 }
 
 let tracker = RealAppSwitchTracker()
@@ -108,26 +141,6 @@ while let line = readLine(strippingNewline: true) {
         var reply = engine.decide(text: text, expectedBundleId: expectedBundleId).replyFields
         reply["id"] = id
         emit(reply)
-    case "permissions":
-        // #47: the two grants the app can't function without. Reported from
-        // here because macOS attributes both to the Electron host that
-        // spawned this process (issue #46), so this reads the same state the
-        // pipeline actually depends on. IOHIDCheckAccess is a passive query -
-        // it does not claim Input Monitoring, so it can't clash with the
-        // hotkey helper's event tap.
-        func inputMonitoring() -> String {
-            switch IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) {
-            case kIOHIDAccessTypeGranted: return "granted"
-            case kIOHIDAccessTypeDenied: return "denied"
-            default: return "unknown"
-            }
-        }
-        emit([
-            "id": id,
-            "status": "ok",
-            "accessibility": AXIsProcessTrusted(),
-            "inputMonitoring": inputMonitoring(),
-        ])
     case "selection":
         // #17: a get-only read of the focused field's current selection,
         // used at push-to-talk key-down to tell a voice edit from an

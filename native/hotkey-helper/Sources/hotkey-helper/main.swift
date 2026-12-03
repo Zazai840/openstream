@@ -114,11 +114,9 @@ func handleEvent(proxy: CGEventTapProxy, type: CGEventType, event: CGEvent, refc
     return Unmanaged.passRetained(event)
 }
 
-if !CGPreflightListenEventAccess() {
-    eprint("hotkey-helper: Input Monitoring access not yet granted, requesting it now")
-    _ = CGRequestListenEventAccess()
-}
-
+// No CGRequestListenEventAccess here: this helper restarts every second while
+// the grant is missing, which would raise a macOS prompt on each restart. The
+// prompt belongs to the onboarding window's Allow button.
 let eventMask: CGEventMask =
     (1 << CGEventType.keyDown.rawValue) |
     (1 << CGEventType.keyUp.rawValue) |

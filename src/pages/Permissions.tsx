@@ -1,20 +1,29 @@
 import { useCallback, useEffect, useState } from "react";
-import type { GrantState, PermissionVerdict } from "../openstreamBridge";
+import type { GrantState, PermissionKey, PermissionVerdict, SetupProgress } from "../openstreamBridge";
+import type { StoredHotkey } from "../hotkey/captureHotkey";
+import KeyCaps from "../components/KeyCaps";
 import Mark from "../components/Mark";
 import PageFrame from "../components/PageFrame";
 import StatusPill, { type PillTone } from "../components/StatusPill";
 import { InputMonitorIcon, MicIcon, ShieldIcon } from "../components/Icons";
+import { onboardingSteps, readyToTryOut, type Step } from "../onboarding";
 
-const ICONS: Record<string, (props: { className?: string }) => JSX.Element> = {
+const ICONS: Record<PermissionKey, (props: { className?: string }) => JSX.Element> = {
   accessibility: ShieldIcon,
   inputMonitoring: InputMonitorIcon,
   microphone: MicIcon,
 };
 
-const EXPLAIN: Record<string, string> = {
+const TITLES: Record<PermissionKey, string> = {
+  accessibility: "Accessibility",
+  inputMonitoring: "Input Monitoring",
+  microphone: "Microphone",
+};
+
+const EXPLAIN: Record<PermissionKey, string> = {
   accessibility: "Lets OpenStream place your words at the cursor.",
   inputMonitoring: "Lets the push-to-talk shortcut work in every app.",
-  microphone: "Lets OpenStream hear you. macOS asks the first time you dictate.",
+  microphone: "Lets OpenStream hear you.",
 };
 
 function pill(state: GrantState): { tone: PillTone; label: string } {
@@ -26,73 +35,155 @@ function pill(state: GrantState): { tone: PillTone; label: string } {
     case "pending":
       return { tone: "wait", label: "Not asked yet" };
     default:
-      return { tone: "muted", label: "Can't tell" };
+      return { tone: "muted", label: "Not granted" };
   }
+}
+
+function mib(bytes: number) {
+  return `${Math.round(bytes / 1_048_576)} MB`;
+}
+
+function ModelsRow({ step, progress }: { step: Step; progress: SetupProgress | null }) {
+  const [retrying, setRetrying] = useState(false);
+  const error = progress?.phase === "error" ? progress.message : null;
+  const downloading = progress && "role" in progress ? progress : null;
+  const pct =
+    downloading && downloading.total
+      ? Math.min(100, Math.round(((downloading.received ?? 0) / downloading.total) * 100))
+      : null;
+  return (
+    <div className="perm-item" data-granted={step.status === "done"}>
+      <div className="perm-item__body">
+        <div className="perm-item__title">Speech models</div>
+        <p className="perm-item__why">
+          {error
+            ? "The download failed. Check your connection and try again."
+            : "A one-time download of about 1.2 GB. Everything runs on your Mac after this."}
+        </p>
+        {error ? (
+          <p className="error-text">{error}</p>
+        ) : (
+          step.status !== "done" && (
+            <>
+              <div className="progress">
+                <div
+                  className={`progress__fill${downloading ? "" : " progress__fill--indeterminate"}`}
+                  style={downloading ? { width: `${pct ?? 4}%` } : undefined}
+                />
+              </div>
+              {downloading?.phase === "download" && (
+                <div className="setup-item__meta mono">
+                  {mib(downloading.received ?? 0)} / {mib(downloading.total ?? downloading.bytes)}
+                </div>
+              )}
+            </>
+          )
+        )}
+      </div>
+      <div className="perm-item__action">
+        {step.status === "done" ? (
+          <StatusPill tone="ok" label="Ready" />
+        ) : error ? (
+          <button
+            type="button"
+            className="btn btn--primary"
+            disabled={retrying}
+            onClick={() => {
+              setRetrying(true);
+              window.openstream.app.retryModelDownload().finally(() => setRetrying(false));
+            }}
+          >
+            {retrying ? "Retrying…" : "Try again"}
+          </button>
+        ) : (
+          <StatusPill tone="wait" label={pct !== null ? `${pct}%` : "Preparing"} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function PermissionRow({ permission, state, step }: { permission: PermissionKey; state: GrantState; step: Step }) {
+  const [asking, setAsking] = useState(false);
+  const Icon = ICONS[permission];
+  const p = pill(state);
+  const granted = state === "granted";
+  const allow = () => {
+    setAsking(true);
+    window.openstream.app.requestPermission(permission).finally(() => setAsking(false));
+  };
+  return (
+    <div className="perm-item" data-granted={granted} data-current={step.status === "current"}>
+      <span className="perm-item__icon">
+        <Icon />
+      </span>
+      <div className="perm-item__body">
+        <div className="perm-item__title">{TITLES[permission]}</div>
+        <p className="perm-item__why">{EXPLAIN[permission]}</p>
+      </div>
+      <div className="perm-item__action">
+        <StatusPill tone={p.tone} label={p.label} />
+        {!granted && (
+          <>
+            <button type="button" className="btn btn--primary" onClick={allow} disabled={asking}>
+              {asking ? "Waiting for macOS…" : "Allow"}
+            </button>
+            <button
+              type="button"
+              className="btn btn--ghost"
+              onClick={() => window.openstream.app.openPrivacySettings(permission)}
+            >
+              Open System Settings
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
 }
 
 export default function Permissions({ onDone }: { onDone: () => void }) {
   const [verdict, setVerdict] = useState<PermissionVerdict | null>(null);
-  const [checking, setChecking] = useState(false);
+  const [progress, setProgress] = useState<SetupProgress | null>(null);
+  const [hotkey, setHotkey] = useState<StoredHotkey | null>(null);
 
-  const recheck = useCallback(() => {
-    setChecking(true);
-    window.openstream.app
-      .checkPermissions()
-      .then(setVerdict)
-      .finally(() => setChecking(false));
+  // A grant made in System Settings arrives as a push; nothing here asks the
+  // user to re-check or relaunch.
+  useEffect(() => {
+    window.openstream.app.checkPermissions().then(setVerdict);
+    return window.openstream.onPermissionsChanged(setVerdict);
   }, []);
 
   useEffect(() => {
-    recheck();
-  }, [recheck]);
+    window.openstream.app.getSetupProgress().then((p) => p && setProgress(p));
+    return window.openstream.onSetupProgress(setProgress);
+  }, []);
 
-  const details = verdict?.details ?? [];
-  const required = details.filter((row) => row.key !== "microphone");
-  const grantedRequired = required.filter((row) => row.state === "granted").length;
+  useEffect(() => {
+    window.openstream.settings.get().then((s) => setHotkey(s.hotkey));
+  }, []);
+
+  const steps = onboardingSteps(verdict, progress);
+  const ready = readyToTryOut(steps);
+  const stepFor = useCallback((key: string) => steps.find((s) => s.key === key) as Step, [steps]);
 
   return (
     <PageFrame
-      lead={<Mark tile state={verdict && !verdict.ok ? "attention" : "idle"} />}
-      title={verdict?.ok ? "OpenStream is ready" : "Grant two permissions"}
-      lede="OpenStream places text at your cursor and listens for the shortcut. macOS gates both behind a switch you flip once."
+      lead={<Mark tile state={ready ? "idle" : "attention"} />}
+      title={ready ? "OpenStream is ready" : "Set up OpenStream"}
+      lede={
+        ready
+          ? "Try it below, then close this window. OpenStream keeps running in the menu bar."
+          : "OpenStream places text at your cursor and listens for the shortcut. macOS asks you to switch each one on once; this page notices as soon as you do."
+      }
     >
-      {verdict && !verdict.ok && (
-        <p className="perm-progress">
-          {grantedRequired} of {required.length} required permissions granted
-        </p>
-      )}
-
       <div className="perm-list">
-        {details.map((row) => {
-          const Icon = ICONS[row.key];
-          const p = pill(row.state);
-          const optional = row.key === "microphone";
-          return (
-            <div className="perm-item" data-granted={row.state === "granted"} key={row.key}>
-              <span className="perm-item__icon">{Icon && <Icon />}</span>
-              <div className="perm-item__body">
-                <div className="perm-item__title">
-                  {row.label}
-                  {optional && <span className="tag">Optional now</span>}
-                </div>
-                <p className="perm-item__why">{EXPLAIN[row.key]}</p>
-              </div>
-              <div className="perm-item__action">
-                <StatusPill tone={p.tone} label={p.label} />
-                {row.state !== "granted" && !optional && (
-                  <button
-                    type="button"
-                    className="btn btn--primary"
-                    onClick={() => window.openstream.app.openPrivacySettings(row.key)}
-                  >
-                    Open Settings
-                  </button>
-                )}
-              </div>
-            </div>
-          );
-        })}
-        {!verdict && (
+        {progress && <ModelsRow step={stepFor("models")} progress={progress} />}
+        {verdict ? (
+          (["accessibility", "inputMonitoring", "microphone"] as const).map((key) => (
+            <PermissionRow key={key} permission={key} state={verdict.grants[key]} step={stepFor(key)} />
+          ))
+        ) : (
           <div className="perm-item">
             <div className="perm-item__body">
               <div className="perm-item__title">Checking…</div>
@@ -101,22 +192,26 @@ export default function Permissions({ onDone }: { onDone: () => void }) {
         )}
       </div>
 
-      <div className="perm-footer">
-        <button type="button" className="btn" onClick={recheck} disabled={checking}>
-          {checking ? "Re-checking…" : "Re-check"}
-        </button>
-        {verdict?.ok && (
-          <button type="button" className="btn btn--primary" onClick={onDone}>
-            Continue
-          </button>
-        )}
-      </div>
+      {ready && (
+        <div className="perm-tryout">
+          <label className="perm-item__title" htmlFor="tryout">
+            Try it
+          </label>
+          <p className="perm-item__why">
+            Click the box, hold {hotkey ? <KeyCaps hotkey={hotkey} /> : "your shortcut"} and say something. Release to
+            place the words.
+          </p>
+          <textarea id="tryout" className="perm-tryout__field" rows={3} placeholder="Your words appear here" />
+        </div>
+      )}
 
-      <p className="hint">
-        After granting, quit and reopen OpenStream so it picks up the change. Because OpenStream runs from source, a
-        rebuild resets these — if a switch looks stuck, remove the old OpenStream entry in System Settings first, then
-        add it again.
-      </p>
+      {ready && (
+        <div className="perm-footer">
+          <button type="button" className="btn btn--primary" onClick={onDone}>
+            Done
+          </button>
+        </div>
+      )}
     </PageFrame>
   );
 }

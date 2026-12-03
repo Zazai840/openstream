@@ -67,6 +67,7 @@
       "target": [{ "target": "dmg", "arch": ["arm64"] }],
       "identity": null,
       "hardenedRuntime": false,
+      "extendInfo": { "LSUIElement": true },
       "gatekeeperAssess": false
     },
     "dmg": {

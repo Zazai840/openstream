@@ -88,6 +88,15 @@ function createAccessibilityHelper({
     }
   }
 
+  // A helper started before Accessibility was granted keeps its stale
+  // "not trusted" answer for its whole life, so a grant arriving later needs a
+  // new process. Nothing can be in flight to lose: with no grant every
+  // request was already failing.
+  function restart() {
+    stop();
+    start();
+  }
+
   function request(cmd, payload = {}) {
     return new Promise((resolve, reject) => {
       if (!child) {
@@ -127,26 +136,6 @@ function createAccessibilityHelper({
       bundleId: reply.bundleId,
       isOneLineField: reply.isOneLineField,
       axReady: reply.axReady !== false,
-    };
-  }
-
-  // #47: the two grants the pipeline can't work without, as this process
-  // (and therefore the Electron host that owns the grant) sees them.
-  // Returns null if the helper can't answer - the caller treats that as
-  // "can't confirm", which is itself a blocking state.
-  async function getPermissions() {
-    let reply;
-    try {
-      reply = await request("permissions");
-    } catch {
-      return null;
-    }
-    if (reply.status !== "ok" || typeof reply.accessibility !== "boolean") {
-      return null;
-    }
-    return {
-      accessibility: reply.accessibility,
-      inputMonitoring: typeof reply.inputMonitoring === "string" ? reply.inputMonitoring : "unknown",
     };
   }
 
@@ -193,7 +182,7 @@ function createAccessibilityHelper({
     stop,
     getFocusContext,
     getSelection,
-    getPermissions,
+    restart,
     deliver,
   };
 }

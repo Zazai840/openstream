@@ -5,7 +5,6 @@ import History from "./pages/History";
 import FileTranscription from "./pages/FileTranscription";
 import Settings from "./pages/Settings";
 import Permissions from "./pages/Permissions";
-import Setup from "./pages/Setup";
 import { FileIcon, HomeIcon, SettingsIcon, ClockIcon } from "./components/Icons";
 
 const TAB_LABELS: Record<TabPage, string> = {
@@ -73,7 +72,6 @@ export default function App() {
         {page === "settings" && <Settings group={settingsGroup} />}
         {page === "history" && <History navigate={navigate} />}
         {page === "files" && <FileTranscription />}
-        {page === "setup" && <Setup onDone={() => navigate("home")} />}
         {page === "permissions" && <Permissions onDone={() => navigate("home")} />}
         {page === "home" && <Home navigate={navigate} />}
       </div>

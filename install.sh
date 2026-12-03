@@ -105,8 +105,8 @@ cat <<DONE
 
 OpenStream is installed at $DEST.
 
-First time only: open it and allow Microphone, Input Monitoring and Accessibility
-when macOS asks. It then downloads the rewrite model (about 1 GB) and is ready.
+First time only: open it and press Allow on each step of the setup window
+(Accessibility, Input Monitoring, Microphone). It then downloads the rewrite model (about 1 GB) and is ready.
 Rebuilding with ./install.sh keeps those permissions, because it signs every
 build with the same local certificate.
 DONE
