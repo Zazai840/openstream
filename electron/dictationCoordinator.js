@@ -2,33 +2,6 @@ const { cleanup } = require("./cleanup/rules");
 const { isBreakSafeApplication } = require("./breakSafety");
 const { resolveEnglishCleanup } = require("./languages");
 
-// #375: a bare spoken "paste" is a command, not dictation. Strict
-// whole-utterance match - "paste the report" types literally, like any
-// other sentence with the word in it.
-const PASTE_PHRASES = new Set([
-  "paste",
-  "paste that",
-  "paste it",
-  "paste clipboard",
-  "paste the clipboard",
-  "paste from clipboard",
-  "paste from the clipboard",
-]);
-
-const {
-  PASTE_MAX_CHARS,
-  EMPTY_CLIPBOARD_MESSAGE,
-  clipboardTooBigMessage,
-} = require("./clipboardPasteLimits");
-
-function isPasteCommand(rawText) {
-  return PASTE_PHRASES.has(
-    rawText
-      .toLowerCase()
-      .trim()
-      .replace(/[.,!?;:]+$/, ""),
-  );
-}
 const {
   splitSentences,
   repairBreakIndices,
@@ -62,10 +35,6 @@ function createDictationIntake(options) {
     // prompt needs - but the range is only rendered when this is switched on.
     // See spike/list-boundaries-125/FINDINGS.md.
     listDetection = false,
-    // #375: optional - only reached when the whole utterance is a bare
-    // "paste" command. Callers/tests that don't wire it get no paste
-    // command, everything else unchanged.
-    clipboard = null,
     // #259: an optional user-supplied post-processing hook, the last
     // transform before delivery. Defaults to a no-op passthrough so
     // callers/tests that don't wire it see today's behaviour.
@@ -167,7 +136,7 @@ function createDictationIntake(options) {
         recordStartBundleId !== focusContext.bundleId
       ) {
         emitDiagnostic("context.appSwitchedDuringDictation", `${recordStartBundleId} -> ${focusContext.bundleId}`);
-        const salvaged = clean(rawText, { oneLineBox: false, breakSafe: false });
+        const salvaged = clean(rawText, { oneLineBox: false });
         if (!salvaged) {
           return { status: "no-speech" };
         }
@@ -184,7 +153,7 @@ function createDictationIntake(options) {
       // cleaned with the safe defaults (deny line breaks), exactly as a
       // failed delivery does.
       emitDiagnostic("context.failure", errorMessage(error));
-      const salvaged = clean(rawText, { oneLineBox: false, breakSafe: false });
+      const salvaged = clean(rawText, { oneLineBox: false });
       if (!salvaged) {
         return { status: "no-speech" };
       }
@@ -199,57 +168,11 @@ function createDictationIntake(options) {
     emitDiagnostic("context.breakSafe", breakSafe);
     emitDiagnostic("context.oneLineField", focusContext.isOneLineField);
 
-    // #375: a bare "paste" puts the clipboard at the cursor. Gated the
-    // same way spoken line breaks are - a clipboard with newlines can run
-    // a command in a terminal, so multi-line paste only goes through in a
-    // break-safe app; a single-line clipboard is just text and is allowed
-    // anywhere. #355's app-switch guard already ran above, so the target
-    // is still the app dictation started in.
-    if (clipboard && typeof clipboard.readText === "function" && isPasteCommand(rawText)) {
-      emitDiagnostic("paste.command", true);
-      const clipboardText = clipboard.readText();
-      if (!clipboardText) {
-        return { status: "info", message: EMPTY_CLIPBOARD_MESSAGE };
-      }
-      if (clipboardText.length > PASTE_MAX_CHARS) {
-        emitDiagnostic("paste.tooLarge", clipboardText.length);
-        return { status: "info", message: clipboardTooBigMessage(clipboardText.length) };
-      }
-      if (/[\r\n]/.test(clipboardText) && !breakSafe) {
-        emitDiagnostic("paste.blockedInUnsafeApp", focusContext.bundleId);
-        return {
-          status: "held",
-          text: clipboardText,
-          reason: `won't paste multi-line text into ${focusContext.bundleId} — a line break there could run a command`,
-        };
-      }
-      try {
-        const deliveryResult = await delivery.deliver(clipboardText, focusContext.bundleId);
-        if (deliveryResult?.kind === "inserted") {
-          return { status: "pasted", text: clipboardText };
-        }
-        if (deliveryResult?.kind === "held") {
-          return {
-            status: "held",
-            text: clipboardText,
-            reason:
-              typeof deliveryResult.reason === "string" ? deliveryResult.reason : "the paste could not be placed",
-          };
-        }
-        throw new Error("delivery adapter returned an invalid result");
-      } catch (error) {
-        const reason = errorMessage(error);
-        emitDiagnostic("paste.deliveryFailure", reason);
-        return { status: "held", text: clipboardText, reason };
-      }
-    }
-
     // #307: when the focused element wasn't AX-ready, isOneLineField is a
     // guess, not a real role read - and the guess is "one-line" (#181). In a
     // break-safe app that guess is almost always wrong: the frontmost thing
-    // is the document body, not a search box. Letting a wrong guess suppress
-    // a spoken "new paragraph" / "bullet point" is exactly the Notes bug -
-    // the command silently degrades to a space and the words vanish. So in a
+    // is the document body, not a search box. Letting a wrong guess strip the
+    // final full stop of a multi-sentence dictation would be wrong, so in a
     // break-safe app, don't let an AX *guess* stand in for a one-line field.
     // A real role read (axReady true) is still honoured either way, and
     // automatic break placement below stays on the raw guess - conservative.
@@ -259,33 +182,20 @@ function createDictationIntake(options) {
       emitDiagnostic("context.oneLineGuessOverridden", focusContext.bundleId);
     }
 
-    // #307: a spoken "new paragraph" / "new line" / "bullet point" in an app
-    // that isn't on the break-safe allow-list is degraded to a space by
-    // cleanup() and looks, to the user, like the command was ignored. Name
-    // it in the log so a repro is conclusive about which case it is - a
-    // missing allow-list entry vs. context detection landing on the wrong
-    // bundle id.
-    if (!breakSafe && /\bnew (?:line|paragraph)\b|\bbullet points?\b|\b(?:new|next) bullets?\b/i.test(rawText)) {
-      emitDiagnostic("context.breakCommandDropped", focusContext.bundleId);
-    }
-
     let finishedText = clean(rawText, {
       oneLineBox: treatAsOneLine,
-      breakSafe,
     });
     if (!finishedText) {
       return { status: "no-speech" };
     }
 
     const sentences = splitSentences(finishedText);
-    const hasExplicitBreakCommand = /\bnew (?:line|paragraph)\b/i.test(rawText);
     const eligibleForBreakPlacement =
       // #252: the rewrite model's break-placement prompt is English. Skip it
       // for a non-English dictation rather than feed it text it can't parse.
       englishCleanup &&
       breakSafe &&
       !focusContext.isOneLineField &&
-      !hasExplicitBreakCommand &&
       sentences.length >= 3;
 
     if (eligibleForBreakPlacement) {

@@ -12,19 +12,18 @@ The words land at your cursor and never leave your Mac.
 
 </div>
 
-<img src="assets/demo.gif" alt="Into Apple Notes: a voice edit that wraps a selection in quotes and uppercases it, then dictation with a spoken paragraph break." width="100%">
+<img src="assets/demo.gif" alt="Dictation into Apple Notes." width="100%">
 
 ## Why
 
 Wispr Flow is good, but it wants a subscription and an account, and your voice goes to their servers. OpenStream does the same job for free, on your Mac, with no sign-up.
 
-It also tries not to break your flow. Before it types a line break it checks which app you are in, so saying "new paragraph" cannot fire off a half-typed command or send an unfinished message.
+It also tries not to break your flow. Before it types a line break it checks which app you are in, so a break in a long dictation cannot fire off a half-typed command or send an unfinished message.
 
 ## What it does
 
-- **Dictation.** Hold the key (Option on its own by default), speak, release. The text is cleaned up and typed at the cursor in whatever app is frontmost. Spoken punctuation ("comma", "full stop"), filler words, capitalisation, emoji and "scratch that" are handled by a fixed rules engine that runs in about a millisecond.
-- **Paragraph breaks, safely.** A spoken "new paragraph" or a break in a long dictation only lands in apps on the break-safe list. Every other app is treated as unsafe until you add it in Settings. Press Escape while recording to cancel it.
-- **Voice edits.** Select text, then say a command: "snake case", "camel case", "title case", "upper case", "wrap in quotes", "wrap in parentheses", "bullet list", "numbered list". "Copy that" copies the selection, and "paste over this" replaces it with the clipboard. Commands are a fixed list, so an unrecognised phrase leaves your selection alone.
+- **Dictation.** Hold the key (Option on its own by default), speak, release. The text is cleaned up and typed at the cursor in whatever app is frontmost. The words come out as you said them: punctuation comes from the transcription engine, and filler words, repeats and capitalisation are tidied by a fixed rules engine that runs in about a millisecond. There are no spoken commands.
+- **Paragraph breaks, safely.** A paragraph break in a long dictation only lands in apps on the break-safe list. Every other app is treated as unsafe until you add it in Settings. Press Escape while recording to cancel it.
 - **Your own corrections.** Add "heard this, write that" pairs for names and terms the transcription keeps getting wrong.
 - **Held results.** If the text cannot be typed (the target app changed, or it cannot take the line breaks), it stays in the overlay so you can copy it.
 - **Transcribe files.** Drop audio files (WAV, MP3, M4A, FLAC and more) onto the Files page or pick them, and get a transcript back. Files go through a queue, one at a time.
@@ -57,7 +56,7 @@ macOS makes you allow three things, once: Microphone, Input Monitoring and Acces
 ## How it works
 
 - **Transcription.** Parakeet TDT (NVIDIA) runs through FluidAudio on the Neural Engine and stays loaded while the app runs, so a dictation pays inference time only. It is served by its own process.
-- **Rewrite model.** A small local model (SmolLM2 1.7B) decides where paragraph breaks go in long dictations. It answers with sentence numbers, never with text, and it never rewrites your words ([ADR-0001](docs/adr/0001-no-llm-in-the-dictation-path.md)). Voice edits run without it.
+- **Rewrite model.** A small local model (SmolLM2 1.7B) decides where paragraph breaks go in long dictations. It answers with sentence numbers, never with text, and it never rewrites your words ([ADR-0001](docs/adr/0001-no-llm-in-the-dictation-path.md)).
 - **Separate processes.** The hotkey and the text injection run as their own Swift helpers, so a stuck Accessibility call cannot take the shortcut down with it.
 - **Model supervisor.** One component starts, restarts and releases the model processes. After several fast crashes in a row it reports the model as failed instead of going silent.
 - **Latency.** The target is under one second from the end of speech to the text at the cursor. In the on-device verification pass, warm dictations took 150 to 260 ms; the first dictation after launch is slower.

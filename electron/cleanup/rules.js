@@ -8,8 +8,11 @@
 // on long paragraphs. No cleanup layer can repair a mis-transcription -
 // that's an STT problem, not this engine's.
 //
-// Paragraph-break *placement* (as opposed to a spoken "new paragraph",
-// which this module handles directly) belongs to the dictation coordinator.
+// Spoken commands ("new paragraph", "comma", "scratch that", emoji and so on)
+// are deliberately not interpreted: the transcript is the words that were
+// said, cleaned. Punctuation comes from the transcription engine alone.
+//
+// Paragraph-break *placement* belongs to the dictation coordinator.
 // The rewrite model server returns sentence indices and never rewrites text.
 
 const STANDALONE_FILLERS = ["um", "uh", "erm", "er", "ah", "hmm", "mhm"];
@@ -21,112 +24,6 @@ const PHRASE_FILLERS = ["you know", "i mean", "kind of like", "sort of like"];
 const LEADING_FILLERS = [
   "so", "okay", "ok", "well", "right", "now", "basically",
   "actually", "literally", "anyway", "like",
-];
-
-// #320: since the transcription engine moved to Parakeet (#204), which
-// punctuates from prosody, a spoken break command said with a pause around
-// it comes through as its own sentence - "... three. New paragraph. Four
-// ..." - and the bare `\bnew paragraph\b` match left the wrapping "." behind
-// as a stray mark at the start of the new line. So the break patterns now
-// also eat: any leading comma/semicolon/colon (a Parakeet artifact - a real
-// sentence-ending . ! ? before the command is left alone, it closed the
-// previous thought), and any single trailing . , ! ? ; : plus the spaces on
-// both sides. Un-punctuated TTS-style input ("first line new line second
-// line") still matches exactly as before.
-const BREAK_LEAD = "[ \\t]*[,;:]?[ \\t]*";
-const BREAK_TAIL = "[.,!?;:]?[ \\t]*";
-const SPOKEN_PUNCT = [
-  [new RegExp(`${BREAK_LEAD}\\bnew paragraph\\b${BREAK_TAIL}`, "gi"), "\n\n"],
-  [new RegExp(`${BREAK_LEAD}\\bnew line\\b${BREAK_TAIL}`, "gi"), "\n"],
-  // #124: scoped to explicit trigger phrases only, not the ordinal-word
-  // heuristic ("first," ... "second," ...) the issue leaves open - that
-  // heuristic risks misfiring on ordinary prose ("first, second, and
-  // third, I want to say thanks" is one flowing sentence, not a list), and
-  // an explicit command is unambiguous the same way #131's emoji triggers
-  // are. Also scoped to bullets only, not numbered lists - a "1. 2. 3."
-  // marker needs a running counter across matches, a different shape of
-  // transformation than this table's stateless single-token replace.
-  // "bullet point", "bullet points", "new bullet", "next bullet",
-  // "new bullet point" - the natural variants people reach for. All are
-  // explicit list commands, unlikely in ordinary prose; the plural
-  // "bullet points" is the one people say most and was missing.
-  [new RegExp(`${BREAK_LEAD}\\b(?:bullet points?|(?:new|next) bullets?(?: points?)?)\\b${BREAK_TAIL}`, "gi"), "\n- "],
-  [/\bfull stop\b/gi, "."],
-  [/\bperiod\b/gi, "."],
-  [/\bcomma\b/gi, ","],
-  [/\bquestion mark\b/gi, "?"],
-  [/\bexclamation (mark|point)\b/gi, "!"],
-  [/\bcolon\b/gi, ":"],
-  [/\bsemicolon\b/gi, ";"],
-  [/\bopen paren(thesis)?\b/gi, "("],
-  [/\bclose paren(thesis)?\b/gi, ")"],
-  [/[ \t]*\bdash\b[ \t]*/gi, "-"],
-  [/[ \t]*\bslash\b[ \t]*/gi, "/"],
-  // #128: symbols, same table shape as the punctuation above them. Each
-  // self-trims whitespace on whichever side it naturally attaches to in
-  // real usage, matching how open/close paren already do this
-  // asymmetrically rather than uniformly - "fifty percent" -> "50%" (no
-  // space before the mark), "dollar sign fifty" -> "$50" (none after),
-  // "at sign" attaches on both sides like dash does.
-  [/[ \t]*\bpercent\b/gi, "%"],
-  [/\bdollar sign\b[ \t]*/gi, "$"],
-  [/[ \t]*\bat sign\b[ \t]*/gi, "@"],
-  [/\bhashtag\b[ \t]*/gi, "#"],
-  // #129: code-structure symbols, exact same shape as open/close paren
-  // above - the general-punctuation tidy-up below (applySpokenPunct)
-  // already handles the surrounding-whitespace trim for both bracket
-  // types, same as it does for parens.
-  //
-  // Case conversion ("snake case get user name" -> get_user_name) is left
-  // out here - a pattern-based rewrite closer to applyVocab's shape than
-  // this table's literal substitution, and the issue itself asks whether
-  // it belongs in this ticket or its own.
-  [/\bopen brace\b/gi, "{"],
-  [/\bclose brace\b/gi, "}"],
-  [/\bopen bracket\b/gi, "["],
-  [/\bclose bracket\b/gi, "]"],
-  // "Tab"/"indent" insert whitespace the same way "new line" does, so they
-  // reuse the same allowNewlines gate below rather than firing
-  // unconditionally like the braces/brackets above. This reuses the
-  // general break-safe list as a first cut rather than the narrower
-  // code-editor-only sub-list the previous #129 pass flagged as an open
-  // question - that sub-list still doesn't exist, and blocking on it means
-  // never shipping "tab" at all.
-  //
-  // Unlike open brace/bracket, "tab" is an ordinary, very common noun
-  // ("switch to the other tab", "pick up the tab") - a bare \btab\b would
-  // misfire constantly. Gated to only fire right at the start of a clause
-  // (start of input, or straight after ./!/?/,/{/[/( or a newline already
-  // inserted by an earlier rule in this same pass) - where indentation
-  // actually belongs and "switch to the other tab" never lands, since that
-  // phrasing always has words before "tab" in the same clause.
-  [/(?:^|(?<=[.!?,{[(\n]))[ \t]*\b(?:tab|indent)\b[ \t]*/gi, "\t"],
-];
-
-// Casual messaging emoji (#131). Every trigger ends in the explicit word
-// "emoji" - unlike SPOKEN_PUNCT's "period"/"comma", every word here
-// ("heart", "fire", "laughing", "hundred") is common in ordinary narrative
-// prose on its own, so an unmarked trigger would misfire constantly
-// ("my heart is racing", "the fire alarm"). Requiring "emoji" makes every
-// match a deliberate, explicit request rather than an ordinary word this
-// engine has to guess the intent of.
-//
-// Unlike a newline (SPOKEN_PUNCT), an emoji is never gated behind
-// breakSafe/oneLineBox: a literal newline can submit a form or send a chat
-// message early, which is a functional break, not just a style mismatch -
-// an emoji character carries no such risk, and requiring the explicit
-// "emoji" word already means the user opted in for this specific
-// utterance. Gating it the same way newlines are gated would be solving a
-// problem this transformation doesn't actually have.
-const SPOKEN_EMOJI = [
-  [/\b(smiley|smiling) face emoji\b/gi, "🙂"],
-  [/\bheart emoji\b/gi, "❤️"],
-  [/\bthumbs up emoji\b/gi, "👍"],
-  [/\bthumbs down emoji\b/gi, "👎"],
-  [/\blaughing emoji\b/gi, "😂"],
-  [/\bcrying emoji\b/gi, "😢"],
-  [/\bfire emoji\b/gi, "🔥"],
-  [/\b(one )?hundred emoji\b/gi, "💯"],
 ];
 
 // Technical vocabulary dictation reliably mangles. A fixed list for now; the
@@ -146,40 +43,6 @@ const VOCAB = [
 
 const SENT_END = /(?<=[.!?])\s+/;
 const SENT_BOUNDARY_SPLIT = /(\n+|(?<=[.!?])\s+)/;
-
-// Self-correction (#127): "scratch that"/"delete that" means the clause
-// immediately before it should be discarded, not just the trigger phrase -
-// stripping only the phrase (as PHRASE_FILLERS would) leaves both versions
-// in the output ("buy milk buy oat milk"). The lookahead requires the
-// trigger to be followed by a pause (punctuation or end of input), not more
-// words in the same breath, so "delete that file"/"delete that branch" -
-// very plausible content in a dev-focused dictation tool - are left alone.
-//
-// Scope: only the clause in the same comma/sentence run as the trigger.
-// #174: the leading boundary used to only cross a comma (",?"), so "X.
-// Scratch that." (whisper punctuating the trigger as its own finished
-// sentence, at least as common as a comma) matched nothing before the
-// trigger and silently deleted just the trigger words, leaving the mistake
-// X in place - worse than a no-op, since the output looked clean. "[.!?,]?"
-// lets the same lazy scan cross one period/!/? the same way it already
-// crossed one comma, so it reaches back to the start of whichever single
-// clause precedes the trigger, full stop or not. It still can't reach past
-// a *second* boundary - "A. B. Scratch that." only deletes B, not A - see
-// the reach-back-one-clause-only test below; going further needs #125
-// (asking the rewrite model which earlier sentence a correction means).
-//
-// The trailing lookahead is unrelated and deliberately untouched: it's
-// what stops "delete that file"/"delete that branch before you push" -
-// extremely plausible dictated content in a dev tool - from being read as
-// a correction command. A trigger with more words in the same breath and
-// no pause after it is content, not a command, and that's a genuine
-// ambiguity regex can't resolve, not a bug.
-const SELF_CORRECTION =
-  /(?:^|(?<=[.!?,]\s))[^.!?,]*?[.!?,]?\s*\b(?:scratch|delete) that\b(?=[.,!?]|\s*$)[.,!?]?\s*/gi;
-
-function applySelfCorrection(text) {
-  return text.replace(SELF_CORRECTION, "");
-}
 
 function stripFillers(text) {
   for (const phrase of PHRASE_FILLERS) {
@@ -201,77 +64,6 @@ function collapseRepeats(text) {
     text = text.replace(/(?<![\w'])([\w']+)(\s+\1)+(?![\w'])/gi, "$1");
   }
   return text;
-}
-
-function applySpokenPunct(text, { allowNewlines }) {
-  for (const [pattern, replacement] of SPOKEN_PUNCT) {
-    // Deny-by-default (#45 §3): a spoken newline command - including a
-    // bullet marker (#124) and "tab"/"indent" (#129), which insert
-    // whitespace the same way - only becomes literal when the frontmost
-    // app is on the break-safe allow-list. Same degrade-to-space fallback
-    // as new line/new paragraph: outside a break-safe app, "bullet point"
-    // or "tab" just doesn't insert, rather than silently landing in the
-    // middle of a sentence.
-    const isNewline =
-      replacement === "\n" || replacement === "\n\n" || replacement === "\n- " || replacement === "\t";
-    text = text.replace(pattern, isNewline && !allowNewlines ? " " : replacement);
-  }
-  // Tidy the space the replaced word left behind: " ." -> "." - ] and }
-  // (#129) get the same treatment as the ) they're modelled on. Plain
-  // spaces only, not \s generally: a "{"/"}" can legitimately sit right
-  // next to a newline or tab (#129) it was dictated alongside ("open brace
-  // new line tab ..."), and that whitespace must survive this tidy pass.
-  text = text.replace(/ +([.,!?;:)\]}])/g, "$1");
-  // (?<!\n): a dash right after a newline is #124's list marker, which
-  // needs its trailing space ("- item") - unlike the hyphen use of "dash"
-  // (SPOKEN_PUNCT's own pattern for that already consumes its surrounding
-  // whitespace, so this tidy rule matching dash at all is redundant there).
-  // [ and { (#129) get the same leading-side trim as the ( they're modelled
-  // on. Plain spaces only, same reasoning as above.
-  text = text.replace(/(?<!\n)([(/\-[{]) +/g, "$1");
-  // Same tidy for a newline a spoken "new line"/"new paragraph" just
-  // inserted. Spaces only, not tabs: a tab (#129) right after a newline is
-  // deliberate indentation, not leftover whitespace from a replaced word -
-  // and the tab/indent rule above already trims its own surrounding
-  // whitespace inline, so it doesn't need a pass here.
-  text = text.replace(/ +\n/g, "\n").replace(/\n +/g, "\n");
-  // whisper often already punctuated the sentence, so a spoken "period" can
-  // land next to real punctuation. The mark whisper inferred is the more
-  // specific one, so it wins on collision.
-  text = text.replace(/\.([?!])/g, "$1");
-  text = text.replace(/([?!,;:])\./g, "$1");
-  text = text.replace(/([.,!?;:])\1+/g, "$1");
-  return text;
-}
-
-function applySpokenEmoji(text) {
-  for (const [pattern, replacement] of SPOKEN_EMOJI) {
-    text = text.replace(pattern, replacement);
-  }
-  // Tidy doubled spacing an emoji substitution can leave behind - the
-  // trigger phrase is usually longer than the emoji it becomes. Spaces
-  // only, not tabs: a doubled "tab tab" (#129) is a deliberate double
-  // indent, not doubled whitespace to squeeze down to one.
-  text = text.replace(/ {2,}/g, " ");
-  return text;
-}
-
-// #128: "quote ... end quote" wraps the spoken span in "...". Unlike a
-// newline, a quotation mark carries no functional risk in any app - it
-// can't submit a form or send a message - so this is never gated behind
-// breakSafe/oneLineBox, the same reasoning SPOKEN_EMOJI already uses.
-// Non-greedy + the g flag: "quote a end quote and quote b end quote"
-// matches each pair separately rather than spanning from the first
-// "quote" to the last "end quote".
-//
-// Scoped to quoting only, not "bold ... end bold" or similar markdown
-// emphasis - #128 itself flags that literal **markdown** characters are
-// meaningful in Slack or a markdown editor but wrong in a plain-text field
-// or code file, which needs its own app-context gate this repo doesn't
-// have yet (breakSafeApps governs newline safety, a different concern).
-// Left as a follow-up rather than guessing at that gate here.
-function applyQuoteMarkers(text) {
-  return text.replace(/\bquote\b\s+(.+?)\s+\bend quote\b/gi, (_match, inner) => `"${inner}"`);
 }
 
 // #130: numeric entities. Scoped to currency only - the one category the
@@ -385,38 +177,6 @@ function applyCurrency(text) {
   return text;
 }
 
-// #132: "spell:" / "spell that:" starts a fresh letter-by-letter capture -
-// scoped to that forward-starting form only, not the alternative the issue
-// also raises (retroactively correcting the immediately preceding word).
-// The forward form is self-contained: it can only ever touch the letters
-// that follow the trigger, never risk consuming or discarding earlier
-// content it didn't mean to. Requires 2+ single-letter tokens, so a lone
-// "spell" in ordinary speech ("I can't spell that word") never misfires -
-// there's nothing after it shaped like a spelled-out sequence.
-//
-// Scoped to whisper's "clean" transcription case only - individual letters
-// coming through as single-character tokens ("j o h n"). Not implemented:
-// letter-name disambiguation ("Jay Oh Aitch Enn" instead of "J O H N"),
-// which the issue itself flags as needing its own word-to-letter table
-// this repo doesn't have yet. Also not implemented: distinguishing a
-// spelled proper noun ("John", capitalise) from a spelled confirmation
-// code ("AB3459", stays uppercase) - the issue explicitly says there's no
-// spoken signal that tells them apart, so this always capitalises as a
-// proper noun, the "almost always" case per the issue's own framing.
-// Both left as follow-ups rather than guessed at.
-function applySpellOut(text) {
-  // The separator lives inside the repeated group, not after it, so a
-  // separator can only ever be consumed when it's actually followed by
-  // another letter - otherwise a trailing "spell a b three four five nine"
-  // (mixed letters and number words, out of scope - see the comment above)
-  // would consume the space after "b" regardless, gluing what's left onto
-  // the assembled word ("Abthree...") instead of leaving it be ("Ab three...").
-  return text.replace(/\bspell(?: that)?:?\s+([a-z]\b(?:[\s-]+[a-z]\b)+)/gi, (_match, letters) => {
-    const word = letters.trim().split(/[\s-]+/).join("");
-    return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
-  });
-}
-
 function stripLeadingFillers(text) {
   const parts = text.split(SENT_BOUNDARY_SPLIT);
   const out = [];
@@ -517,14 +277,10 @@ function capitalise(text) {
   const parts = text.split(SENT_BOUNDARY_SPLIT);
   return parts
     .map((part) => {
-      // A #124 bullet marker, a #128 opening quote, and/or #129 indentation
-      // can sit before the sentence-start letter without being it -
-      // "- milk" should capitalise to "- Milk", a quote opening a sentence
-      // ("hello) to ("Hello, and an indented line (\treturn y) to
-      // \tReturn y - not leave the marker/quote/tab mistaken for the first
-      // character.
-      const prefix = part.match(/^\t*(-\s+)?"?/)[0];
-      const rest = part.slice(prefix.length);
+      // An opening quote from the transcript can sit before the sentence-start
+      // letter without being it ("Hello, not "hello).
+      const rest = part.replace(/^"/, "");
+      const prefix = part.slice(0, part.length - rest.length);
       return rest && /[a-zA-Z]/.test(rest[0]) ? prefix + rest[0].toUpperCase() + rest.slice(1) : part;
     })
     .join("");
@@ -543,23 +299,17 @@ function terminalPunct(text) {
  * @param {object} [options]
  * @param {boolean} [options.oneLineBox] - AXTextField-style single-line
  *   field (#45 §2): no sentence breaks, no final full stop, no newline.
- * @param {boolean} [options.breakSafe] - frontmost app is on the break-safe
- *   allow-list (#45 §3). Deny-by-default: unknown/unlisted apps get no
- *   literal newlines even when the user says "new line"/"new paragraph".
  * @param {{heard: string, write: string}[]} [options.corrections] - #321
  *   user-maintained term corrections from Settings, applied after the
  *   built-in vocabulary.
  * @param {boolean} [options.englishRules=true] - #252. When false (the
  *   dictation is in another language), skip every English-specific rule -
- *   spoken commands, fillers, capitalisation, terminal punctuation - and
+ *   fillers, capitalisation, terminal punctuation - and
  *   just tidy whitespace, so the transcript is passed through rather than
  *   mangled.
  */
 function cleanup(text, options = {}) {
   const oneLineBox = Boolean(options.oneLineBox);
-  // A one-line field cannot hold a newline at all, regardless of the
-  // allow-list - that modifier takes precedence.
-  const allowNewlines = Boolean(options.breakSafe) && !oneLineBox;
 
   text = text.trim();
   // The transcription helper can hard-wrap its output; that's an STT-layer
@@ -573,19 +323,8 @@ function cleanup(text, options = {}) {
     return text.replace(/ {2,}/g, " ").trim();
   }
 
-  // Both #127 and #132 must run before collapseRepeats and stripFillers -
-  // #132's spelled word with a doubled letter ("b o o k") would otherwise
-  // have its repeated "o o" tokens collapsed before the letters are ever
-  // assembled into one word, corrupting "book" into "bok". The two don't
-  // interact (different trigger phrases), so order between them doesn't
-  // matter.
-  text = applySelfCorrection(text);
-  text = applySpellOut(text);
   text = stripFillers(text);
   text = collapseRepeats(text);
-  text = applySpokenPunct(text, { allowNewlines });
-  text = applySpokenEmoji(text);
-  text = applyQuoteMarkers(text);
   text = applyCurrency(text);
   text = applySpokenNumbers(text);
   text = stripLeadingFillers(text);
@@ -600,8 +339,6 @@ function cleanup(text, options = {}) {
   // override a built-in VOCAB rule the user disagrees with.
   text = applyCorrections(text, options.corrections);
   text = oneLineBox ? text.replace(/\.\s*$/, "").replace(/\s+$/, "") : terminalPunct(text);
-  // Spaces only, not [ \t]: a doubled "tab tab" (#129) is a deliberate
-  // double indent, not doubled whitespace to squeeze down to one.
   text = text.replace(/ {2,}/g, " ");
 
   return text.trim();
@@ -612,22 +349,14 @@ module.exports = {
   STANDALONE_FILLERS,
   PHRASE_FILLERS,
   LEADING_FILLERS,
-  SPOKEN_PUNCT,
-  SPOKEN_EMOJI,
   VOCAB,
   SENT_END,
   SENT_BOUNDARY_SPLIT,
-  SELF_CORRECTION,
-  applySelfCorrection,
   stripFillers,
   collapseRepeats,
-  applySpokenPunct,
-  applySpokenEmoji,
-  applyQuoteMarkers,
   parseNumberWords,
   applyCurrency,
   applySpokenNumbers,
-  applySpellOut,
   stripLeadingFillers,
   segmentSentences,
   applyVocab,

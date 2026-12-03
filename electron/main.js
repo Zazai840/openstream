@@ -37,7 +37,6 @@ const { setBreakSafeApplications, DEFAULT_BREAK_SAFE_BUNDLE_IDS } = require("./b
 const { createBundleIdReader } = require("./appBundleId");
 const { createBreakPlacementHttpAdapter } = require("./breakPlacementHttpAdapter");
 const { createDictationIntake } = require("./dictationCoordinator");
-const { createVoiceEditIntake } = require("./voiceEditCoordinator");
 const { createFileTranscriptionQueue } = require("./fileTranscriptionQueue");
 const { createAppNameLookup } = require("./appNames");
 const { createVocabularyCache } = require("./vocabularyCache");
@@ -249,8 +248,6 @@ const postProcessHook = createPostProcessHook({
 
 const dictationIntake = createDictationIntake({
   transcription,
-  // #375: a spoken "paste" reads from here.
-  clipboard: { readText: () => clipboard.readText() },
   contextDetection: accessibilityHelper,
   breakPlacement,
   delivery: accessibilityHelper,
@@ -262,21 +259,6 @@ const dictationIntake = createDictationIntake({
   language: { get: () => (settingsStore ? settingsStore.get().inputLanguage : "en") },
   postProcess: postProcessHook,
   onDiagnostic: recordDictationDiagnostic,
-});
-
-// #17: voice editing shares the push-to-talk hotkey. If text is selected
-// when the key goes down, the recording is an editing command rather than
-// dictation, and goes here instead of dictationIntake.
-const voiceEditIntake = createVoiceEditIntake({
-  transcription,
-  delivery: accessibilityHelper,
-  // #374: "copy that" writes the selection here instead of injecting.
-  // #378: "paste over this" reads from here and delivers it over the selection.
-  clipboard: {
-    writeText: (text) => clipboard.writeText(text),
-    readText: () => clipboard.readText(),
-  },
-  onDiagnostic: (name, value) => console.log(`[voice-edit] ${name}: ${JSON.stringify(value)}`),
 });
 
 // #253: drop-a-file transcription, a second entry point onto the same
@@ -291,14 +273,6 @@ const fileTranscriptionQueue = createFileTranscriptionQueue({
   },
 });
 
-// A selection longer than this is almost never a deliberate edit target,
-// and reading a huge AX value at key-down is exactly the case the
-// injection engine's own max-chars guard exists to avoid.
-const VOICE_EDIT_MAX_CHARS = 5000;
-
-// Set at key-down (the async selection read), claimed by the recording that
-// key-down starts.
-let pendingSelectionRead = null;
 // #355: which app was frontmost when the key went down, read the same way
 // (async, never delays recording). dictationIntake compares this against
 // the app it finds frontmost once the transcript is ready, and holds
@@ -588,16 +562,12 @@ const heldResultController = createHeldResultController({
   writeClipboard: (text) => clipboard.writeText(text),
 });
 
-// #17: fired on push-to-talk key-down. Kicks off the async selection read
-// so recording-complete can tell a voice edit from a dictation - a slow or
-// failed read just means "ordinary dictation" and must never delay
-// recording, so this is deliberately not awaited here.
+// Fired on push-to-talk key-down.
 function beginPushToTalk() {
   // #257: a key-down means the user is back. Reload the servers first if
   // they were parked, then restart the idle countdown.
   if (idleUnloader) idleUnloader.noteActivity();
-  pendingSelectionRead = accessibilityHelper.getSelection().catch(() => null);
-  // #355: same treatment as the selection read - async, never delays
+  // #355: async, never delays
   // recording, and just gives dictation a "before" snapshot to compare
   // against once the transcript is ready.
   pendingFrontmostAtRecordStart = accessibilityHelper
@@ -610,14 +580,9 @@ function beginPushToTalk() {
 async function handleCompletedRecording(wavBuffer, timing) {
   const press = recordingPresses.get(timing?.pressId) || {};
   recordingPresses.delete(timing?.pressId);
-  const selection = press.selectionRead ? await press.selectionRead : null;
   const recordStartBundleId = press.frontmostRead ? await press.frontmostRead : null;
 
   try {
-    if (selection && selection.text.length > 0 && selection.text.length <= VOICE_EDIT_MAX_CHARS) {
-      showVoiceEditWorking();
-      return await applyVoiceEdit(wavBuffer, selection, timing);
-    }
     return await transcribeAndPrint(wavBuffer, timing, recordStartBundleId);
   } finally {
     // #257: dictation is done - restart the idle countdown from now, not
@@ -626,17 +591,7 @@ async function handleCompletedRecording(wavBuffer, timing) {
   }
 }
 
-function showVoiceEditWorking() {
-  setTrayState("transcribing");
-  notifyWindowState("editing");
-  if (!overlayWin || overlayWin.isDestroyed()) return;
-  resizeOverlay(OVERLAY_RESTING_SIZE);
-  positionOverlay();
-  overlayWin.webContents.send("dictation-state", "editing");
-  overlayWin.showInactive();
-}
-
-function showVoiceEditMessage(text) {
+function showOverlayMessage(text) {
   setTrayState("idle");
   if (!overlayWin || overlayWin.isDestroyed()) return;
   resizeOverlay(OVERLAY_MESSAGE_SIZE);
@@ -644,52 +599,6 @@ function showVoiceEditMessage(text) {
   overlayWin.webContents.send("voice-edit-message", text);
   overlayWin.showInactive();
   setTimeout(() => setUserVisibleState("idle"), 2000);
-}
-
-async function applyVoiceEdit(wavBuffer, selection, timing) {
-  let result;
-  try {
-    result = await voiceEditIntake.complete(wavBuffer, {
-      selection: selection.text,
-      focusContext: selection.focusContext,
-    });
-  } catch (error) {
-    console.error("[voice-edit] unexpected intake failure:", error);
-    setUserVisibleState("idle");
-    return;
-  }
-
-  if (result.status === "delivered") {
-    console.log(`[voice-edit] ${result.commandId}: ${JSON.stringify(result.text)}`);
-    if (Number.isFinite(timing?.releasedAtMs)) {
-      console.log(`[voice-edit] release-to-insertion: ${(performance.now() - timing.releasedAtMs).toFixed(1)}ms`);
-    }
-    if (soundCuesEnabled()) soundCues.textDelivered();
-    setUserVisibleState("idle");
-  } else if (result.status === "copied") {
-    console.log(`[voice-edit] copied ${result.text.length} characters to the clipboard`);
-    showVoiceEditMessage("Copied");
-  } else if (result.status === "info") {
-    // #378: nothing to paste over the selection, or the clipboard was too big.
-    console.log(`[voice-edit] ${result.message}`);
-    showVoiceEditMessage(result.message);
-  } else if (result.status === "held") {
-    console.log(`[voice-edit] held: ${result.reason}`);
-    if (soundCuesEnabled()) soundCues.dictationHeld();
-    setUserVisibleState("held", { text: result.text, reason: result.reason });
-  } else if (result.status === "unrecognised") {
-    console.log(`[voice-edit] command not recognised: ${JSON.stringify(result.command)}`);
-    showVoiceEditMessage("Command not recognised");
-  } else if (result.status === "declined") {
-    console.log(`[voice-edit] ${result.commandId} declined: ${result.reason}`);
-    showVoiceEditMessage(result.reason);
-  } else if (result.status === "failed") {
-    console.error(`[voice-edit] ${result.stage} failed: ${result.reason}`);
-    setUserVisibleState("idle");
-  } else {
-    console.log("[voice-edit] no command captured, skipping");
-    setUserVisibleState("idle");
-  }
 }
 
 // #255: when the option is on, every finished dictation also goes on the
@@ -737,14 +646,6 @@ async function transcribeAndPrint(wavBuffer, timing, recordStartBundleId) {
       console.log(`[dictation] release-to-insertion: ${latencyMs.toFixed(1)}ms (${budgetResult} 1000ms budget)`);
     }
     setUserVisibleState("idle");
-  } else if (result.status === "pasted") {
-    // #375: a spoken "paste" - the clipboard is now at the cursor.
-    console.log(`[dictation] pasted ${result.text.length} characters from the clipboard`);
-    showVoiceEditMessage("Pasted");
-  } else if (result.status === "info") {
-    // #375: nothing to paste, or the clipboard was too large.
-    console.log(`[dictation] ${result.message}`);
-    showVoiceEditMessage(result.message);
   } else if (result.status === "held") {
     console.log(`[dictation] injection held: ${result.reason}`);
     maybeCopyTranscript(result.text);
@@ -764,7 +665,7 @@ async function transcribeAndPrint(wavBuffer, timing, recordStartBundleId) {
     // actionable cause - a file transcription tying up the resident model -
     // gets its own message rather than the generic one.
     const busyWithFile = typeof result.reason === "string" && result.reason.includes("busy transcribing a file");
-    showVoiceEditMessage(
+    showOverlayMessage(
       busyWithFile
         ? "A file’s still transcribing — try again in a moment"
         : result.stage === "transcription"
@@ -798,10 +699,8 @@ const pushToTalkCoordinator = createPushToTalkCoordinator({
     if (!captureWin) return;
     currentPressId = nextPressId++;
     recordingPresses.set(currentPressId, {
-      selectionRead: pendingSelectionRead,
       frontmostRead: pendingFrontmostAtRecordStart,
     });
-    pendingSelectionRead = null;
     pendingFrontmostAtRecordStart = null;
     // A recording that never arrives (capture error) must not pile up reads.
     if (recordingPresses.size > MAX_UNCLAIMED_PRESSES) recordingPresses.delete(recordingPresses.keys().next().value);
@@ -1318,7 +1217,7 @@ ipcMain.handle("settings:pick-break-safe-app", async () => {
     defaultPath: "/Applications",
     properties: ["openFile"],
     filters: [{ name: "Applications", extensions: ["app"] }],
-    message: "Choose an app where a spoken line break should insert a real newline",
+    message: "Choose an app where a paragraph break should insert a real newline",
   });
   if (result.canceled || result.filePaths.length === 0) return null;
   return bundleIdReader.readBundleId(result.filePaths[0]);
