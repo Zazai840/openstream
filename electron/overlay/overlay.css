@@ -41,7 +41,8 @@
   --hover: rgba(28, 25, 19, 0.05);
   --tint: 251, 249, 244;
   --rim: 255, 255, 255;
-  --tint-a: 0.35;
+  /* Paper tint at the bottom of the sheen; a flat 35% was too heavy. */
+  --tint-a: 0.14;
   --r: 10px;
   --r-sm: 7px;
   --ease: cubic-bezier(0.23, 1, 0.32, 1);
@@ -94,15 +95,22 @@ body {
   font-size: 13px;
   /* Glass: Paper tint over the native material. --lvl (0..1, set from the
      voice level) brightens the rim while you speak. */
-  background: rgba(var(--tint), var(--tint-a));
-  border: 1px solid rgba(var(--rim), calc(0.22 + var(--lvl, 0) * 0.35));
-  box-shadow: inset 0 1px 0 rgba(var(--rim), calc(0.35 + var(--lvl, 0) * 0.4));
+  /* A sheen from a bright top edge down to the Paper tint, over the
+     material. The edge is a half-pixel ring, not a border, so the glass has
+     no box outline; a flat tint over the material read as a grey slab. */
+  background: linear-gradient(180deg, rgba(var(--rim), 0.28), rgba(var(--rim), 0.06) 55%, rgba(var(--tint), var(--tint-a)));
+  box-shadow:
+    inset 0 0 0 0.5px rgba(var(--rim), calc(0.45 + var(--lvl, 0) * 0.35)),
+    inset 0 1px 0 rgba(var(--rim), calc(0.6 + var(--lvl, 0) * 0.3)),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.06);
 }
 
 @media (prefers-color-scheme: dark) {
   .overlay {
-    border-color: rgba(255, 255, 255, calc(0.12 + var(--lvl, 0) * 0.25));
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, calc(0.14 + var(--lvl, 0) * 0.3));
+    background: linear-gradient(180deg, rgba(var(--rim), 0.14), rgba(var(--rim), 0.03) 55%, rgba(var(--tint), var(--tint-a)));
+    box-shadow:
+      inset 0 0 0 0.5px rgba(255, 255, 255, calc(0.2 + var(--lvl, 0) * 0.3)),
+      inset 0 1px 0 rgba(255, 255, 255, calc(0.25 + var(--lvl, 0) * 0.3));
   }
 }
 
@@ -122,7 +130,7 @@ body[data-state="held"] .overlay {
   }
 }
 @media (prefers-contrast: more) {
-  .overlay { border-color: var(--line-hi); }
+  .overlay { box-shadow: inset 0 0 0 1px var(--line-hi); }
 }
 
 /* The 150 ms ease-out fade when the text lands (exits are faster than
@@ -212,8 +220,8 @@ body[data-state="transcribing"] [data-status] {
   position: absolute;
   top: 50%;
   /* Outside the swelling strip so it never moves off the hit box in
-     overlayHover.js; 7px + the 1px border = its 8px inset from the window. */
-  right: 7px;
+     overlayHover.js (8px inset from the window edge). */
+  right: 8px;
   width: 18px;
   height: 18px;
   padding: 0;

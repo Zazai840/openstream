@@ -582,7 +582,9 @@ function createOverlayWindow() {
     // panel is solid, so showHeldResult() turns the material off.
     roundedCorners: true,
     hasShadow: true,
-    vibrancy: "hud",
+    // "popover" follows the Mac's light/dark appearance. "hud" is always dark,
+    // which under a light Paper tint read as a muddy grey slab in light mode.
+    vibrancy: "popover",
     // "follow-window" renders the dim inactive look for a window that is
     // only ever shown with showInactive().
     visualEffectState: "active",
@@ -601,7 +603,7 @@ function createOverlayWindow() {
   // Passing vibrancy to the constructor alone has been unreliable for a
   // frameless transparent window (it was reapplied here in the original
   // glass overlay, 38ae2ed), so apply it again once the native window exists.
-  overlayWin.setVibrancy("hud");
+  overlayWin.setVibrancy("popover");
   hardenWindow(overlayWin.webContents);
   overlayWin.loadFile(path.join(__dirname, "overlay", "overlay.html"));
 }
@@ -626,7 +628,7 @@ function hideHeldResult() {
   overlayWin.hide();
   trackOverlayHover(false);
   overlayWin.setFocusable(false);
-  overlayWin.setVibrancy("hud");
+  overlayWin.setVibrancy("popover");
   overlayWin.setSize(...OVERLAY_RESTING_SIZE, false);
 }
 
