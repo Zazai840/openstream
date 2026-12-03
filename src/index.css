@@ -7,8 +7,8 @@
 
 /* The UI and prose run on the system sans (SF Pro on macOS) - a monospace
    chrome reads as a terminal cosplay. JetBrains Mono is kept, still
-   bundled, for the places where literal characters matter: the commands
-   table, keycaps, and the hotkey readout. It is not fetched - the app is
+   bundled, for the places where literal characters matter: keycaps, the
+   hotkey readout and file paths. It is not fetched - the app is
    local-first and runs offline. One variable woff2 (latin subset) covers
    the whole weight range; Vite hashes it into dist/assets at build time. */
 @font-face {
@@ -115,80 +115,135 @@ button { font: inherit; }
   outline-offset: 2px;
 }
 
-/* --- app shell --- */
+/* --- app shell: a sidebar and one scrolling content area --- */
 
 .shell {
   display: flex;
-  flex-direction: column;
   height: 100vh;
 }
 
-.toolbar {
-  position: relative;
-  flex: 0 0 56px;
+.sidebar {
+  flex: 0 0 176px;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 var(--space-4) 0 92px; /* room for the inset traffic lights */
+  flex-direction: column;
+  padding: 0 var(--space-3) var(--space-4);
   background: var(--surface);
-  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+}
+
+/* The brand sits under the inset traffic lights; the whole strip drags the
+   window. */
+.sidebar__brand {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: 52px var(--space-2) var(--space-4);
   -webkit-app-region: drag;
 }
 
-/* Left of the centred control, clear of the traffic lights. */
-.wordmark {
-  position: absolute;
-  left: 92px;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--muted);
+.sidebar__name {
+  font-family: var(--font-head);
+  font-size: 17px;
+  font-weight: 600;
   letter-spacing: -0.01em;
-  -webkit-app-region: no-drag;
+  color: var(--fg-hi);
 }
 
-.segmented {
-  display: inline-flex;
+.tag-beta {
+  padding: 1px 6px;
+  border: 1px solid var(--line-hi);
+  border-radius: 999px;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.sidebar__list {
+  display: flex;
+  flex-direction: column;
   gap: 2px;
-  padding: 2px;
-  border-radius: var(--r-sm);
-  background: var(--inset);
-  -webkit-app-region: no-drag;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.segmented__item {
-  height: 26px;
-  padding: 0 12px;
+.sidebar__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 32px;
+  padding: 0 var(--space-2);
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 13px;
+  text-align: left;
   cursor: default;
-  transition: color var(--dur-press) var(--ease), background var(--dur-press) var(--ease);
+  transition: color var(--dur-press) var(--ease), background var(--dur-press) var(--ease), transform var(--dur-press) var(--ease);
 }
-
-.segmented__item:hover:not([aria-selected="true"]) { color: var(--fg); }
-
-.segmented__item[aria-selected="true"] {
+.sidebar__item:hover { background: var(--hover); color: var(--fg); }
+.sidebar__item:active { transform: scale(0.97); }
+.sidebar__item[aria-current="page"] {
+  background: var(--inset);
   color: var(--fg-hi);
-  background: var(--surface);
-  box-shadow: 0 0 0 1px var(--line-hi);
+  font-weight: 600;
+}
+.sidebar__icon { width: 16px; height: 16px; flex: 0 0 16px; }
+
+.content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 
-/* On a narrow window the wordmark would crowd the centred control. */
-@media (max-width: 640px) {
-  .wordmark { display: none; }
-}
-
+/* The shared frame (PageFrame.tsx): 32px at the page edge, a column of at
+   most 640px, 24px between groups. */
 .page {
   flex: 1;
   overflow: auto;
   padding: var(--space-8);
+}
+
+.page__col {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--space-6);
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.page__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.page__head h1 {
+  margin: 0;
+  font-family: var(--font-head);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: var(--fg-hi);
+}
+
+.page__head p {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+  max-width: 65ch;
+}
+
+/* The narrowest window (560px) keeps a 412px content area. */
+@media (max-width: 600px) {
+  .sidebar { flex-basis: 148px; padding-inline: var(--space-2); }
+  .page { padding: var(--space-5); }
 }
 
 /* --- building blocks --- */
@@ -277,7 +332,7 @@ button { font: inherit; }
   max-width: 68ch;
 }
 
-/* Literal characters - hotkey strings, spoken-command output. Mono earns
+/* Literal characters - hotkey strings, file paths. Mono earns
    its place here; everywhere else the UI is sans. Ligatures off. */
 .mono {
   font-family: var(--font-mono);
@@ -298,8 +353,7 @@ button { font: inherit; }
   cursor: default;
   transition: background var(--dur-press) var(--ease), color var(--dur-press) var(--ease), transform var(--dur-press) var(--ease);
 }
-.btn:active:not(:disabled),
-.setting button:active:not(:disabled) { transform: scale(0.97); }
+.btn:active:not(:disabled) { transform: scale(0.97); }
 .btn:hover:not(:disabled) {
   background: var(--acc);
   color: var(--on-btn);
@@ -335,6 +389,7 @@ button { font: inherit; }
   padding: 2px 4px;
 }
 .linkbtn:hover { text-decoration: underline; text-underline-offset: 2px; }
+.linkbtn:active { transform: scale(0.97); }
 
 .row-actions {
   display: flex;
@@ -438,6 +493,25 @@ select.field option { color: initial; }
   font-size: 11px;
 }
 
+/* Home's Hold to talk panel: the key at 22px in a 52px tile. */
+.keys--lg { gap: var(--space-2); }
+.keys--lg .keycap {
+  min-width: 52px;
+  height: 52px;
+  padding: 0 var(--space-3);
+  font-size: 22px;
+}
+
+.hold__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-4) var(--space-4);
+}
+.hold__hint { margin: 0; color: var(--muted); }
+.hold .linkbtn { padding-left: 0; }
+
 /* --- status pills --- */
 
 .pill {
@@ -460,36 +534,12 @@ select.field option { color: initial; }
 
 /* --- home --- */
 
-.hero {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 4px 2px 0;
-}
-
-.hero h1 {
-  margin: 0;
-  font-family: var(--font-head);
-  font-size: 21px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--fg-hi);
-}
-
-.hero p {
-  margin: 4px 0 0;
-  color: var(--muted);
-  max-width: 56ch;
-}
-.hero p .keys { margin: 0 1px; }
-
 /* the mark: a solid tile with the stream glyph; the live state is shown by
    the ink colour and a slow fade, never a halo. */
 .mark {
   width: 32px;
   height: 32px;
   flex: 0 0 32px;
-  margin-top: 2px;
   border: 1px solid var(--line-hi);
   border-radius: 9px;
   display: grid;
@@ -592,29 +642,6 @@ select.field option { color: initial; }
   .progress__fill--indeterminate { animation: none; width: 100%; opacity: 0.5; }
 }
 
-/* --- commands page --- */
-
-.cmd-group-note {
-  margin: 2px 1px 6px;
-  font-size: 11px;
-  color: var(--muted);
-  max-width: 68ch;
-}
-
-.cmd-row {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  padding: 10px 16px;
-  border-top: 1px solid var(--line);
-}
-.cmd-row:first-child { border-top: 0; }
-
-.cmd-say { flex: 0 0 42%; color: var(--fg-hi); font-family: var(--font-mono); font-size: 13px; }
-.cmd-arrow { flex: 0 0 auto; color: var(--faint); }
-.cmd-becomes { flex: 1; color: var(--muted); font-family: var(--font-mono); font-size: 13px; }
-.cmd-becomes.mono { font-size: 12px; color: var(--acc); }
-
 /* --- permissions page --- */
 
 .perm-progress {
@@ -684,45 +711,43 @@ select.field option { color: initial; }
   padding: 0 1px;
 }
 
-/* --- Settings: one repeated block per setting - name, a line of
-   context, then the control (#353). `.setting-item` blocks lay out in
-   DOM order. HotkeySettings.tsx renders its own `.setting` section
-   (owned by the shortcut work); its parts are matched to the pattern
-   here, CSS only, and `order` is used *only* there since its DOM order
-   is fixed. --- */
-.settings-list {
+/* --- Settings: five groups, each a card of rows. A row is the name and a
+   one-sentence description on the left and its control on the right
+   (System Settings style); `--stacked` rows put a wide control under the
+   text. --- */
+.setting-row {
   display: flex;
-  flex-direction: column;
-}
-
-.setting-item,
-.setting {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 18px 2px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) var(--space-4);
   border-top: 1px solid var(--line);
+  min-height: 56px;
 }
-.settings-list > :first-child { border-top: 0; padding-top: 2px; }
+.card > .setting-row:first-child { border-top: 0; }
 
-.setting-item__name,
-.setting h2 {
+.setting-row__text { flex: 1 1 220px; min-width: 0; }
+.setting-row > .setting-item__control { flex: 0 0 auto; }
+.setting-row--stacked { align-items: stretch; }
+.setting-row--stacked > .setting-row__text { flex-basis: 100%; }
+.setting-row--stacked > :not(.setting-row__text) { flex: 1 1 100%; }
+.setting-row__more { flex-basis: 100%; margin: 0; }
+.setting-row__prompt { margin: 0 0 var(--space-1); color: var(--acc); }
+.setting-row__more .setting-item__desc { margin: 0; }
+
+.setting-item__name {
   margin: 0;
-  font-family: var(--font-head);
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--fg-hi);
 }
-.setting h2 { order: 1; }
 
-.setting-item__desc,
-.setting-guidance {
-  margin: 0 0 8px;
+.setting-item__desc {
+  margin: 2px 0 0;
   font-size: 12px;
   color: var(--muted);
-  max-width: 60ch;
+  max-width: 65ch;
 }
-.setting-guidance { order: 2; }
 
 .setting-item__control {
   display: flex;
@@ -731,37 +756,7 @@ select.field option { color: initial; }
   flex-wrap: wrap;
 }
 
-/* HotkeySettings: the key readout and the change button, pulled below
-   the guidance so the name / context / control order holds. */
-.setting-current {
-  order: 3;
-  align-self: flex-start;
-  margin: 0;
-  padding: 8px 12px;
-  background: var(--inset);
-  border: 1px solid var(--line-hi);
-  border-radius: var(--r-sm);
-  font-family: var(--font-mono);
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--acc);
-}
-.setting button {
-  order: 4;
-  align-self: flex-start;
-  margin-top: 8px;
-  height: 32px;
-  padding: 0 16px;
-  border: 1px solid var(--line-hi);
-  border-radius: var(--r-sm);
-  background: var(--inset);
-  color: var(--acc);
-  font-size: 12px;
-  cursor: default;
-}
-.setting button:hover:not(:disabled) { background: var(--acc); color: var(--on-btn); border-color: var(--acc); }
-.setting button:disabled { opacity: 0.4; }
-.setting-error { order: 5; color: var(--err); font-size: 12px; margin: 6px 0 0; }
+.setting-error { color: var(--err); font-size: 12px; margin: 0; }
 
 /* break-safe apps: the listed apps as removable chips, one add control */
 .chips-control {
@@ -843,6 +838,26 @@ select.field option { color: initial; }
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.history-row__held { color: var(--wait); }
+
+/* Remove stays reachable by keyboard (opacity, not display) but only shows
+   under the pointer or focus, so a row isn't a wall of buttons. */
+.history-row__remove {
+  opacity: 0;
+  transition: opacity var(--dur-ui) var(--ease);
+}
+.history-row:hover .history-row__remove,
+.history-row:focus-within .history-row__remove { opacity: 1; }
+
+.history-clear {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 24px; /* the confirm line swaps in without moving the page */
+  color: var(--muted);
+}
+.linkbtn--quiet { color: var(--muted); padding-left: 0; }
+.linkbtn--danger { color: var(--err); }
 
 .settings-advanced { margin-top: 12px; }
 .settings-advanced > summary {
@@ -894,8 +909,38 @@ select.field option { color: initial; }
   color: var(--muted);
 }
 
+.drop-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px dashed var(--line-hi);
+  border-radius: var(--r);
+  background: var(--inset);
+  transition: border-color var(--dur-ui) var(--ease), background var(--dur-ui) var(--ease);
+}
+.drop-bar--active {
+  border-color: var(--acc);
+  background: var(--acc-tint);
+}
+.drop-bar__icon { width: 16px; height: 16px; flex: 0 0 16px; color: var(--faint); }
+.drop-bar__text { flex: 1; min-width: 0; color: var(--muted); }
+
+.queue-row { align-items: flex-start; }
 .queue-row__name {
   color: var(--fg-hi);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* The first two lines of a finished transcript. */
+.queue-row__opening {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: var(--space-1);
+  color: var(--muted);
+  white-space: pre-line;
 }
 .queue-row__error {
   display: block;
@@ -922,8 +967,9 @@ select.field option { color: initial; }
 
 /* Reduce Motion keeps fades and drops movement. */
 @media (prefers-reduced-motion: reduce) {
-  .btn:active:not(:disabled),
-  .setting button:active:not(:disabled) { transform: none; }
+  .btn:active:not(:disabled) { transform: none; }
   .switch::after { transition: background var(--dur-ui) var(--ease); }
   .disclosure-chevron { transition: none; }
+  .linkbtn:active,
+  .sidebar__item:active { transform: none; }
 }

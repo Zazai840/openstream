@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { captureHotkeyFromEvent, isCaptureCancelKey, type StoredHotkey } from "./hotkey/captureHotkey";
-import { formatHotkey } from "./hotkey/keycodeMap";
+import SettingRow from "./components/SettingRow";
+import KeyCaps from "./components/KeyCaps";
 
 export const SHORTCUT_CAPTURE_PROMPT = "Press Option, Command, Control, Fn, Caps Lock, or F1–F19… (Esc to cancel)";
 export const SHORTCUT_GUIDANCE =
@@ -96,27 +97,53 @@ export default function HotkeySettings() {
     };
   }, [recording]);
 
-  const buttonLabel = recording
-    ? SHORTCUT_CAPTURE_PROMPT
-    : shortcutChangePending
-      ? "Checking shortcut…"
-      : "Change shortcut";
+  return (
+    <ShortcutRow
+      shortcut={shortcut}
+      recording={recording}
+      pending={shortcutChangePending}
+      error={error}
+      onChange={() => {
+        setError(null);
+        setRecording(true);
+      }}
+    />
+  );
+}
+
+// The F-key guidance is only useful while picking a key, so it shows only
+// then. Split out from the stateful component so both states can be drawn
+// and tested without the capture machinery.
+export function ShortcutRow({
+  shortcut,
+  recording,
+  pending,
+  error,
+  onChange,
+}: {
+  shortcut: StoredHotkey | null;
+  recording: boolean;
+  pending: boolean;
+  error: string | null;
+  onChange: () => void;
+}) {
+  const buttonLabel = recording ? "Listening…" : pending ? "Checking shortcut…" : "Change shortcut";
 
   return (
-    <section className="setting">
-      <h2>Push-to-talk shortcut</h2>
-      <p className="setting-current">{shortcut ? formatHotkey(shortcut) : "Loading…"}</p>
-      <p className="setting-guidance">{SHORTCUT_GUIDANCE}</p>
-      <button
-        onClick={() => {
-          setError(null);
-          setRecording(true);
-        }}
-        disabled={recording || shortcutChangePending}
-      >
-        {buttonLabel}
-      </button>
-      {error && <p className="setting-error">{error}</p>}
-    </section>
+    <SettingRow title="Push-to-talk shortcut" desc="Hold this key anywhere to dictate.">
+      <div className="setting-item__control">
+        {shortcut ? <KeyCaps hotkey={shortcut} /> : <span className="hint">Loading…</span>}
+        <button type="button" className="btn" onClick={onChange} disabled={recording || pending}>
+          {buttonLabel}
+        </button>
+      </div>
+      {recording && (
+        <div className="setting-row__more" role="status">
+          <p className="setting-row__prompt">{SHORTCUT_CAPTURE_PROMPT}</p>
+          <p className="setting-item__desc">{SHORTCUT_GUIDANCE}</p>
+        </div>
+      )}
+      {error && <p className="setting-row__more setting-error">{error}</p>}
+    </SettingRow>
   );
 }

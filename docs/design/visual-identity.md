@@ -103,6 +103,10 @@ Cards and panels also carry `backdrop-filter: blur(8px) saturate(1.7)` plus `--r
 
 The **mark** in the app is a small glass tile (32px, `--screen` fill, `--rim`, one tight `--glow` halo) with the stream glyph in `--acc` ([#352](https://github.com/Nabzx/openstream/issues/352)) — the old glowing ring suited the frosted look, not the clear one. The app icon still carries the full two-line stream; the Home hero and the menu-bar icon, at ~18px, carry a single wave, since two lines tangle into a blob that small. `src/components/Mark.tsx`, `assets/icon.svg` and `scripts/build-icons.sh` hold the three, kept in step.
 
+### Window layout
+
+The window has a 176px sidebar (148px at the 560px minimum width) with `OpenStream` in the serif and a Beta tag at its top, then Home, History, Files and Settings with icons. Every screen shares one frame (`src/components/PageFrame.tsx`): a serif title, one line of context, a content column of at most 640px, 24px between groups, 8px inside a group and a 32px page edge (20px at 560px). Settings is one page under five headings, each setting a row with its control on the right. The push-to-talk overlay is a 132 by 36px pill showing only the waveform while the key is held, and "Transcribing…" until the text lands.
+
 ## Per-surface
 
 ### 1. App window — `src/index.css` + `electron/main.js` — **done** ([#300](https://github.com/Nabzx/openstream/issues/300), glass in [#301](https://github.com/Nabzx/openstream/issues/301)), refined in [#341](https://github.com/Nabzx/openstream/issues/341), Liquid in [#350](https://github.com/Nabzx/openstream/issues/350)

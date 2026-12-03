@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { SetupProgress } from "../openstreamBridge";
 import Mark from "../components/Mark";
+import PageFrame from "../components/PageFrame";
 
 const ROLE_LABEL: Record<string, string> = {
   transcription: "Transcription model",
@@ -35,19 +36,15 @@ export default function Setup({ onDone }: { onDone: () => void }) {
       : null;
 
   return (
-    <main className="page">
-      <div className="hero">
-        <Mark tile state={error ? "attention" : "idle"} />
-        <div>
-          <h1>{error ? "Setup couldn’t finish" : "Setting up OpenStream"}</h1>
-          <p>
-            {error
-              ? "The model download failed. Check your connection and try again."
-              : "Downloading the local speech models — a one-time step of about 1.2 GB. Everything runs on your Mac after this."}
-          </p>
-        </div>
-      </div>
-
+    <PageFrame
+      lead={<Mark tile state={error ? "attention" : "idle"} />}
+      title={error ? "Setup couldn’t finish" : "Setting up OpenStream"}
+      lede={
+        error
+          ? "The model download failed. Check your connection and try again."
+          : "Downloading the local speech models — a one-time step of about 1.2 GB. Everything runs on your Mac after this."
+      }
+    >
       {error ? (
         <>
           <p className="error-text">{error}</p>
@@ -103,6 +100,6 @@ export default function Setup({ onDone }: { onDone: () => void }) {
       )}
 
       <p className="hint">You can close this window; the download continues in the background.</p>
-    </main>
+    </PageFrame>
   );
 }

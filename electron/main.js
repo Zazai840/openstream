@@ -39,6 +39,7 @@ const { createBreakPlacementHttpAdapter } = require("./breakPlacementHttpAdapter
 const { createDictationIntake } = require("./dictationCoordinator");
 const { createVoiceEditIntake } = require("./voiceEditCoordinator");
 const { createFileTranscriptionQueue } = require("./fileTranscriptionQueue");
+const { createAppNameLookup } = require("./appNames");
 const { createVocabularyCache } = require("./vocabularyCache");
 const { createHeldResultController } = require("./heldResultController");
 const { createPushToTalkCoordinator } = require("./pushToTalkCoordinator");
@@ -510,11 +511,20 @@ function createCaptureWindow() {
   if (settingsStore) settingsStore.onChange(pushMicrophoneDevice);
 }
 
-// The resting size for the recording/idle waveform - named so
+// The resting size for the recording/transcribing pill - named so
 // hideHeldResult() below can't drift from createOverlayWindow's initial
 // size the way it did once already (merge artifact: it briefly resized
 // back to the pre-redesign 180x52 instead of this).
-const OVERLAY_RESTING_SIZE = [244, 50];
+const OVERLAY_RESTING_SIZE = [132, 36];
+// A one-line message ("Copied", "Couldn't transcribe that") needs more room
+// than the waveform pill; the longest one is about 50 characters.
+const OVERLAY_MESSAGE_SIZE = [380, 36];
+
+function resizeOverlay([width, height]) {
+  if (!overlayWin || overlayWin.isDestroyed()) return;
+  const [currentWidth, currentHeight] = overlayWin.getSize();
+  if (currentWidth !== width || currentHeight !== height) overlayWin.setSize(width, height, false);
+}
 
 function createOverlayWindow() {
   overlayWin = new BrowserWindow({
@@ -548,6 +558,9 @@ function showHeldResult(text) {
   overlayWin.setFocusable(true);
   overlayWin.setIgnoreMouseEvents(false);
   overlayWin.setSize(432, 264, true);
+  // The panel is taller than the strip it replaces, so it is placed again
+  // rather than left growing off the screen edge.
+  positionOverlay();
   overlayWin.webContents.send("held-result", text);
   overlayWin.showInactive();
 }
@@ -611,6 +624,7 @@ function showVoiceEditWorking() {
   setTrayState("transcribing");
   notifyWindowState("editing");
   if (!overlayWin || overlayWin.isDestroyed()) return;
+  resizeOverlay(OVERLAY_RESTING_SIZE);
   positionOverlay();
   overlayWin.webContents.send("dictation-state", "editing");
   overlayWin.showInactive();
@@ -619,6 +633,8 @@ function showVoiceEditWorking() {
 function showVoiceEditMessage(text) {
   setTrayState("idle");
   if (!overlayWin || overlayWin.isDestroyed()) return;
+  resizeOverlay(OVERLAY_MESSAGE_SIZE);
+  positionOverlay();
   overlayWin.webContents.send("voice-edit-message", text);
   overlayWin.showInactive();
   setTimeout(() => setUserVisibleState("idle"), 2000);
@@ -892,10 +908,13 @@ function setUserVisibleState(state, details) {
 
   if (state === "recording") {
     heldResultController.dismiss();
+    resizeOverlay(OVERLAY_RESTING_SIZE);
     positionOverlay();
   }
   overlayWin.webContents.send("dictation-state", state);
-  if (state === "recording") {
+  // After the key is released the pill stays up, saying "Transcribing…",
+  // until the text lands or the result is held (it never takes focus).
+  if (state === "recording" || state === "transcribing") {
     overlayWin.showInactive();
   } else {
     overlayWin.hide();
@@ -1329,6 +1348,9 @@ ipcMain.handle("recording-history:clear", () => {
   if (!recordingHistoryStore) return [];
   return recordingHistoryStore.clear();
 });
+
+const appNameLookup = createAppNameLookup();
+ipcMain.handle("recording-history:app-names", (event, bundleIds) => appNameLookup.lookup(bundleIds));
 
 ipcMain.handle("recording-history:copy", (event, text) => {
   if (typeof text !== "string" || !text) return false;

@@ -26,7 +26,7 @@ function setBars(levels) {
   bars.forEach((bar, i) => bar.style.setProperty("--level", levels[i]));
 }
 
-const STATUS_TEXT = { recording: "Listening", editing: "Editing" };
+const STATUS_TEXT = { recording: "Listening", transcribing: "Transcribing…", editing: "Editing" };
 
 window.openstreamOverlay.onStateChange((state) => {
   document.body.dataset.state = state;

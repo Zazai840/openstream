@@ -1,14 +1,14 @@
-// The window's two pages (issue #210). Kept as its own module so the
+// The window's pages (issue #210). Kept as its own module so the
 // shell and its test share one source of truth, and so a `navigate`
 // message from the main process can be validated before it's trusted.
 
-// "permissions" and "setup" are reachable views but not toolbar tabs - the
+// "permissions" and "setup" are reachable views but not sidebar items - the
 // app navigates to them when a grant is missing / a model is downloading.
-export type Page = "home" | "history" | "files" | "commands" | "settings" | "permissions" | "setup";
+export type Page = "home" | "history" | "files" | "settings" | "permissions" | "setup";
 
-export const PAGES = ["home", "history", "files", "commands", "settings", "permissions", "setup"] as const;
+export const PAGES = ["home", "history", "files", "settings", "permissions", "setup"] as const;
 
-export const TAB_PAGES = ["home", "history", "files", "commands", "settings"] as const;
+export const TAB_PAGES = ["home", "history", "files", "settings"] as const;
 export type TabPage = (typeof TAB_PAGES)[number];
 
 export const DEFAULT_PAGE: Page = "home";
@@ -22,3 +22,10 @@ export function isPage(value: unknown): value is Page {
 export function coercePage(value: unknown, fallback: Page = DEFAULT_PAGE): Page {
   return isPage(value) ? value : fallback;
 }
+
+// Settings is one page with named groups; a link from another screen can
+// open it at one of them.
+export const SETTINGS_GROUPS = ["dictation", "text", "sound", "history", "app"] as const;
+export type SettingsGroup = (typeof SETTINGS_GROUPS)[number];
+
+export type Navigate = (page: Page, settingsGroup?: SettingsGroup) => void;

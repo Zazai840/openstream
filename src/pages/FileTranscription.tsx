@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FileTranscriptionJob } from "../openstreamBridge";
 import StatusPill, { type PillTone } from "../components/StatusPill";
+import PageFrame from "../components/PageFrame";
 import { FileIcon } from "../components/Icons";
 
 function statusPill(status: FileTranscriptionJob["status"]): { tone: PillTone; label: string } {
@@ -27,7 +28,8 @@ function elapsedLabel(job: FileTranscriptionJob, now: number): string | null {
 export default function FileTranscription() {
   const [jobs, setJobs] = useState<FileTranscriptionJob[]>([]);
   const [dragging, setDragging] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  // "Copied" and "Saved to …" live in the file's own row.
+  const [feedback, setFeedback] = useState<Record<string, string>>({});
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -43,7 +45,7 @@ export default function FileTranscription() {
     return () => clearInterval(timer);
   }, [jobs]);
 
-  function handleDrop(event: React.DragEvent<HTMLDivElement>) {
+  function handleDrop(event: React.DragEvent<HTMLElement>) {
     event.preventDefault();
     setDragging(false);
     const paths = Array.from(event.dataTransfer.files)
@@ -54,108 +56,128 @@ export default function FileTranscription() {
 
   async function copyJob(id: string) {
     const result = await window.openstream.fileTranscription.copy(id);
-    setMessage(result.ok ? "Copied to the clipboard." : result.reason);
+    setFeedback((current) => ({ ...current, [id]: result.ok ? "Copied to the clipboard." : result.reason }));
   }
 
   async function saveJob(id: string) {
     const result = await window.openstream.fileTranscription.save(id);
-    setMessage(result.ok ? `Saved to ${result.path}` : result.reason);
+    setFeedback((current) => ({ ...current, [id]: result.ok ? `Saved to ${result.path}` : result.reason }));
   }
 
   const hasFinished = jobs.some((job) => job.status === "done" || job.status === "failed");
+  const engineBusy = jobs.some((job) => job.status === "transcribing");
+
+  const chooseButton = (
+    <button
+      type="button"
+      className="btn btn--primary"
+      onClick={() => void window.openstream.fileTranscription.chooseFiles()}
+    >
+      Choose files…
+    </button>
+  );
 
   return (
-    <main className="page">
-      <div
-        className={`drop-zone${dragging ? " drop-zone--active" : ""}`}
-        onDragOver={(event) => {
-          event.preventDefault();
-          setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={handleDrop}
-      >
-        <FileIcon className="drop-zone__icon" />
-        <p className="drop-zone__title">Drop audio files here</p>
-        <p className="drop-zone__desc">A meeting recording, a voice memo, a lecture - or</p>
-        <button
-          type="button"
-          className="btn"
-          onClick={() => void window.openstream.fileTranscription.chooseFiles()}
-        >
-          Choose files…
-        </button>
-      </div>
+    // The whole page takes drops, so a file lands wherever it is let go.
+    <div
+      className="content"
+      onDragOver={(event) => {
+        event.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(event) => {
+        if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+        setDragging(false);
+      }}
+      onDrop={handleDrop}
+    >
+      <PageFrame title="Files" lede="Turn a meeting recording, voice memo or lecture into text, one file at a time.">
+        {jobs.length === 0 ? (
+          <div className={`drop-zone${dragging ? " drop-zone--active" : ""}`}>
+            <FileIcon className="drop-zone__icon" />
+            <p className="drop-zone__title">Drop audio files here</p>
+            <p className="drop-zone__desc">or</p>
+            {chooseButton}
+          </div>
+        ) : (
+          <div className={`drop-bar${dragging ? " drop-bar--active" : ""}`}>
+            <FileIcon className="drop-bar__icon" />
+            <span className="drop-bar__text">Drop more audio files anywhere on this page, or</span>
+            {chooseButton}
+          </div>
+        )}
 
-      {jobs.length > 0 && (
-        <div className="card">
-          <div className="card-label">Queue</div>
-          {jobs.map((job) => {
-            const pill = statusPill(job.status);
-            const time = elapsedLabel(job, now);
-            return (
-              <div className="row" key={job.id}>
-                <span className="row-label queue-row__name">
-                  {job.name}
-                  {time && <small>{time}</small>}
-                  {job.status === "failed" && job.error && <span className="queue-row__error">{job.error}</span>}
-                </span>
-                <StatusPill tone={pill.tone} label={pill.label} />
-                <div className="queue-row__actions">
-                  {job.status === "done" && (
-                    <>
-                      <button type="button" className="linkbtn" onClick={() => void copyJob(job.id)}>
-                        Copy
+        {jobs.length > 0 && (
+          <div className="card">
+            {jobs.map((job) => {
+              const pill = statusPill(job.status);
+              const time = elapsedLabel(job, now);
+              const opening = job.status === "done" && job.text ? job.text.trim() : "";
+              return (
+                <div className="row queue-row" key={job.id}>
+                  <span className="row-label queue-row__name">
+                    {job.name}
+                    {time && <small>{time}</small>}
+                    {opening && <span className="queue-row__opening">{opening}</span>}
+                    {job.status === "failed" && job.error && <span className="queue-row__error">{job.error}</span>}
+                    {feedback[job.id] && <small className="queue-row__feedback">{feedback[job.id]}</small>}
+                  </span>
+                  <StatusPill tone={pill.tone} label={pill.label} />
+                  <div className="queue-row__actions">
+                    {job.status === "done" && (
+                      <>
+                        <button type="button" className="linkbtn" onClick={() => void copyJob(job.id)}>
+                          Copy
+                        </button>
+                        <button type="button" className="linkbtn" onClick={() => void saveJob(job.id)}>
+                          Save
+                        </button>
+                      </>
+                    )}
+                    {job.status === "failed" && (
+                      <button
+                        type="button"
+                        className="linkbtn"
+                        onClick={() => void window.openstream.fileTranscription.retry(job.id)}
+                      >
+                        Retry
                       </button>
-                      <button type="button" className="linkbtn" onClick={() => void saveJob(job.id)}>
-                        Save
+                    )}
+                    {job.status !== "transcribing" && (
+                      <button
+                        type="button"
+                        className="linkbtn linkbtn--quiet"
+                        onClick={() => void window.openstream.fileTranscription.remove(job.id)}
+                      >
+                        Remove
                       </button>
-                    </>
-                  )}
-                  {job.status === "failed" && (
-                    <button
-                      type="button"
-                      className="linkbtn"
-                      onClick={() => void window.openstream.fileTranscription.retry(job.id)}
-                    >
-                      Retry
-                    </button>
-                  )}
-                  {job.status !== "transcribing" && (
-                    <button
-                      type="button"
-                      className="linkbtn"
-                      onClick={() => void window.openstream.fileTranscription.remove(job.id)}
-                    >
-                      Remove
-                    </button>
-                  )}
+                    )}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-          {hasFinished && (
-            <div className="row">
-              <span className="row-label" />
-              <button
-                type="button"
-                className="btn btn--ghost"
-                onClick={() => void window.openstream.fileTranscription.clearFinished()}
-              >
-                Clear finished
-              </button>
-            </div>
-          )}
-        </div>
-      )}
+              );
+            })}
+          </div>
+        )}
 
-      {message && <p className="hint">{message}</p>}
+        {hasFinished && (
+          <div>
+            <button
+              type="button"
+              className="linkbtn linkbtn--quiet"
+              onClick={() => void window.openstream.fileTranscription.clearFinished()}
+            >
+              Clear finished
+            </button>
+          </div>
+        )}
 
-      <p className="hint">
-        One file transcribes at a time, and dictation shares the same engine - hold push-to-talk while a file is
-        transcribing and you'll see "A file's still transcribing" instead of your words landing. Wait for the file to
-        finish and try again.
-      </p>
-    </main>
+        {engineBusy && (
+          <p className="hint">
+            Dictation shares this engine: if you hold push-to-talk while a file transcribes, you{"’"}ll see {"“"}A file{"’"}s
+            still transcribing{"”"} instead of your words landing. Try again once it finishes.
+          </p>
+        )}
+      </PageFrame>
+    </div>
   );
 }

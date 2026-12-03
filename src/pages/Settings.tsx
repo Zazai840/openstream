@@ -1,8 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import HotkeySettings from "../HotkeySettings";
 import BreakSafeAppsSettings from "../BreakSafeAppsSettings";
 import TermCorrectionsSettings from "../TermCorrectionsSettings";
 import Toggle from "../components/Toggle";
+import SettingRow from "../components/SettingRow";
+import PageFrame from "../components/PageFrame";
+import type { SettingsGroup } from "../nav";
 import type { Diagnostics, OverlayPosition } from "../openstreamBridge";
 
 function CopyTranscriptSection() {
@@ -13,12 +16,7 @@ function CopyTranscriptSection() {
   }, []);
 
   return (
-    <div className="setting-item">
-      <h3 className="setting-item__name">Copy every dictation</h3>
-      <p className="setting-item__desc">
-        Also puts the finished text on the clipboard, so a paste that doesn’t land is never lost. Off by default,
-        since it replaces whatever you had copied.
-      </p>
+    <SettingRow title="Copy every dictation" desc="Also puts the finished text on the clipboard, replacing whatever you had copied.">
       <div className="setting-item__control">
         <Toggle
           label="Copy each finished dictation to the clipboard"
@@ -32,7 +30,7 @@ function CopyTranscriptSection() {
           }}
         />
       </div>
-    </div>
+    </SettingRow>
   );
 }
 
@@ -59,12 +57,7 @@ function IdleUnloadSection() {
       : IDLE_UNLOAD_OPTIONS;
 
   return (
-    <div className="setting-item">
-      <h3 className="setting-item__name">Free memory when idle</h3>
-      <p className="setting-item__desc">
-        The speech models hold about a gigabyte of memory while they’re loaded. Unload them after a spell of not
-        dictating; the next dictation waits a few seconds for them to come back.
-      </p>
+    <SettingRow title="Free memory when idle" desc="Unloads the speech models after a quiet spell; the next dictation waits a few seconds for them.">
       <div className="setting-item__control">
         <select
           className="field"
@@ -85,7 +78,7 @@ function IdleUnloadSection() {
           ))}
         </select>
       </div>
-    </div>
+    </SettingRow>
   );
 }
 
@@ -131,13 +124,7 @@ function InputLanguageSection() {
   }, []);
 
   return (
-    <div className="setting-item">
-      <h3 className="setting-item__name">Dictation language</h3>
-      <p className="setting-item__desc">
-        The model handles 28 European languages. Picking one improves accuracy for its alphabet. Automatic cleanup
-        (spoken punctuation, filler removal) runs for English and for Auto when it sounds like English; any other
-        language is left exactly as spoken.
-      </p>
+    <SettingRow title="Dictation language" desc="Pick a language for better accuracy; automatic cleanup runs only for English.">
       <div className="setting-item__control">
         <select
           className="field"
@@ -158,7 +145,7 @@ function InputLanguageSection() {
           ))}
         </select>
       </div>
-    </div>
+    </SettingRow>
   );
 }
 
@@ -196,11 +183,14 @@ function MicrophoneSection() {
   const knownSelection = selected && devices?.some((device) => device.deviceId === selected);
 
   return (
-    <div className="setting-item">
-      <h3 className="setting-item__name">Microphone</h3>
-      <p className="setting-item__desc">
-        Which input device to record from. Leave this on System default to always follow whatever macOS is set to.
-      </p>
+    <SettingRow
+      title="Microphone"
+      desc={
+        devices !== null && devices.length === 0
+          ? "No input devices found, or OpenStream doesn’t have microphone access yet."
+          : "Which input to record from; System default follows whatever macOS is set to."
+      }
+    >
       <div className="setting-item__control">
         <select
           className="field"
@@ -227,10 +217,7 @@ function MicrophoneSection() {
           {selected && devices !== null && !knownSelection && <option value={selected}>Not connected</option>}
         </select>
       </div>
-      {devices !== null && devices.length === 0 && (
-        <p className="hint">No other input devices found, or the app doesn’t have microphone access yet.</p>
-      )}
-    </div>
+    </SettingRow>
   );
 }
 
@@ -242,12 +229,7 @@ function PauseMediaSection() {
   }, []);
 
   return (
-    <div className="setting-item">
-      <h3 className="setting-item__name">Pause music while recording</h3>
-      <p className="setting-item__desc">
-        Pauses Music and Spotify when a recording starts and resumes them after, so the mic doesn’t pick them up.
-        The first time, macOS asks permission to control each app.
-      </p>
+    <SettingRow title="Pause music while recording" desc="Pauses Music and Spotify while you record and resumes them after; macOS asks permission the first time.">
       <div className="setting-item__control">
         <Toggle
           label="Pause Music and Spotify while recording"
@@ -261,7 +243,7 @@ function PauseMediaSection() {
           }}
         />
       </div>
-    </div>
+    </SettingRow>
   );
 }
 
@@ -273,11 +255,7 @@ function SoundCuesSection() {
   }, []);
 
   return (
-    <div className="setting-item">
-      <h3 className="setting-item__name">Sound cues</h3>
-      <p className="setting-item__desc">
-        A short sound when a recording starts and when the text lands, so you don’t have to watch the overlay.
-      </p>
+    <SettingRow title="Sound cues" desc="A short sound when a recording starts and when the text lands.">
       <div className="setting-item__control">
         <Toggle
           label="Play a sound at the start and end of a dictation"
@@ -289,7 +267,7 @@ function SoundCuesSection() {
           }}
         />
       </div>
-    </div>
+    </SettingRow>
   );
 }
 
@@ -310,9 +288,7 @@ function OverlayPositionSection() {
   }, []);
 
   return (
-    <div className="setting-item">
-      <h3 className="setting-item__name">Overlay position</h3>
-      <p className="setting-item__desc">Where the push-to-talk overlay sits while you’re speaking.</p>
+    <SettingRow title="Overlay position" desc="Where the push-to-talk overlay sits while you speak.">
       <div className="setting-item__control">
         <select
           className="field"
@@ -333,7 +309,7 @@ function OverlayPositionSection() {
           ))}
         </select>
       </div>
-    </div>
+    </SettingRow>
   );
 }
 
@@ -360,12 +336,7 @@ function HistoryRetentionDaysSection() {
       : HISTORY_RETENTION_OPTIONS;
 
   return (
-    <div className="setting-item">
-      <h3 className="setting-item__name">Keep recording history for</h3>
-      <p className="setting-item__desc">
-        How long a dictation stays in the History tab before it's deleted automatically. Only the text is ever
-        kept - your audio is never saved past the dictation itself.
-      </p>
+    <SettingRow title="Keep history for" desc="How long a dictation stays in History before it is deleted; only the text is kept, never the audio.">
       <div className="setting-item__control">
         <select
           className="field"
@@ -386,7 +357,7 @@ function HistoryRetentionDaysSection() {
           ))}
         </select>
       </div>
-    </div>
+    </SettingRow>
   );
 }
 
@@ -405,12 +376,7 @@ function HistoryMaxEntriesSection() {
     : HISTORY_MAX_ENTRIES_OPTIONS;
 
   return (
-    <div className="setting-item">
-      <h3 className="setting-item__name">Recording history size</h3>
-      <p className="setting-item__desc">
-        The most dictations to keep at once, oldest dropped first once you're over. Independent of how long
-        they're kept - whichever limit is hit first applies.
-      </p>
+    <SettingRow title="History size" desc="The most dictations to keep at once; the oldest go first.">
       <div className="setting-item__control">
         <select
           className="field"
@@ -431,7 +397,7 @@ function HistoryMaxEntriesSection() {
           ))}
         </select>
       </div>
-    </div>
+    </SettingRow>
   );
 }
 
@@ -460,14 +426,11 @@ function PostProcessSection() {
   }
 
   return (
-    <div className="setting-item">
-      <h3 className="setting-item__name">Post-processing hook</h3>
-      <p className="setting-item__desc">
-        Pipe the finished text through your own script (stdin in, stdout out) before it's delivered - a
-        spellchecker, a personal glossary, a call out to a local model, anything you can script. It runs with full
-        access to whatever the script itself can do, so only point this at something you trust. If it fails, times
-        out, or goes missing, the text is delivered exactly as it would be without it.
-      </p>
+    <SettingRow
+      stacked
+      title="Post-processing hook"
+      desc="Pipe the finished text through your own script (stdin in, stdout out) before it's delivered - a spellchecker, a personal glossary, a call out to a local model, anything you can script. It runs with full access to whatever the script itself can do, so only point this at something you trust. If it fails, times out, or goes missing, the text is delivered exactly as it would be without it."
+    >
       <div className="setting-item__control">
         {scriptPath ? (
           <span className="chip">
@@ -482,7 +445,7 @@ function PostProcessSection() {
           </button>
         )}
       </div>
-    </div>
+    </SettingRow>
   );
 }
 
@@ -533,17 +496,17 @@ function DiagnosticsSection() {
   const crashCount = diagnostics?.crashLog.length ?? 0;
 
   return (
-    <div className="setting-item">
-      <h3 className="setting-item__name">Diagnostics</h3>
-      <p className="setting-item__desc">
-        {diagnostics === null
+    <SettingRow
+      title="Diagnostics"
+      desc={`${
+        diagnostics === null
           ? "Loading…"
           : crashCount === 0
             ? "No crashes recorded."
-            : `${crashCount} crash${crashCount === 1 ? "" : "es"} recorded.`}{" "}
-        Held locally - nothing is ever sent anywhere. Copy this into a bug report if OpenStream misbehaves.
-      </p>
-      <div className="row-actions">
+            : `${crashCount} crash${crashCount === 1 ? "" : "es"} recorded.`
+      } Held on this Mac; nothing is sent anywhere.`}
+    >
+      <div className="setting-item__control">
         <button type="button" className="btn" onClick={copy} disabled={diagnostics === null}>
           {copied ? "Copied" : "Copy diagnostics"}
         </button>
@@ -553,7 +516,7 @@ function DiagnosticsSection() {
           </button>
         )}
       </div>
-    </div>
+    </SettingRow>
   );
 }
 
@@ -565,9 +528,7 @@ function StartupSection() {
   }, []);
 
   return (
-    <div className="setting-item">
-      <h3 className="setting-item__name">Launch at login</h3>
-      <p className="setting-item__desc">Starts quietly in the menu bar, no window.</p>
+    <SettingRow title="Launch at login" desc="Starts quietly in the menu bar, with no window.">
       <div className="setting-item__control">
         <Toggle
           label="Launch OpenStream at login"
@@ -579,61 +540,70 @@ function StartupSection() {
           }}
         />
       </div>
-    </div>
+    </SettingRow>
   );
 }
 
-export default function Settings() {
+export default function Settings({ group }: { group: SettingsGroup | null }) {
+  // A link from another screen (History's Change) opens this page at one
+  // of its groups.
+  useEffect(() => {
+    if (!group) return;
+    document.getElementById(`settings-${group}`)?.scrollIntoView({ block: "start" });
+  }, [group]);
+
   return (
-    <main className="page">
-      <div className="settings-list">
-        {/* HotkeySettings renders its own `.setting` section - owned by the
-            one-key shortcut work (#216). index.css matches it to the
-            `.setting-item` pattern with `order`, CSS only. */}
+    <PageFrame title="Settings" lede="How OpenStream listens, writes and remembers.">
+      <SettingsGroupSection id="dictation" title="Dictation">
         <HotkeySettings />
-
-        <div className="setting-item">
-          <h3 className="setting-item__name">Line breaks by app</h3>
-          <p className="setting-item__desc">
-            A spoken “new paragraph” becomes a real line break only in these apps. Everywhere else it is dropped,
-            since a newline can submit a half-typed terminal command or send an unfinished message.
-          </p>
-          <BreakSafeAppsSettings />
-        </div>
-
         <InputLanguageSection />
-
         <MicrophoneSection />
+      </SettingsGroupSection>
 
-        <div className="setting-item">
-          <h3 className="setting-item__name">Names &amp; terms</h3>
-          <p className="setting-item__desc">
-            Fix a name or a project term the transcription keeps getting wrong. Each entry rewrites a word or
-            phrase wherever it is heard, whatever the capitalisation.
-          </p>
+      <SettingsGroupSection id="text" title="Text">
+        <SettingRow
+          stacked
+          title="Line breaks by app"
+          desc="A spoken “new paragraph” becomes a real line break only in these apps, since a newline can send a half-typed message elsewhere."
+        >
+          <BreakSafeAppsSettings />
+        </SettingRow>
+        <SettingRow
+          stacked
+          title="Names & terms"
+          desc="Fix a name or project term the transcription keeps getting wrong, whatever the capitalisation."
+        >
           <TermCorrectionsSettings />
-        </div>
-
+        </SettingRow>
         <CopyTranscriptSection />
+      </SettingsGroupSection>
 
+      <SettingsGroupSection id="sound" title="Sound and overlay">
         <PauseMediaSection />
-
         <SoundCuesSection />
-
         <OverlayPositionSection />
+      </SettingsGroupSection>
 
-        <IdleUnloadSection />
-
+      <SettingsGroupSection id="history" title="History and memory">
         <HistoryRetentionDaysSection />
-
         <HistoryMaxEntriesSection />
+        <IdleUnloadSection />
+      </SettingsGroupSection>
 
-        <PostProcessSection />
-
+      <SettingsGroupSection id="app" title="App">
         <StartupSection />
-
+        <PostProcessSection />
         <DiagnosticsSection />
-      </div>
-    </main>
+      </SettingsGroupSection>
+    </PageFrame>
+  );
+}
+
+function SettingsGroupSection({ id, title, children }: { id: SettingsGroup; title: string; children: ReactNode }) {
+  return (
+    <section className="group" id={`settings-${id}`} aria-labelledby={`settings-${id}-title`}>
+      <h2 id={`settings-${id}-title`}>{title}</h2>
+      <div className="card">{children}</div>
+    </section>
   );
 }
