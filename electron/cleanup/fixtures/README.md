@@ -80,5 +80,5 @@ not just clean sentences with an "um" typed in.
 Both samples are one message the project owner dictated with OpenStream. What is kept
 is the text as it reached them, so it already went through rules cleanup once (which is
 idempotent on it); the helper's own pre-cleanup output was not captured. Replace or
-supplement them with raw helper output when more recordings are made, and add the
-owner's consent for any further message.
+supplement them with raw helper output when more recordings are made. The owner agreed
+to committing this message as a test sample; ask again for any further message.

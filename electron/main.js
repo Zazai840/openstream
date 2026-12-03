@@ -194,7 +194,13 @@ let hotkeyStarted = false;
 // #249: the hotkey only arms once the capture window is up AND the model
 // weights are in place (a packaged first run downloads them).
 let captureReady = false;
+// True once dictation may arm: transcription needs no download from us, so
+// this no longer waits for the rewrite model weights.
 let modelsReady = false;
+// The rewrite model (break placement and the light edit) is optional - both
+// fall back to the rules text without it - so it is downloaded in the
+// background and its server starts only once the weights are in place.
+let rewriteModelReady = false;
 let retryModelDownload = () => {};
 let settingsStore = null;
 // #257: set up once the settings store exists (in the startup block).
@@ -1468,15 +1474,18 @@ app.whenReady().then(() => {
   // they start here rather than per-dictation. At login, hold them back a
   // few seconds so the ~15-20s Metal warm-up isn't competing with
   // everything else macOS is starting.
-  const startModelServers = () => {
+  const startTranscription = () => {
     const storedModel = settingsStore.get().transcriptionModel;
     transcriptionHelper.setModel(isModelId(storedModel) ? storedModel : DEFAULT_MODEL_ID);
     transcriptionHelper.start();
-    rewriteModelServer.start();
     // #254: a crash-looping server updates the tray tooltip and nudges the
     // window open, the same way a missing permission does - a dictation tool
     // that silently does nothing is indistinguishable from a broken hotkey.
     transcriptionHelper.onStatusChange((status) => reflectModelStatus("transcription", status));
+  };
+  const startRewriteServer = () => {
+    rewriteModelReady = true;
+    rewriteModelServer.start();
     rewriteModelServer.onStatusChange((status) => reflectModelStatus("rewrite", status));
   };
 
@@ -1492,20 +1501,27 @@ app.whenReady().then(() => {
     onReload: () => {
       console.log("[models] reloading the model servers after idle");
       transcriptionHelper.start();
-      rewriteModelServer.start();
+      if (rewriteModelReady) rewriteModelServer.start();
     },
   });
 
   // #249: a packaged app ships without the model weights and fetches them
-  // on first run. Gate the servers - and the hotkey - on the weights being
-  // in place, and show the download in the onboarding window.
+  // on first run, shown in the onboarding window. Dictation does not wait for
+  // it: an upgrade that changes the rewrite model would otherwise leave the
+  // hotkey off for the whole 1 GB download, though dictation works without
+  // the model.
+  let transcriptionStarted = false;
   const bringUpModels = async () => {
+    if (!transcriptionStarted) {
+      transcriptionStarted = true;
+      modelsReady = true;
+      startTranscription();
+      maybeStartHotkey();
+    }
     try {
       await ensureModels({ onProgress: sendSetupProgress });
-      modelsReady = true;
       sendSetupProgress({ phase: "ready" });
-      startModelServers();
-      maybeStartHotkey();
+      if (!rewriteModelReady) startRewriteServer();
     } catch (error) {
       console.error("[setup] model download failed:", error.message);
       sendSetupProgress({ phase: "error", message: error.message });
