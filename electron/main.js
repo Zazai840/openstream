@@ -1017,11 +1017,25 @@ ipcMain.on("cancel-dictation", (event) => {
   pushToTalkCoordinator.cancel();
   // Clicking the cross makes macOS activate OpenStream even though the pill
   // is not focusable (app.hide() did not hand focus back), so activate the
-  // app the user was dictating into. Activating another app never shows or
-  // focuses an OpenStream window.
+  // app the user was dictating into. NSRunningApplication.activate only
+  // raises it: `open -b` would send a reopen event, making a window-less
+  // Finder/Safari/TextEdit open a new window, and for OpenStream itself would
+  // fire app.on("activate") and show our window from an overlay callback.
   void Promise.resolve(priorApp).then((bundleId) => {
     if (typeof bundleId !== "string" || !/^[A-Za-z0-9.-]+$/.test(bundleId)) return;
-    require("child_process").execFile("/usr/bin/open", ["-b", bundleId], () => {});
+    if (bundleId === "com.openstream.app" || bundleId === "com.github.Electron") return;
+    require("child_process").execFile(
+      "/usr/bin/osascript",
+      [
+        "-l", "JavaScript", "-e",
+        "function run(a){ObjC.import('AppKit');" +
+          "var l=$.NSRunningApplication.runningApplicationsWithBundleIdentifier(a[0]);" +
+          "if(l.count>0) l.objectAtIndex(0).activateWithOptions(2);}",
+        bundleId,
+      ],
+      { timeout: 4000 },
+      () => {},
+    );
   });
 });
 
