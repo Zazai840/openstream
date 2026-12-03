@@ -124,6 +124,7 @@ contextBridge.exposeInMainWorld("openstream", {
     remove: (id) => ipcRenderer.invoke("recording-history:remove", id),
     clear: () => ipcRenderer.invoke("recording-history:clear"),
     copy: (text) => ipcRenderer.invoke("recording-history:copy", text),
+    getAppNames: (bundleIds) => ipcRenderer.invoke("recording-history:app-names", bundleIds),
   },
   onNavigate,
   onDictationState,

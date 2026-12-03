@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { GrantState, PermissionVerdict } from "../openstreamBridge";
 import Mark from "../components/Mark";
+import PageFrame from "../components/PageFrame";
 import StatusPill, { type PillTone } from "../components/StatusPill";
 import { InputMonitorIcon, MicIcon, ShieldIcon } from "../components/Icons";
 
@@ -50,18 +51,11 @@ export default function Permissions({ onDone }: { onDone: () => void }) {
   const grantedRequired = required.filter((row) => row.state === "granted").length;
 
   return (
-    <main className="page">
-      <div className="hero">
-        <Mark tile state={verdict && !verdict.ok ? "attention" : "idle"} />
-        <div>
-          <h1>{verdict?.ok ? "OpenStream is ready" : "Grant two permissions"}</h1>
-          <p>
-            OpenStream places text at your cursor and listens for the shortcut. macOS gates both behind a switch you
-            flip once.
-          </p>
-        </div>
-      </div>
-
+    <PageFrame
+      lead={<Mark tile state={verdict && !verdict.ok ? "attention" : "idle"} />}
+      title={verdict?.ok ? "OpenStream is ready" : "Grant two permissions"}
+      lede="OpenStream places text at your cursor and listens for the shortcut. macOS gates both behind a switch you flip once."
+    >
       {verdict && !verdict.ok && (
         <p className="perm-progress">
           {grantedRequired} of {required.length} required permissions granted
@@ -123,6 +117,6 @@ export default function Permissions({ onDone }: { onDone: () => void }) {
         rebuild resets these — if a switch looks stuck, remove the old OpenStream entry in System Settings first, then
         add it again.
       </p>
-    </main>
+    </PageFrame>
   );
 }

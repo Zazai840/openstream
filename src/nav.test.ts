@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coercePage, DEFAULT_PAGE, isPage, PAGES } from "./nav";
+import { coercePage, DEFAULT_PAGE, isPage, PAGES, TAB_PAGES } from "./nav";
 
 describe("isPage", () => {
   it("accepts the known pages", () => {
@@ -25,5 +25,18 @@ describe("coercePage", () => {
 
   it("falls back to the given page rather than the default when asked", () => {
     expect(coercePage(undefined, "settings")).toBe("settings");
+  });
+});
+
+// Source: the captain's layout plan - the sidebar lists Home, History, Files
+// and Settings, and the Commands screen is gone.
+describe("sidebar pages", () => {
+  it("lists the four screens in order", () => {
+    expect([...TAB_PAGES]).toEqual(["home", "history", "files", "settings"]);
+  });
+
+  it("no longer accepts a navigate request for the removed Commands screen", () => {
+    expect(isPage("commands")).toBe(false);
+    expect(coercePage("commands", "files")).toBe("files");
   });
 });

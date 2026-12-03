@@ -189,6 +189,8 @@ declare global {
         remove(id: string): Promise<RecordingHistoryEntry[]>;
         clear(): Promise<RecordingHistoryEntry[]>;
         copy(text: string): Promise<boolean>;
+        /** App display names by bundle ID; null where the name is unknown. */
+        getAppNames(bundleIds: string[]): Promise<Record<string, string | null>>;
       };
       onNavigate(callback: (page: string) => void): () => void;
       onDictationState(callback: (state: "idle" | "recording" | "transcribing") => void): () => void;
