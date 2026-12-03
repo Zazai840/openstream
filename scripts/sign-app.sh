@@ -88,7 +88,7 @@ CNF
 
   rm -f "$KEYCHAIN"
   security create-keychain -p "" "$KEYCHAIN"
-  # create-keychain also adds the file to the search list; the trap below
+  # create-keychain also adds the file to the search list; the EXIT trap
   # puts the list back.
   security set-keychain-settings "$KEYCHAIN"
   security unlock-keychain -p "" "$KEYCHAIN"
