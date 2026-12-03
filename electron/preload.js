@@ -16,7 +16,7 @@ function onDictationState(callback) {
   return () => ipcRenderer.removeListener("dictation-state", listener);
 }
 
-// #249: first-run model-download progress for the Setup screen.
+// #249: first-run model-download progress for the onboarding window.
 function onSetupProgress(callback) {
   const listener = (_event, progress) => callback(progress);
   ipcRenderer.on("setup-progress", listener);

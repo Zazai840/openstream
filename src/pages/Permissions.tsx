@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import type { GrantState, PermissionKey, PermissionVerdict, SetupProgress } from "../openstreamBridge";
 import type { StoredHotkey } from "../hotkey/captureHotkey";
 import KeyCaps from "../components/KeyCaps";
@@ -165,7 +165,7 @@ export default function Permissions({ onDone }: { onDone: () => void }) {
 
   const steps = onboardingSteps(verdict, progress);
   const ready = readyToTryOut(steps);
-  const stepFor = useCallback((key: string) => steps.find((s) => s.key === key) as Step, [steps]);
+  const stepFor = (key: string) => steps.find((s) => s.key === key) as Step;
 
   return (
     <PageFrame

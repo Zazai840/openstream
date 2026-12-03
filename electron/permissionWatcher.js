@@ -1,6 +1,6 @@
 // Polls the permission verdict so a grant made in System Settings shows up
-// by itself. Fast while something required is missing, slow once everything
-// is granted (still enough to notice a revoke). Calls onChange only when a
+// by itself. Fast while wantsFast(verdict) says someone is waiting on a grant,
+// slow otherwise (still enough to notice a revoke). Calls onChange only when a
 // grant's state differs from the previous reading, with the keys that just
 // became granted.
 const FAST_INTERVAL_MS = 1000;
@@ -9,6 +9,7 @@ const SLOW_INTERVAL_MS = 10_000;
 function createPermissionWatcher({
   check,
   onChange,
+  wantsFast = (verdict) => !verdict.ok,
   fastMs = FAST_INTERVAL_MS,
   slowMs = SLOW_INTERVAL_MS,
   setTimer = setTimeout,
@@ -24,6 +25,8 @@ function createPermissionWatcher({
     if (reading) return reading;
     reading = (async () => {
       const verdict = await check();
+      // A probe that couldn't answer says nothing about the grants.
+      if (!verdict) return last;
       const previous = last;
       last = verdict;
       const newlyGranted = previous
@@ -48,7 +51,7 @@ function createPermissionWatcher({
       } catch (error) {
         console.error("[permissions] watch failed:", error);
       }
-      schedule(verdict && verdict.ok ? slowMs : fastMs);
+      schedule(!verdict || wantsFast(verdict) ? fastMs : slowMs);
     }, delay);
   }
 
@@ -63,9 +66,16 @@ function createPermissionWatcher({
       if (timer) clearTimer(timer);
       timer = null;
     },
-    // An immediate reading, e.g. when the window regains focus after the user
-    // was in System Settings; the timer carries on regardless.
+    // An immediate reading; the timer carries on regardless.
     pollNow: readOnce,
+    // Replace the pending wait with an immediate poll, so a cadence decision
+    // that depended on state that just changed (the window opening) applies now.
+    wake() {
+      if (!running) return;
+      if (timer) clearTimer(timer);
+      timer = null;
+      schedule(0);
+    },
     latest: () => last,
   };
 }

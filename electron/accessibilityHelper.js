@@ -90,8 +90,8 @@ function createAccessibilityHelper({
 
   // A helper started before Accessibility was granted keeps its stale
   // "not trusted" answer for its whole life, so a grant arriving later needs a
-  // new process. Nothing can be in flight to lose: with no grant every
-  // request was already failing.
+  // new process. Called only after a real not-trusted reading turned trusted,
+  // when insertions through the stale helper were already failing.
   function restart() {
     stop();
     start();

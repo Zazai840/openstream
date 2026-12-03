@@ -346,6 +346,10 @@ function createWindow() {
 
   hardenWindow(win.webContents);
 
+  // The watcher may be on its slow timer; a window that just opened wants the
+  // current state and the fast cadence now.
+  void permissionWatcher.wake();
+
   if (isDev) {
     win.loadURL("http://localhost:5173");
   } else {
@@ -416,7 +420,7 @@ function openWindowTo(page) {
   }
 }
 
-// #249: model-download progress for the Setup screen. Latched so the
+// #249: model-download progress for the onboarding window. Latched so the
 // window can re-read the last value when it (or the page) mounts mid-run.
 let lastSetupProgress = null;
 function sendSetupProgress(progress) {
@@ -991,14 +995,23 @@ ipcMain.handle("app:set-login-item", (event, enabled) => {
 // blocking - we can't confirm push-to-talk will work.
 const permissionProbe = createPermissionProbe();
 
-function readPermissions() {
-  return permissionProbe.check().then((fromProbe) =>
-    evaluatePermissions({
-      accessibility: fromProbe ? fromProbe.accessibility : false,
-      inputMonitoring: fromProbe ? fromProbe.inputMonitoring : "unknown",
-      microphone: systemPreferences.getMediaAccessStatus("microphone"),
-    }),
-  );
+// Null when the probe could not answer: the watcher then keeps its last
+// verdict, so a timed-out probe is never read as a revoked grant (which would
+// restart the helper on the next good reading).
+async function readPermissions() {
+  const fromProbe = await permissionProbe.check();
+  if (!fromProbe) return null;
+  return evaluatePermissions({
+    accessibility: fromProbe.accessibility,
+    inputMonitoring: fromProbe.inputMonitoring,
+    microphone: systemPreferences.getMediaAccessStatus("microphone"),
+  });
+}
+
+// Fast polling is only worth a process per second while someone is looking
+// at the onboarding window with a grant (the microphone included) still open.
+function wantsFastPermissionPolling(verdict) {
+  return Boolean(win) && Object.values(verdict.grants).some((state) => state !== "granted");
 }
 
 // A grant made in System Settings reaches the app within a second: the
@@ -1007,6 +1020,7 @@ function readPermissions() {
 // it only updates one that is already open.
 const permissionWatcher = createPermissionWatcher({
   check: readPermissions,
+  wantsFast: wantsFastPermissionPolling,
   onChange: (verdict, { newlyGranted, first }) => {
     updateTrayForPermissions(verdict);
     if (!first && newlyGranted.includes("accessibility")) accessibilityHelper.restart();
@@ -1017,9 +1031,17 @@ const permissionWatcher = createPermissionWatcher({
   },
 });
 
-// A fresh reading (deduplicated with the watcher's own).
-function checkPermissions() {
-  return permissionWatcher.pollNow();
+// A fresh reading (deduplicated with the watcher's own). When the probe
+// can't answer and nothing was read before, report what can't be confirmed.
+async function checkPermissions() {
+  return (
+    (await permissionWatcher.pollNow()) ??
+    evaluatePermissions({
+      accessibility: false,
+      inputMonitoring: "unknown",
+      microphone: systemPreferences.getMediaAccessStatus("microphone"),
+    })
+  );
 }
 
 ipcMain.handle("app:check-permissions", checkPermissions);
@@ -1033,6 +1055,10 @@ ipcMain.handle("app:request-permission", async (event, key) => {
     if (!granted && systemPreferences.getMediaAccessStatus("microphone") === "denied") {
       shell.openExternal(SETTINGS_URLS.microphone);
     }
+  } else if (key === "inputMonitoring" && (await permissionProbe.check())?.inputMonitoring === "denied") {
+    // macOS raises this prompt once; after a denial or a dismissal the
+    // request does nothing, so send the user to the switch itself.
+    shell.openExternal(SETTINGS_URLS.inputMonitoring);
   } else {
     await permissionProbe.request(key);
   }
@@ -1056,7 +1082,7 @@ ipcMain.handle("app:get-health", async () => {
   const [transcription, rewrite, permissions] = await Promise.all([
     transcriptionHelper.isReady(),
     probeHttp(rewriteModelServer.healthUrl()),
-    permissionWatcher.latest() ? Promise.resolve(permissionWatcher.latest()) : checkPermissions(),
+    permissionWatcher.latest() ?? checkPermissions(),
   ]);
   // #257: parked servers aren't "starting" - they won't start until the
   // next dictation, and saying so avoids a panel stuck on "Starting…".
@@ -1441,7 +1467,7 @@ app.whenReady().then(() => {
 
   // #249: a packaged app ships without the model weights and fetches them
   // on first run. Gate the servers - and the hotkey - on the weights being
-  // in place, and show the download on a Setup screen.
+  // in place, and show the download in the onboarding window.
   const bringUpModels = async () => {
     try {
       await ensureModels({ onProgress: sendSetupProgress });

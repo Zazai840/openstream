@@ -118,3 +118,61 @@ test("pollNow reads once even when the timer's own reading is in flight, and sto
   watcher.stop();
   assert.equal(timers.scheduled.length, 0);
 });
+
+// Intent: OPEN-27 review - a probe that fails must not read as a revoked
+// grant, or the next good reading restarts the resident helper mid-insertion.
+test("a reading the probe could not make changes nothing, so recovery is not reported as a new grant", async () => {
+  const readings = [verdict(true), null, verdict(true)];
+  const timers = fakeTimers();
+  const changes = [];
+  const watcher = createPermissionWatcher({
+    check: async () => readings.shift(),
+    onChange: (v, info) => changes.push(info.newlyGranted),
+    setTimer: timers.setTimer,
+    clearTimer: timers.clearTimer,
+  });
+  watcher.start();
+  for (let i = 0; i < 3; i++) await timers.fire();
+
+  assert.deepEqual(changes, [[]]);
+  assert.equal(watcher.latest().ok, true);
+});
+
+// Intent: OPEN-27 review - the cadence follows whether anyone is waiting on a
+// grant (the microphone counts), not whether the required two are granted.
+test("keeps polling fast while wantsFast says a grant is awaited, even if every required grant is in", async () => {
+  const timers = fakeTimers();
+  const micOnly = verdict(true, "granted", "pending");
+  let awaited = true;
+  const watcher = createPermissionWatcher({
+    check: async () => micOnly,
+    wantsFast: (v) => awaited && v.grants.microphone !== "granted",
+    onChange: () => {},
+    fastMs: 1000,
+    slowMs: 10000,
+    setTimer: timers.setTimer,
+    clearTimer: timers.clearTimer,
+  });
+  watcher.start();
+  await timers.fire();
+  assert.equal(timers.scheduled[0].ms, 1000);
+  awaited = false;
+  await timers.fire();
+  assert.equal(timers.scheduled[0].ms, 10000);
+});
+
+test("wake replaces a pending slow wait with an immediate poll", async () => {
+  const timers = fakeTimers();
+  const watcher = createPermissionWatcher({
+    check: async () => verdict(true),
+    onChange: () => {},
+    slowMs: 10000,
+    setTimer: timers.setTimer,
+    clearTimer: timers.clearTimer,
+  });
+  watcher.start();
+  await timers.fire();
+  assert.equal(timers.scheduled[0].ms, 10000);
+  watcher.wake();
+  assert.deepEqual(timers.scheduled.map((t) => t.ms), [0]);
+});
