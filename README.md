@@ -37,7 +37,7 @@ It also tries not to break your flow. Before it types a line break it checks whi
 From source, which is the supported path. One command builds the app, signs it and puts it in Applications:
 
 ```bash
-git clone https://github.com/Nabzx/openstream.git
+git clone https://github.com/zazai840/openstream.git
 cd openstream && ./install.sh
 ```
 
