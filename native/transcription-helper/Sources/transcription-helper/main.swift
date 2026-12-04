@@ -1,6 +1,7 @@
 import Foundation
 import FluidAudio
 import AudioShaping
+import CallTurns
 
 // Transcription model server (#204). Same shape as the other Swift helpers:
 // one newline-delimited JSON object per line on stdin, one reply per line on
@@ -22,6 +23,9 @@ import AudioShaping
 //   -> {"id":"3","cmd":"transcribeFile","path":"/abs/path.m4a","lang":"auto"}
 //   <- {"id":"3","status":"ok","text":"...","ms":48213}
 //   <- {"id":"3","status":"error","reason":"..."}
+//   -> {"id":"4","cmd":"transcribeCall","micPath":"/abs/mic.wav","callPath":"/abs/call-app.wav","lang":"en"}
+//   <- {"id":"4","status":"ok","turns":[{"speaker":"You","start":20.7,"end":30.6,"text":"..."},
+//        {"speaker":"Speaker 1",...}],"speakers":2,"ms":2357}
 //   startup: {"event":"ready"} once the model is loaded, or
 //            {"event":"error","message":"..."} then exit(1) if it can't load.
 //
@@ -45,9 +49,12 @@ func emit(_ object: [String: Any]) {
         elog("failed to serialise a reply, dropping it")
         return
     }
-    FileHandle.standardOutput.write(data)
-    FileHandle.standardOutput.write(Data("\n".utf8))
+    // One write under a lock: transcribeCall replies from its own task while
+    // the command loop may be replying to a dictation.
+    emitLock.withLock { FileHandle.standardOutput.write(data + Data("\n".utf8)) }
 }
+
+let emitLock = NSLock()
 
 // Bridge the async FluidAudio API into this blocking read loop. Dictation is
 // already serialised upstream (one push-to-talk at a time), so a request at a
@@ -132,6 +139,16 @@ final class NamesBooster: @unchecked Sendable {
 protocol SpeechEngine: Sendable {
     func transcribe(samples: [Float], language: Language?, terms: [String]) async throws -> String
     func transcribeFile(url: URL, language: Language?) async throws -> String
+    // Word timings for one chunk, in seconds from the chunk's start. Only
+    // the TDT engine reports token timings.
+    func words(samples: [Float], language: Language?) async throws -> [TimedWord]
+}
+
+extension SpeechEngine {
+    func words(samples: [Float], language: Language?) async throws -> [TimedWord] {
+        throw NSError(domain: "transcription-helper", code: 2,
+                      userInfo: [NSLocalizedDescriptionKey: "this model gives no word timings; call transcripts need a Parakeet TDT model"])
+    }
 }
 
 // Parakeet TDT (v2, v3, 110M): the engine this helper was built around.
@@ -158,6 +175,14 @@ final class TdtEngine: SpeechEngine {
     func transcribeFile(url: URL, language: Language?) async throws -> String {
         var state = TdtDecoderState.make(decoderLayers: await asr.decoderLayerCount)
         return try await asr.transcribe(url, decoderState: &state, language: language).text
+    }
+
+    func words(samples: [Float], language: Language?) async throws -> [TimedWord] {
+        var state = TdtDecoderState.make(decoderLayers: await asr.decoderLayerCount)
+        let result = try await asr.transcribe(samples, decoderState: &state, language: language)
+        return buildWordTimings(from: result.tokenTimings ?? []).map {
+            TimedWord(text: $0.word, start: $0.startTime, end: $0.endTime)
+        }
     }
 }
 
@@ -299,6 +324,49 @@ func languageHint(_ object: [String: Any]) -> Language? {
     return Language(rawValue: code)
 }
 
+// MARK: - Call transcripts
+
+// 5 minutes of audio per ASR call: long enough that a seam rarely lands
+// mid-sentence, short enough that a dictation waits for one chunk at most.
+let callChunkSamples = 5 * 60 * 16_000
+
+func callWords(path: String, language: Language?) async throws -> [TimedWord] {
+    let samples = try AudioConverter().resampleAudioFile(URL(fileURLWithPath: path))
+    var words: [TimedWord] = []
+    var offset = 0
+    while offset < samples.count {
+        let chunk = Array(samples[offset..<min(offset + callChunkSamples, samples.count)])
+        // Not AudioShaping.shape: its 0.5 s lead pad would shift every word
+        // time. The floor is the same, since a trailing sliver is below what
+        // holds speech (and FluidAudio throws under 0.3 s).
+        if chunk.count >= AudioShaping.minSpeechSamples {
+            let seconds = Double(offset) / 16_000
+            words += try await engine.words(samples: chunk, language: language).map {
+                TimedWord(text: $0.text, start: $0.start + seconds, end: $0.end + seconds)
+            }
+        }
+        offset += callChunkSamples
+    }
+    return words
+}
+
+func transcribeCall(micPath: String?, callPath: String, language: Language?) async throws
+    -> (turns: [[String: Any]], speakers: Int)
+{
+    let callSamples = try AudioConverter().resampleAudioFile(URL(fileURLWithPath: callPath))
+    let diarizer = OfflineDiarizerManager()
+    try await diarizer.prepareModels()
+    let spans = try await diarizer.process(audio: callSamples).segments.map {
+        SpeakerSpan(speaker: $0.speakerId, start: Double($0.startTimeSeconds), end: Double($0.endTimeSeconds))
+    }
+    var mine: [TimedWord] = []
+    if let micPath { mine = try await callWords(path: micPath, language: language) }
+    let theirs = try await callWords(path: callPath, language: language)
+    let turns = CallTurns.build(micWords: mine, callWords: theirs, spans: spans)
+    return (turns.map { ["speaker": $0.speaker, "start": $0.start, "end": $0.end, "text": $0.text] },
+            CallTurns.speakerLabels(for: spans).count)
+}
+
 // MARK: - Command loop
 
 while let line = readLine(strippingNewline: true) {
@@ -395,6 +463,36 @@ while let line = readLine(strippingNewline: true) {
         case .failure(let error):
             emit(["id": id, "status": "error", "reason": "\(error)"])
             elog("file transcription failed for \(url.lastPathComponent): \(error)")
+        }
+
+    case "transcribeCall":
+        // Two tracks of one call: the mic is "You", the call-app track is
+        // split into Speaker 1..N. Runs in its own task, a chunk at a time,
+        // so a push-to-talk dictation is served between chunks instead of
+        // waiting for the whole call.
+        guard let callPath = object["callPath"] as? String,
+              FileManager.default.fileExists(atPath: callPath)
+        else {
+            emit(["id": id, "status": "error", "reason": "transcribeCall needs a \"callPath\" to an existing audio file"])
+            continue
+        }
+        let micPath = object["micPath"] as? String
+        if let micPath, !FileManager.default.fileExists(atPath: micPath) {
+            emit(["id": id, "status": "error", "reason": "no file at \(micPath)"])
+            continue
+        }
+        let language = languageHint(object)
+        Task.detached {
+            let startedAt = Date()
+            do {
+                let result = try await transcribeCall(micPath: micPath, callPath: callPath, language: language)
+                let ms = Int(Date().timeIntervalSince(startedAt) * 1000)
+                emit(["id": id, "status": "ok", "turns": result.turns, "speakers": result.speakers, "ms": ms])
+                elog("transcribed a call (\(result.turns.count) turns, \(result.speakers) speakers) in \(ms)ms")
+            } catch {
+                emit(["id": id, "status": "error", "reason": "\(error)"])
+                elog("call transcription failed: \(error)")
+            }
         }
 
     default:

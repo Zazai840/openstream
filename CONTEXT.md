@@ -58,6 +58,10 @@ _Avoid_: Warm, preloaded, cached
 Shutting a model server down after a configurable period without a dictation, so it holds no memory between bursts of use (#257). The next dictation reloads it and pays the one-time warm-up. Off by default - the resident design (ADR-0002) is the norm; this is opt-in for machines that mind the ~1 GB.
 _Avoid_: Eviction, unloading, timeout kill
 
+**Call transcript**:
+An ordered list of turns, each labelled **You** or **Speaker 1..N**, built from two tracks of one call: the mic track is You, and the call-app track is split into speakers by FluidAudio's offline diarizer, numbered by who spoke first. Both tracks are transcribed in 5-minute chunks with word timings, so a dictation is served between chunks. Diarization is unreliable on short turns: a voice heard for about 5 s can come back as a separate speaker.
+_Avoid_: Meeting transcript, diarized dictation
+
 ### Cleanup
 
 **Rules cleanup**:
