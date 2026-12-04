@@ -333,7 +333,7 @@ body[data-state="held"] .recording,
 body[data-state="call-prompt"] .recording,
 body[data-state="call-recording"] .recording { display: none; }
 
-/* --- call prompt and Stop pill (356 x 40 px window) --- */
+/* --- call prompt and Stop pill (432 x 40 px window) --- */
 
 .call {
   display: none;

@@ -659,7 +659,7 @@ const heldResultController = createHeldResultController({
 // Calls: the prompt and the Stop pill live in the dictation overlay window,
 // shown inactive like every other state so the app the user is in keeps focus.
 // Only the clicks on its buttons reach the window.
-const CALL_PILL_SIZE = [356, 40];
+const CALL_PILL_SIZE = [432, 40];
 let heldShowing = false;
 let dictationActive = false;
 let callPillPriorApp = null;

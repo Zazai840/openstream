@@ -113,7 +113,7 @@ window.openstreamOverlay.onCallPill(({ mode, name, micOnly }) => {
   document.body.dataset.state = `call-${mode}`;
   callText.textContent =
     mode === "prompt"
-      ? `Transcribe this ${name} call?`
+      ? `Transcribe this call? (${name})`
       : micOnly
         ? `Recording your side only · ${name}`
         : `Recording call · ${name}`;
