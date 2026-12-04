@@ -20,10 +20,16 @@ let package = Package(
             name: "AudioShaping",
             path: "Sources/AudioShaping"
         ),
+        // Turn building for a two-track call, also apart from FluidAudio.
+        .target(
+            name: "CallTurns",
+            path: "Sources/CallTurns"
+        ),
         .executableTarget(
             name: "transcription-helper",
             dependencies: [
                 "AudioShaping",
+                "CallTurns",
                 .product(name: "FluidAudio", package: "FluidAudio"),
             ],
             path: "Sources/transcription-helper"
@@ -32,6 +38,11 @@ let package = Package(
             name: "AudioShapingTests",
             dependencies: ["AudioShaping"],
             path: "Tests/AudioShapingTests"
+        ),
+        .testTarget(
+            name: "CallTurnsTests",
+            dependencies: ["CallTurns"],
+            path: "Tests/CallTurnsTests"
         ),
     ]
 )
