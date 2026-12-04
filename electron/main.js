@@ -228,6 +228,9 @@ const fnShortcutCapture = createFnShortcutCapture({
 const transcription = transcriptionHelper;
 const breakPlacement = createBreakPlacementHttpAdapter({
   chatCompletionsUrl: rewriteModelServer.chatCompletionsUrl,
+  // Qwen3 1.7B took 0.3-0.6 s for 3-9 sentences and 1.1 s for 13 on a laptop;
+  // the adapter's 300 ms default timed out on most dictations.
+  requestTimeoutMs: 1500,
 });
 const lightEdit = createLightEditHttpAdapter({
   chatCompletionsUrl: rewriteModelServer.chatCompletionsUrl,
