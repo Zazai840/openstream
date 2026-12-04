@@ -144,6 +144,7 @@ function renderStructuredText(sentences, { breakIndices = [], listRange = null }
 }
 
 module.exports = {
+  MIN_PARAGRAPH_SENTENCES,
   splitSentences,
   repairBreakIndices,
   repairListRange,

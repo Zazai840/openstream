@@ -136,8 +136,8 @@ test("renderStructuredText handles a list that runs to the end", () => {
 });
 
 // Real reply from Qwen3 1.7B for a five-sentence dictation: a paragraph before
-// every sentence, which pasted as one sentence per line. The captain chose
-// "keep the model, but never leave a paragraph under 2 sentences".
+// every sentence, which pasted as one sentence per line. The rule: keep the
+// model's choice of where to break, but never leave a paragraph under 2 sentences.
 test("repairBreakIndices keeps no break that leaves a one-sentence paragraph", () => {
   assert.deepEqual(repairBreakIndices("2, 3, 4, 5", 5).indices, [3]);
 });

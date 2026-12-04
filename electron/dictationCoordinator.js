@@ -6,6 +6,7 @@ const { resolveEnglishCleanup } = require("./languages");
 const {
   splitSentences,
   repairBreakIndices,
+  MIN_PARAGRAPH_SENTENCES,
   repairListRange,
   renderStructuredText,
 } = require("./paragraphBreaks");
@@ -235,7 +236,10 @@ function createDictationIntake(options) {
       englishCleanup &&
       breakSafe &&
       !focusContext.isOneLineField &&
-      sentences.length >= 3;
+      // Two paragraphs of the minimum size need 4 sentences, so a shorter text
+      // cannot keep a break and the model call would be wasted. A list range
+      // (listDetection) still renders from 3.
+      sentences.length >= (listDetection ? 3 : 2 * MIN_PARAGRAPH_SENTENCES);
 
     if (eligibleForBreakPlacement) {
       try {

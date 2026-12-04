@@ -339,12 +339,12 @@ test("short, break-unsafe, and one-line dictations skip break placement", async 
   });
   const unsafe = createIntake({
     bundleId: "com.apple.Terminal",
-    transcript: "first sentence. second sentence. third sentence.",
+    transcript: "first sentence. second sentence. third sentence. fourth sentence.",
     placeParagraphBreaks: breakPlacement,
   });
   const oneLine = createIntake({
     isOneLineField: true,
-    transcript: "first sentence. second sentence. third sentence.",
+    transcript: "first sentence. second sentence. third sentence. fourth sentence.",
     placeParagraphBreaks: breakPlacement,
   });
 
@@ -405,7 +405,7 @@ test("a break reply with no usable indices falls back to one paragraph", async (
 test("break-placement failure falls back to one paragraph without retrying", async () => {
   let calls = 0;
   const { result, delivered } = await deliveredText({
-    transcript: "first sentence. second sentence. third sentence.",
+    transcript: "first sentence. second sentence. third sentence. fourth sentence.",
     placeParagraphBreaks: async () => {
       calls++;
       throw new Error("rewrite server unavailable");
@@ -415,8 +415,22 @@ test("break-placement failure falls back to one paragraph without retrying", asy
   assert.equal(calls, 1);
   assert.deepEqual(result, {
     status: "delivered",
-    text: "First sentence. Second sentence. Third sentence.",
+    text: "First sentence. Second sentence. Third sentence. Fourth sentence.",
   });
+  assert.deepEqual(delivered, ["First sentence. Second sentence. Third sentence. Fourth sentence."]);
+});
+
+test("a three-sentence dictation never calls break placement, since no break could survive the 2-sentence paragraph limit", async () => {
+  let calls = 0;
+  const { delivered } = await deliveredText({
+    transcript: "first sentence. second sentence. third sentence.",
+    placeParagraphBreaks: async () => {
+      calls++;
+      return "2";
+    },
+  });
+
+  assert.equal(calls, 0);
   assert.deepEqual(delivered, ["First sentence. Second sentence. Third sentence."]);
 });
 
