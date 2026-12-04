@@ -75,6 +75,9 @@ function createCallCoordinator({
     } catch (error) {
       state = "idle";
       call = null;
+      // A request that timed out may still finish starting in the helper, so
+      // it is told to stop: nothing may record without a pill to stop it.
+      helper.stopRecording().catch(() => {});
       ui.showMessage("Couldn't start recording the call");
       console.error("[calls] could not start recording:", error.message);
     }

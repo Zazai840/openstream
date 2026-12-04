@@ -664,14 +664,40 @@ let heldShowing = false;
 let dictationActive = false;
 let callPillPriorApp = null;
 
+// The app to hand focus back to is the one the user was last in, read while
+// a call pill is up: by the time Stop is pressed it can be a different app
+// from the one at the prompt. OpenStream itself (what a click makes
+// frontmost) never replaces a reading.
+const PRIOR_APP_POLL_MS = 2000;
+let priorAppTimer = null;
+
+function readPriorApp() {
+  const previous = callPillPriorApp;
+  callPillPriorApp = accessibilityHelper
+    .getFocusContext()
+    .then((context) => context.bundleId)
+    .catch(() => null)
+    .then((bundleId) =>
+      !bundleId || bundleId === "com.openstream.app" || bundleId === "com.github.Electron" ? previous : bundleId,
+    );
+}
+
+function trackPriorApp() {
+  readPriorApp();
+  if (priorAppTimer) return;
+  priorAppTimer = setInterval(() => {
+    if (!callCoordinator.isShowingPill()) {
+      clearInterval(priorAppTimer);
+      priorAppTimer = null;
+      return;
+    }
+    readPriorApp();
+  }, PRIOR_APP_POLL_MS);
+}
+
 function showCallPill(mode, details) {
   if (!overlayWin || overlayWin.isDestroyed()) return;
-  if (mode === "prompt") {
-    callPillPriorApp = accessibilityHelper
-      .getFocusContext()
-      .then((context) => context.bundleId)
-      .catch(() => null);
-  }
+  trackPriorApp();
   overlayFade.cancel();
   trackOverlayHover(false);
   overlayWin.setIgnoreMouseEvents(false);
@@ -1200,7 +1226,13 @@ async function readPermissions() {
 // Fast polling is only worth a process per second while someone is looking
 // at the onboarding window with a grant (the microphone included) still open.
 function wantsFastPermissionPolling(verdict) {
-  return Boolean(win) && Object.values(verdict.grants).some((state) => state !== "granted" && state !== "unsupported");
+  // System Audio Recording is optional and its status costs a second process
+  // per reading, so waiting on it never speeds the polling up; the slow
+  // poll still notices a grant.
+  return (
+    Boolean(win) &&
+    Object.entries(verdict.grants).some(([key, state]) => key !== "systemAudio" && state !== "granted")
+  );
 }
 
 // A grant made in System Settings reaches the app within a second: the

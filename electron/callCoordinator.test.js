@@ -89,6 +89,7 @@ test("a helper that cannot start recording leaves nothing recording and says so"
   coordinator.onCallStarted(ZOOM);
   await coordinator.accept();
   assert.deepEqual(log.at(-1), ["message", "Couldn't start recording the call"]);
+  assert.equal(log.some((e) => e[0] === "stopRecording"), true, "a late-starting helper is told to stop");
   assert.equal(coordinator.isShowingPill(), false);
 });
 

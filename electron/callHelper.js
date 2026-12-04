@@ -27,6 +27,9 @@ function createCallHelper({
   let nextId = 1;
   let supported = null;
   let detecting = false;
+  // The files of the recording this helper process is making, kept so an
+  // exit mid-recording can still say what was being written.
+  let recording = null;
   const pending = new Map();
   const listeners = { callStarted: new Set(), callEnded: new Set(), recordingStopped: new Set() };
 
@@ -68,6 +71,7 @@ function createCallHelper({
     } else if (message.event === "call-ended") {
       emit("callEnded");
     } else if (message.event === "recording-stopped") {
+      recording = null;
       emit("recordingStopped", {
         reason: message.reason,
         micPath: message.micPath,
@@ -93,6 +97,13 @@ function createCallHelper({
       child = null;
       for (const id of Array.from(pending.keys())) {
         settle(id, null, new Error("call-helper exited before replying"));
+      }
+      // The restarted helper has no session, so without this the coordinator
+      // would wait for a stop that can never come.
+      if (recording) {
+        const lost = recording;
+        recording = null;
+        emit("recordingStopped", { reason: "helper-exited", ...lost });
       }
       if (stopping) return;
       stderr.write(`[call-helper] exited unexpectedly (code ${code}), restarting in ${restartDelayMs}ms\n`);
@@ -145,6 +156,12 @@ function createCallHelper({
   async function startRecording({ dir, bundleId }) {
     const reply = await request("record", { dir, bundleId });
     if (reply.status !== "ok") throw new Error(`call-helper could not record${reply.reason ? `: ${reply.reason}` : ""}`);
+    recording = {
+      micPath: path.join(dir, "mic.wav"),
+      appPath: reply.appTrack === true ? path.join(dir, "app.wav") : null,
+      micSeconds: null,
+      appSeconds: null,
+    };
     return { appTrack: reply.appTrack === true, warning: typeof reply.warning === "string" ? reply.warning : null };
   }
 

@@ -101,3 +101,29 @@ test("an unsupported macOS is never asked to detect", async () => {
   assert.deepEqual(child.requests, []);
   helper.stop();
 });
+
+test("a helper that exits mid-recording reports a stopped recording so the pill can reset", async () => {
+  const child = fakeProcess();
+  const helper = createCallHelper({ spawnProcess: () => child, setRestartTimer: () => {}, stderr: { write() {} } });
+  const stopped = [];
+  helper.onRecordingStopped((r) => stopped.push(r));
+  helper.start();
+  const pending = helper.startRecording({ dir: "/calls/1", bundleId: "us.zoom.xos" });
+  await turn();
+  child.stdout.write('{"id":"1","status":"ok","appTrack":true}\n');
+  await pending;
+  child.emit("exit", 1);
+  assert.deepEqual(stopped, [
+    { reason: "helper-exited", micPath: "/calls/1/mic.wav", appPath: "/calls/1/app.wav", micSeconds: null, appSeconds: null },
+  ]);
+});
+
+test("a helper that exits when no recording was running reports nothing stopped", async () => {
+  const child = fakeProcess();
+  const helper = createCallHelper({ spawnProcess: () => child, setRestartTimer: () => {}, stderr: { write() {} } });
+  const stopped = [];
+  helper.onRecordingStopped((r) => stopped.push(r));
+  helper.start();
+  child.emit("exit", 1);
+  assert.deepEqual(stopped, []);
+});

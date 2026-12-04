@@ -159,16 +159,22 @@ func stopRecording(reason: String) {
     guard let current = session as? Session else { return }
     session = nil
     current.finish(reason: reason)
+    // Detection was switched off during the recording, so the detector was
+    // kept only to see the call end; forget the call now.
+    if !detecting { detector = CallDetector(endAfterMisses: missesBeforeEnd) }
 }
 
 @available(macOS 14.4, *)
 func pollOnce() {
-    guard detecting else { return }
+    // With detection off the poll still runs while recording, to see the call
+    // end; it just announces nothing new.
+    guard detecting || session != nil else { return }
     let open = audioProcesses().filter(\.isRunningInput).map(\.bundleId)
     let current = CallRules.activeCallApp(micOpenBundleIds: open, titles: windowTitles)
     guard let event = detector.tick(current: current) else { return }
     switch event {
     case .started(let bundleId):
+        guard detecting else { return }
         emit(["event": "call-started", "bundleId": bundleId, "name": appName(bundleId)])
     case .ended:
         emit(["event": "call-ended"])
@@ -190,7 +196,7 @@ if #available(macOS 14.4, *) {
                 switch command {
                 case "detect":
                     detecting = message["enabled"] as? Bool ?? false
-                    if !detecting { detector = CallDetector(endAfterMisses: missesBeforeEnd) }
+                    if !detecting && session == nil { detector = CallDetector(endAfterMisses: missesBeforeEnd) }
                 case "record":
                     if let dir = message["dir"] as? String, let bundleId = message["bundleId"] as? String {
                         startRecording(id: id, dir: dir, bundleId: bundleId)
