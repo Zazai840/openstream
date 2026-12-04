@@ -582,7 +582,9 @@ function createOverlayWindow() {
     // panel is solid, so showHeldResult() turns the material off.
     roundedCorners: true,
     hasShadow: true,
-    vibrancy: "hud",
+    // "popover" follows the Mac's light/dark appearance. "hud" is always dark,
+    // which under a light Paper tint read as a muddy grey slab in light mode.
+    vibrancy: "popover",
     // "follow-window" renders the dim inactive look for a window that is
     // only ever shown with showInactive().
     visualEffectState: "active",
@@ -601,7 +603,7 @@ function createOverlayWindow() {
   // Passing vibrancy to the constructor alone has been unreliable for a
   // frameless transparent window (it was reapplied here in the original
   // glass overlay, 38ae2ed), so apply it again once the native window exists.
-  overlayWin.setVibrancy("hud");
+  overlayWin.setVibrancy("popover");
   hardenWindow(overlayWin.webContents);
   overlayWin.loadFile(path.join(__dirname, "overlay", "overlay.html"));
 }
@@ -626,7 +628,7 @@ function hideHeldResult() {
   overlayWin.hide();
   trackOverlayHover(false);
   overlayWin.setFocusable(false);
-  overlayWin.setVibrancy("hud");
+  overlayWin.setVibrancy("popover");
   overlayWin.setSize(...OVERLAY_RESTING_SIZE, false);
 }
 
@@ -1011,7 +1013,30 @@ ipcMain.on("copy-held-result", (event) => {
 
 ipcMain.on("cancel-dictation", (event) => {
   if (!isOverlaySender(event)) return;
+  const priorApp = recordingPresses.get(currentPressId)?.frontmostRead;
   pushToTalkCoordinator.cancel();
+  // Clicking the cross makes macOS activate OpenStream even though the pill
+  // is not focusable (app.hide() did not hand focus back), so activate the
+  // app the user was dictating into. NSRunningApplication.activate only
+  // raises it: `open -b` would send a reopen event, making a window-less
+  // Finder/Safari/TextEdit open a new window, and for OpenStream itself would
+  // fire app.on("activate") and show our window from an overlay callback.
+  void Promise.resolve(priorApp).then((bundleId) => {
+    if (typeof bundleId !== "string" || !/^[A-Za-z0-9.-]+$/.test(bundleId)) return;
+    if (bundleId === "com.openstream.app" || bundleId === "com.github.Electron") return;
+    require("child_process").execFile(
+      "/usr/bin/osascript",
+      [
+        "-l", "JavaScript", "-e",
+        "function run(a){ObjC.import('AppKit');" +
+          "var l=$.NSRunningApplication.runningApplicationsWithBundleIdentifier(a[0]);" +
+          "if(l.count>0) l.objectAtIndex(0).activateWithOptions(2);}",
+        bundleId,
+      ],
+      { timeout: 4000 },
+      () => {},
+    );
+  });
 });
 
 ipcMain.on("dismiss-held-result", (event) => {
