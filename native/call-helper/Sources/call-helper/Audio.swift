@@ -227,22 +227,18 @@ final class AppTapRecorder {
 
         status = AudioDeviceCreateIOProcIDWithBlock(&procID, aggregateID, ioQueue) { [writer] _, input, _, _, _ in
             // The buffer list points at memory that is reused after this
-            // block returns, so the samples are copied before queueing. Frames
-            // come from the byte size: an interleaved format has one buffer
-            // and a planar one a buffer per channel, and both give the same
-            // count when divided by the per-buffer frame size.
+            // block returns, so the samples are copied before queueing. The
+            // aggregate device's list also carries the output device's own
+            // input stream (4 channels here) ahead of the tap's, so the tap is
+            // the last buffer with the tap's channel count.
             let sourceBuffers = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input))
             let bytesPerFrame = avFormat.streamDescription.pointee.mBytesPerFrame
-            guard let first = sourceBuffers.first, bytesPerFrame > 0 else { return }
-            let frames = first.mDataByteSize / bytesPerFrame
-            guard frames > 0, let copy = AVAudioPCMBuffer(pcmFormat: avFormat, frameCapacity: frames) else { return }
+            guard bytesPerFrame > 0, let tapBuffer = sourceBuffers.last(where: { $0.mNumberChannels == avFormat.channelCount }), let from = tapBuffer.mData else { return }
+            let frames = tapBuffer.mDataByteSize / bytesPerFrame
+            guard frames > 0, let copy = AVAudioPCMBuffer(pcmFormat: avFormat, frameCapacity: frames),
+                  let to = UnsafeMutableAudioBufferListPointer(copy.mutableAudioBufferList).first?.mData else { return }
             copy.frameLength = frames
-            let copyBuffers = UnsafeMutableAudioBufferListPointer(copy.mutableAudioBufferList)
-            for index in 0..<min(sourceBuffers.count, copyBuffers.count) {
-                if let from = sourceBuffers[index].mData, let to = copyBuffers[index].mData {
-                    memcpy(to, from, Int(min(sourceBuffers[index].mDataByteSize, copyBuffers[index].mDataByteSize)))
-                }
-            }
+            memcpy(to, from, Int(frames * bytesPerFrame))
             writer.append(copy)
         }
         guard status == noErr, let procID else { cleanup(); throw Failure(description: "io proc failed (status \(status))") }
