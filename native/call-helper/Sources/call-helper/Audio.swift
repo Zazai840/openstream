@@ -88,6 +88,7 @@ final class TrackWriter {
                 status.pointee = .haveData
                 return buffer
             }
+            if let error { eprint("call-helper: convert failed: \(error)") }
             if error == nil, out.frameLength > 0 {
                 do {
                     try file.write(from: out)
@@ -129,14 +130,43 @@ final class MicRecorder {
                 duckingLevel: .min
             )
         }
+        try installTapAndStart()
+        // Another app taking the mic, or the tap's aggregate device appearing,
+        // reconfigures the voice-processing unit and stops the engine without
+        // an error, which silently loses the rest of the recording.
+        configObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { [weak self] _ in
+            guard let self, !self.stopped, !self.engine.isRunning else { return }
+            self.engine.inputNode.removeTap(onBus: 0)
+            do { try self.installTapAndStart() } catch { eprint("call-helper: mic restart failed: \(error)") }
+        }
+    }
+
+    private var configObserver: NSObjectProtocol?
+    private var stopped = false
+
+    private func installTapAndStart() throws {
+        let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
+        // Voice processing delivers a multi-channel format (7 here) whose
+        // mono downmix by AVAudioConverter is silent; channel 0 is the
+        // processed voice, so keep only that.
+        guard let mono = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: format.sampleRate, channels: 1, interleaved: false) else {
+            throw NSError(domain: "call-helper", code: 1, userInfo: [NSLocalizedDescriptionKey: "no mono format"])
+        }
         input.installTap(onBus: 0, bufferSize: 4096, format: format) { [writer] buffer, _ in
-            writer.append(buffer)
+            guard let source = buffer.floatChannelData,
+                  let voice = AVAudioPCMBuffer(pcmFormat: mono, frameCapacity: buffer.frameLength),
+                  let target = voice.floatChannelData else { return }
+            voice.frameLength = buffer.frameLength
+            memcpy(target[0], source[0], Int(buffer.frameLength) * MemoryLayout<Float>.size)
+            writer.append(voice)
         }
         try engine.start()
     }
 
     func stop() -> Double {
+        stopped = true
+        if let configObserver { NotificationCenter.default.removeObserver(configObserver) }
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
         writer.drain()
@@ -197,11 +227,16 @@ final class AppTapRecorder {
 
         status = AudioDeviceCreateIOProcIDWithBlock(&procID, aggregateID, ioQueue) { [writer] _, input, _, _, _ in
             // The buffer list points at memory that is reused after this
-            // block returns, so the samples are copied before queueing.
-            guard let source = AVAudioPCMBuffer(pcmFormat: avFormat, bufferListNoCopy: input, deallocator: nil),
-                  let copy = AVAudioPCMBuffer(pcmFormat: avFormat, frameCapacity: source.frameLength) else { return }
-            copy.frameLength = source.frameLength
-            let sourceBuffers = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: source.audioBufferList))
+            // block returns, so the samples are copied before queueing. Frames
+            // come from the byte size: an interleaved format has one buffer
+            // and a planar one a buffer per channel, and both give the same
+            // count when divided by the per-buffer frame size.
+            let sourceBuffers = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input))
+            let bytesPerFrame = avFormat.streamDescription.pointee.mBytesPerFrame
+            guard let first = sourceBuffers.first, bytesPerFrame > 0 else { return }
+            let frames = first.mDataByteSize / bytesPerFrame
+            guard frames > 0, let copy = AVAudioPCMBuffer(pcmFormat: avFormat, frameCapacity: frames) else { return }
+            copy.frameLength = frames
             let copyBuffers = UnsafeMutableAudioBufferListPointer(copy.mutableAudioBufferList)
             for index in 0..<min(sourceBuffers.count, copyBuffers.count) {
                 if let from = sourceBuffers[index].mData, let to = copyBuffers[index].mData {
