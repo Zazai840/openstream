@@ -6,12 +6,14 @@
 // Accessibility and Input Monitoring are hard requirements: without them
 // push-to-talk silently does nothing, which is the worst failure mode.
 // Microphone can be re-prompted by macOS inline, so a not-yet-decided
-// mic is a soft state, not a block.
+// mic is a soft state, not a block. System Audio Recording only matters for
+// recording calls: never blocking, and "unsupported" below macOS 14.4.
 
 const LABELS = {
   accessibility: "Accessibility",
   inputMonitoring: "Input Monitoring",
   microphone: "Microphone",
+  systemAudio: "System Audio Recording",
 };
 
 // macOS Settings deep links - shell.openExternal() opens the exact pane.
@@ -19,6 +21,7 @@ const SETTINGS_URLS = {
   accessibility: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
   inputMonitoring: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent",
   microphone: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone",
+  systemAudio: "x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture",
 };
 
 function classifyAccessibility(trusted) {
@@ -37,11 +40,19 @@ function classifyMicrophone(status) {
   return "pending"; // "not-determined" - macOS will prompt on first capture
 }
 
+function classifySystemAudio(state) {
+  if (state === "granted") return "granted";
+  if (state === "denied") return "missing";
+  if (state === "unsupported") return "unsupported";
+  return "pending"; // not asked yet, or macOS would not say
+}
+
 function evaluatePermissions(raw) {
   const grants = {
     accessibility: classifyAccessibility(raw.accessibility),
     inputMonitoring: classifyInputMonitoring(raw.inputMonitoring),
     microphone: classifyMicrophone(raw.microphone),
+    systemAudio: classifySystemAudio(raw.systemAudio),
   };
 
   // A hard requirement counts as blocking when it's missing, and also when

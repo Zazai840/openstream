@@ -19,6 +19,7 @@ export type StoredSettings = {
   idleUnloadMinutes: number;
   pauseMediaWhileRecording: boolean;
   soundCues: boolean;
+  detectCalls: boolean;
   overlayPosition: OverlayPosition;
   /** #252: "auto", "en", or another supported language code. */
   inputLanguage: string;
@@ -70,9 +71,11 @@ export type ModelRole = "transcription" | "rewrite";
 // #47. accessibility: granted | missing. inputMonitoring: granted | missing
 // | unknown (IOHIDCheckAccess couldn't tell). microphone: granted | missing
 // | pending (macOS will prompt on first capture).
-export type GrantState = "granted" | "missing" | "unknown" | "pending";
+// systemAudio (System Audio Recording, for recording calls): granted | missing
+// | pending | unsupported (below macOS 14.4, where the step is hidden).
+export type GrantState = "granted" | "missing" | "unknown" | "pending" | "unsupported";
 
-export type PermissionKey = "accessibility" | "inputMonitoring" | "microphone";
+export type PermissionKey = "accessibility" | "inputMonitoring" | "microphone" | "systemAudio";
 
 export type PermissionVerdict = {
   ok: boolean;
@@ -190,6 +193,7 @@ declare global {
         setIdleUnloadMinutes(minutes: number): Promise<StoredSettings>;
         setPauseMediaWhileRecording(enabled: boolean): Promise<StoredSettings>;
         setSoundCues(enabled: boolean): Promise<StoredSettings>;
+        setDetectCalls(enabled: boolean): Promise<StoredSettings>;
         setOverlayPosition(position: OverlayPosition): Promise<StoredSettings>;
         setInputLanguage(language: string): Promise<StoredSettings>;
         setTranscriptionModel(id: string): Promise<StoredSettings>;

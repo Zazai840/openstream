@@ -5,10 +5,15 @@ import { onboardingSteps, readyToTryOut } from "./onboarding";
 // Intent: one onboarding window, one step per grant, ticking by itself
 // (the captain's words on OPEN-26).
 
-function verdict(accessibility: string, inputMonitoring: string, microphone: string): PermissionVerdict {
+function verdict(
+  accessibility: string,
+  inputMonitoring: string,
+  microphone: string,
+  systemAudio = "granted",
+): PermissionVerdict {
   return {
     ok: accessibility === "granted" && inputMonitoring === "granted",
-    grants: { accessibility, inputMonitoring, microphone },
+    grants: { accessibility, inputMonitoring, microphone, systemAudio },
     blocking: [],
     warnings: [],
     details: [],
@@ -25,6 +30,7 @@ describe("onboardingSteps", () => {
       "accessibility:current",
       "inputMonitoring:waiting",
       "microphone:waiting",
+      "systemAudio:done",
     ]);
   });
 
@@ -44,6 +50,20 @@ describe("onboardingSteps", () => {
     expect(steps[0]).toEqual({ key: "models", status: "waiting" });
     expect(readyToTryOut(steps)).toBe(true);
     expect(readyToTryOut(onboardingSteps(verdict("granted", "granted", "missing"), { phase: "ready" }))).toBe(false);
+  });
+
+  // Intent: the captain's words on OPEN-43 part 2 - System Audio Recording
+  // is requested in onboarding, but only calls need it.
+  it("lists System Audio Recording without letting it block the try-out or take the primary button", () => {
+    const steps = onboardingSteps(verdict("granted", "granted", "granted", "pending"), { phase: "ready" });
+    expect(steps.find((s) => s.key === "systemAudio")).toEqual({ key: "systemAudio", status: "waiting" });
+    expect(steps.some((s) => s.status === "current")).toBe(false);
+    expect(readyToTryOut(steps)).toBe(true);
+  });
+
+  it("leaves System Audio Recording out below macOS 14.4", () => {
+    const steps = onboardingSteps(verdict("granted", "granted", "granted", "unsupported"), null);
+    expect(steps.map((s) => s.key)).not.toContain("systemAudio");
   });
 
   it("waits on every grant until the first reading arrives", () => {

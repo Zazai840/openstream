@@ -97,6 +97,7 @@ contextBridge.exposeInMainWorld("openstream", {
     setIdleUnloadMinutes: (minutes) => ipcRenderer.invoke("settings:set-idle-unload-minutes", minutes),
     setPauseMediaWhileRecording: (enabled) => ipcRenderer.invoke("settings:set-pause-media", enabled),
     setSoundCues: (enabled) => ipcRenderer.invoke("settings:set-sound-cues", enabled),
+    setDetectCalls: (enabled) => ipcRenderer.invoke("settings:set-detect-calls", enabled),
     setOverlayPosition: (position) => ipcRenderer.invoke("settings:set-overlay-position", position),
     setInputLanguage: (language) => ipcRenderer.invoke("settings:set-input-language", language),
     setTranscriptionModel: (id) => ipcRenderer.invoke("settings:set-transcription-model", id),

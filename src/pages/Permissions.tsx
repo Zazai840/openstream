@@ -12,18 +12,21 @@ const ICONS: Record<PermissionKey, (props: { className?: string }) => JSX.Elemen
   accessibility: ShieldIcon,
   inputMonitoring: InputMonitorIcon,
   microphone: MicIcon,
+  systemAudio: MicIcon,
 };
 
 const TITLES: Record<PermissionKey, string> = {
   accessibility: "Accessibility",
   inputMonitoring: "Input Monitoring",
   microphone: "Microphone",
+  systemAudio: "System Audio Recording (optional)",
 };
 
 const EXPLAIN: Record<PermissionKey, string> = {
   accessibility: "Lets OpenStream place your words at the cursor.",
   inputMonitoring: "Lets the push-to-talk shortcut work in every app.",
   microphone: "Lets OpenStream hear you.",
+  systemAudio: "Lets OpenStream record the other side of a call, only after you press Transcribe on a call prompt.",
 };
 
 function pill(state: GrantState): { tone: PillTone; label: string } {
@@ -180,9 +183,9 @@ export default function Permissions({ onDone }: { onDone: () => void }) {
       <div className="perm-list">
         {progress && <ModelsRow step={stepFor("models")} progress={progress} />}
         {verdict ? (
-          (["accessibility", "inputMonitoring", "microphone"] as const).map((key) => (
-            <PermissionRow key={key} permission={key} state={verdict.grants[key]} step={stepFor(key)} />
-          ))
+          (["accessibility", "inputMonitoring", "microphone", "systemAudio"] as const)
+            .filter((key) => verdict.grants[key] !== "unsupported")
+            .map((key) => <PermissionRow key={key} permission={key} state={verdict.grants[key]} step={stepFor(key)} />)
         ) : (
           <div className="perm-item">
             <div className="perm-item__body">

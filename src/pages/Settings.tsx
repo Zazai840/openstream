@@ -295,6 +295,35 @@ function SoundCuesSection() {
   );
 }
 
+function DetectCallsSection() {
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  // Calls can only be recorded on macOS 14.4 and later; below that the
+  // setting would do nothing, so it is not shown.
+  const [supported, setSupported] = useState(false);
+
+  useEffect(() => {
+    window.openstream.settings.get().then((settings) => setEnabled(settings.detectCalls));
+    window.openstream.app.checkPermissions().then((verdict) => setSupported(verdict.grants.systemAudio !== "unsupported"));
+  }, []);
+
+  if (!supported) return null;
+  return (
+    <SettingRow title="Detect calls" desc="When a call app or a call in your browser takes the microphone, asks whether to transcribe it. Nothing is recorded until you say yes.">
+      <div className="setting-item__control">
+        <Toggle
+          label="Ask to transcribe calls"
+          checked={enabled ?? false}
+          disabled={enabled === null}
+          onChange={(next) => {
+            setEnabled(next);
+            window.openstream.settings.setDetectCalls(next).then((settings) => setEnabled(settings.detectCalls));
+          }}
+        />
+      </div>
+    </SettingRow>
+  );
+}
+
 const OVERLAY_POSITION_OPTIONS: { value: OverlayPosition; label: string }[] = [
   { value: "bottom", label: "Bottom centre" },
   { value: "bottom-left", label: "Bottom left" },
@@ -606,6 +635,7 @@ export default function Settings({ group }: { group: SettingsGroup | null }) {
         <PauseMediaSection />
         <SoundCuesSection />
         <OverlayPositionSection />
+        <DetectCallsSection />
       </SettingsGroupSection>
 
       <SettingsGroupSection id="history" title="History and memory">

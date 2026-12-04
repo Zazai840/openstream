@@ -30,6 +30,9 @@ const rewriteModelServer = require("./rewriteModelServer");
 const { ensureModels, modelsMissing } = require("./modelStore");
 const hotkeyHelper = require("./hotkeyHelper");
 const accessibilityHelper = require("./accessibilityHelper");
+const callHelper = require("./callHelper");
+const { createCallCoordinator } = require("./callCoordinator");
+const { createSystemAudioProbe } = require("./systemAudioProbe");
 const { createPermissionProbe } = require("./permissionProbe");
 const { createPermissionWatcher } = require("./permissionWatcher");
 const { createDockController } = require("./dockController");
@@ -622,6 +625,7 @@ function createOverlayWindow() {
 
 function showHeldResult(text) {
   if (!overlayWin || overlayWin.isDestroyed()) return;
+  heldShowing = true;
   overlayFade.cancel();
   overlayWin.setVibrancy(null);
   overlayWin.setFocusable(true);
@@ -636,12 +640,14 @@ function showHeldResult(text) {
 
 function hideHeldResult() {
   if (!overlayWin || overlayWin.isDestroyed()) return;
+  heldShowing = false;
   overlayFade.cancel();
   overlayWin.hide();
   trackOverlayHover(false);
   overlayWin.setFocusable(false);
   overlayWin.setVibrancy("popover");
   overlayWin.setSize(...OVERLAY_RESTING_SIZE, false);
+  if (!dictationActive) callCoordinator.overlayFree();
 }
 
 const heldResultController = createHeldResultController({
@@ -649,6 +655,61 @@ const heldResultController = createHeldResultController({
   hideHeldResult,
   writeClipboard: (text) => clipboard.writeText(text),
 });
+
+// Calls: the prompt and the Stop pill live in the dictation overlay window,
+// shown inactive like every other state so the app the user is in keeps focus.
+// Only the clicks on its buttons reach the window.
+const CALL_PILL_SIZE = [356, 40];
+let heldShowing = false;
+let dictationActive = false;
+let callPillPriorApp = null;
+
+function showCallPill(mode, details) {
+  if (!overlayWin || overlayWin.isDestroyed()) return;
+  if (mode === "prompt") {
+    callPillPriorApp = accessibilityHelper
+      .getFocusContext()
+      .then((context) => context.bundleId)
+      .catch(() => null);
+  }
+  overlayFade.cancel();
+  trackOverlayHover(false);
+  overlayWin.setIgnoreMouseEvents(false);
+  resizeOverlay(CALL_PILL_SIZE);
+  positionOverlay();
+  overlayWin.webContents.send("call-pill", { mode, ...details });
+  overlayWin.showInactive();
+}
+
+function hideCallPill() {
+  trackOverlayHover(false);
+  if (overlayWin && !overlayWin.isDestroyed() && overlayWin.isVisible()) overlayFade.leave();
+}
+
+function newCallRecordingDir(startedAt) {
+  const stamp = new Date(startedAt).toISOString().replace(/[:.]/g, "-");
+  return path.join(app.getPath("userData"), "calls", stamp);
+}
+
+const callCoordinator = createCallCoordinator({
+  helper: callHelper,
+  ui: {
+    showPrompt: ({ name }) => showCallPill("prompt", { name }),
+    showRecording: ({ name, micOnly }) => showCallPill("recording", { name, micOnly }),
+    showMessage: (text) => showOverlayMessage(text),
+    hide: hideCallPill,
+  },
+  isDetectionEnabled: () => Boolean(settingsStore && settingsStore.get().detectCalls),
+  isOverlayBusy: () => dictationActive || heldShowing,
+  newRecordingDir: newCallRecordingDir,
+  writeMetadata: (record) =>
+    fs.writeFileSync(path.join(path.dirname(record.micPath), "call.json"), JSON.stringify(record, null, 2)),
+  // The transcript and summary are built from these files in a later part.
+  onRecorded: (record) => console.log(`[calls] recorded ${path.dirname(record.micPath)} (${record.endedBy})`),
+});
+callHelper.onCallStarted((call) => callCoordinator.onCallStarted(call));
+callHelper.onCallEnded(() => callCoordinator.onCallEnded());
+callHelper.onRecordingStopped((result) => callCoordinator.onRecordingStopped(result));
 
 // Fired on push-to-talk key-down.
 function beginPushToTalk() {
@@ -908,6 +969,8 @@ function notifyWindowState(rawState) {
 
 function setUserVisibleState(state, details) {
   notifyWindowState(state);
+  dictationActive = state === "recording" || state === "transcribing";
+  if (dictationActive || state === "held") callCoordinator.overlayTaken();
   if (state === "held") {
     setTrayState("idle");
     heldResultController.hold(details.text);
@@ -935,6 +998,9 @@ function setUserVisibleState(state, details) {
     // The renderer keeps what it shows while it fades, so it is told to
     // leave rather than switched to an "idle" look.
     trackOverlayHover(false);
+    // A call prompt or Stop pill that was waiting for the overlay takes it
+    // back instead of fading out.
+    if (callCoordinator.overlayFree()) return;
     if (overlayWin.isVisible()) overlayFade.leave();
   }
 }
@@ -1029,16 +1095,13 @@ ipcMain.on("copy-held-result", (event) => {
   overlayWin.webContents.send("held-result-copied");
 });
 
-ipcMain.on("cancel-dictation", (event) => {
-  if (!isOverlaySender(event)) return;
-  const priorApp = recordingPresses.get(currentPressId)?.frontmostRead;
-  pushToTalkCoordinator.cancel();
-  // Clicking the cross makes macOS activate OpenStream even though the pill
-  // is not focusable (app.hide() did not hand focus back), so activate the
-  // app the user was dictating into. NSRunningApplication.activate only
-  // raises it: `open -b` would send a reopen event, making a window-less
-  // Finder/Safari/TextEdit open a new window, and for OpenStream itself would
-  // fire app.on("activate") and show our window from an overlay callback.
+// Clicking a control on the pill makes macOS activate OpenStream even though
+// the pill is not focusable (app.hide() did not hand focus back), so activate
+// the app the user was in. NSRunningApplication.activate only raises it:
+// `open -b` would send a reopen event, making a window-less
+// Finder/Safari/TextEdit open a new window, and for OpenStream itself would
+// fire app.on("activate") and show our window from an overlay callback.
+function returnFocusTo(priorApp) {
   void Promise.resolve(priorApp).then((bundleId) => {
     if (typeof bundleId !== "string" || !/^[A-Za-z0-9.-]+$/.test(bundleId)) return;
     if (bundleId === "com.openstream.app" || bundleId === "com.github.Electron") return;
@@ -1055,6 +1118,23 @@ ipcMain.on("cancel-dictation", (event) => {
       () => {},
     );
   });
+}
+
+ipcMain.on("cancel-dictation", (event) => {
+  if (!isOverlaySender(event)) return;
+  const priorApp = recordingPresses.get(currentPressId)?.frontmostRead;
+  pushToTalkCoordinator.cancel();
+  returnFocusTo(priorApp);
+});
+
+ipcMain.on("call-pill-action", (event, action) => {
+  if (!isOverlaySender(event)) return;
+  const priorApp = callPillPriorApp;
+  if (action === "transcribe") void callCoordinator.accept();
+  else if (action === "decline") callCoordinator.decline();
+  else if (action === "stop") void callCoordinator.stop();
+  else return;
+  returnFocusTo(priorApp);
 });
 
 ipcMain.on("dismiss-held-result", (event) => {
@@ -1101,24 +1181,26 @@ ipcMain.handle("app:set-login-item", (event, enabled) => {
 // leaves those two "unknown", which `evaluatePermissions` treats as
 // blocking - we can't confirm push-to-talk will work.
 const permissionProbe = createPermissionProbe();
+const systemAudioProbe = createSystemAudioProbe();
 
 // Null when the probe could not answer: the watcher then keeps its last
 // verdict, so a timed-out probe is never read as a revoked grant (which would
 // restart the helper on the next good reading).
 async function readPermissions() {
-  const fromProbe = await permissionProbe.check();
+  const [fromProbe, systemAudio] = await Promise.all([permissionProbe.check(), systemAudioProbe.check()]);
   if (!fromProbe) return null;
   return evaluatePermissions({
     accessibility: fromProbe.accessibility,
     inputMonitoring: fromProbe.inputMonitoring,
     microphone: systemPreferences.getMediaAccessStatus("microphone"),
+    systemAudio,
   });
 }
 
 // Fast polling is only worth a process per second while someone is looking
 // at the onboarding window with a grant (the microphone included) still open.
 function wantsFastPermissionPolling(verdict) {
-  return Boolean(win) && Object.values(verdict.grants).some((state) => state !== "granted");
+  return Boolean(win) && Object.values(verdict.grants).some((state) => state !== "granted" && state !== "unsupported");
 }
 
 // A grant made in System Settings reaches the app within a second: the
@@ -1147,6 +1229,7 @@ async function checkPermissions() {
       accessibility: false,
       inputMonitoring: "unknown",
       microphone: systemPreferences.getMediaAccessStatus("microphone"),
+      systemAudio: "unknown",
     })
   );
 }
@@ -1162,6 +1245,9 @@ ipcMain.handle("app:request-permission", async (event, key) => {
     if (!granted && systemPreferences.getMediaAccessStatus("microphone") === "denied") {
       shell.openExternal(SETTINGS_URLS.microphone);
     }
+  } else if (key === "systemAudio") {
+    // Asked once; after a denial only System Settings can flip it.
+    if ((await systemAudioProbe.request()) === "denied") shell.openExternal(SETTINGS_URLS.systemAudio);
   } else if (key === "inputMonitoring" && (await permissionProbe.check())?.inputMonitoring === "denied") {
     // macOS raises this prompt once; after a denial or a dismissal the
     // request does nothing, so send the user to the switch itself.
@@ -1303,6 +1389,13 @@ ipcMain.handle("settings:set-pause-media", (event, enabled) => {
 ipcMain.handle("settings:set-sound-cues", (event, enabled) => {
   // #256: validated in the store, same as the other toggles.
   return settingsStore.setSoundCues(enabled);
+});
+
+ipcMain.handle("settings:set-detect-calls", (event, enabled) => {
+  const settings = settingsStore.setDetectCalls(enabled);
+  callHelper.setDetecting(settings.detectCalls);
+  if (!settings.detectCalls) callCoordinator.detectionDisabled();
+  return settings;
 });
 
 ipcMain.handle("settings:set-overlay-position", (event, position) => {
@@ -1543,6 +1636,8 @@ app.whenReady().then(() => {
   createCaptureWindow();
   createOverlayWindow();
   accessibilityHelper.start();
+  callHelper.setDetecting(settingsStore.get().detectCalls);
+  callHelper.start();
   permissionWatcher.start();
 
   // #47: if a hard grant is missing, the app silently does nothing on every
@@ -1634,6 +1729,7 @@ app.on("will-quit", () => {
   idleUnloader?.stop();
   permissionWatcher.stop();
   accessibilityHelper.stop();
+  callHelper.stop();
   transcriptionHelper.stop();
   rewriteModelServer.stop();
 });

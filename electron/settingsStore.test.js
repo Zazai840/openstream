@@ -446,3 +446,11 @@ test("#321: an invalid setTermCorrections call leaves the previous value untouch
   assert.throws(() => store.setTermCorrections([{ heard: "", write: "y" }]));
   assert.deepEqual(store.get().termCorrections, [{ heard: "Nabeel", write: "Nabil" }]);
 });
+
+test("detectCalls defaults to true, round-trips and rejects non-booleans (OPEN-43 part 2)", () => {
+  const store = createSettingsStore({ filePath: tempFilePath() });
+  assert.equal(store.get().detectCalls, true);
+  assert.equal(store.setDetectCalls(false).detectCalls, false);
+  assert.equal(store.get().detectCalls, false);
+  assert.throws(() => store.setDetectCalls("no"), /boolean/);
+});

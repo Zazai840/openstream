@@ -329,7 +329,37 @@ button.secondary:hover {
 
 /* --- state wiring (unchanged behaviour) --- */
 
-body[data-state="held"] .recording { display: none; }
+body[data-state="held"] .recording,
+body[data-state="call-prompt"] .recording,
+body[data-state="call-recording"] .recording { display: none; }
+
+/* --- call prompt and Stop pill (356 x 40 px window) --- */
+
+.call {
+  display: none;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 0 14px;
+  white-space: nowrap;
+}
+body[data-state="call-prompt"] .call,
+body[data-state="call-recording"] .call { display: flex; }
+.call__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-hi);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.call button { height: 26px; padding: 0 11px; }
+/* Each state shows only its own buttons. */
+.call [data-call-action="stop"] { display: none; }
+body[data-state="call-recording"] .call [data-call-action="stop"] { display: inline-block; }
+body[data-state="call-recording"] .call [data-call-action="transcribe"],
+body[data-state="call-recording"] .call [data-call-action="decline"] { display: none; }
 body[data-state="held"] .held-result { display: flex; }
 
 body[data-state="edit-message"] [data-status] {

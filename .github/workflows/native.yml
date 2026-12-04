@@ -33,7 +33,7 @@ jobs:
           node-version: 22.12
           cache: npm
 
-      # postinstall compiles the hotkey, accessibility and transcription
+      # postinstall compiles the hotkey, accessibility, call and transcription
       # helpers and fetches the llama binary and model.
       - run: npm ci
       # The rewrite-model tests are skipped unless the llama binary exists
@@ -44,6 +44,7 @@ jobs:
       # FluidAudio mocked out first) - still open.
       - run: swift test --package-path native/hotkey-helper
       - run: swift test --package-path native/accessibility-helper
+      - run: swift test --package-path native/call-helper
       # The transcription helper's audio shaping lives in its own library
       # target so it can be tested without loading a model. swift test still
       # compiles the whole package, FluidAudio and the helper included, but

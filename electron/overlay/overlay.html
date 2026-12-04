@@ -24,6 +24,12 @@
       <button type="button" class="cancel" data-cancel aria-label="Cancel dictation" tabindex="-1">
         <svg viewBox="0 0 10 10" width="8" height="8" aria-hidden="true"><path d="M2 2l6 6M8 2l-6 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
       </button>
+      <section class="call" data-call>
+        <span class="call__text" data-call-text></span>
+        <button type="button" class="primary" data-call-action="transcribe">Transcribe</button>
+        <button type="button" class="secondary" data-call-action="decline">Not now</button>
+        <button type="button" class="primary" data-call-action="stop">Stop</button>
+      </section>
       <section class="held-result" data-held-result>
         <h1>Couldn't place your text</h1>
         <p>Still here. Copy it and paste it where you want.</p>

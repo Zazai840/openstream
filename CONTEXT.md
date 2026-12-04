@@ -34,6 +34,20 @@ _Avoid_: Failed dictation, lost text
 A local, persistent log of recent dictations - delivered and held alike - kept so a mis-delivery or a misheard word is recoverable without redictating. Distinct from a Held result: a Held result is one live entry in the overlay that disappears on copy or dismiss; history is a running log a delivered dictation joins too, bounded by a retention policy (#264) rather than curated - a configurable count cap and time window, both user-adjustable in Settings, whichever is hit first.
 _Avoid_: Transcript log, clipboard history
 
+### Calls
+
+**Call**:
+A conversation on a call app (Zoom, Teams, FaceTime, Slack huddle and similar) or in a browser window whose title names one. The call helper notices it when the app takes the microphone; a browser counts only when a window title names a call, because browsers take the mic for many other reasons. Detection needs no permission beyond Accessibility, which dictation already holds; the Detect calls setting turns it off.
+_Avoid_: Meeting, session
+
+**Call prompt**:
+The non-activating pill that asks "Transcribe this call?" with Transcribe and Not now. Nothing is recorded before Transcribe is pressed, and Not now is not asked again during the same call. A dictation in progress keeps the pill; the prompt waits for it.
+_Avoid_: Notification, banner
+
+**Call recording**:
+Two audio files written until the call ends or Stop is pressed: the microphone with voice processing (echo cancelled, so the other side is not in it) and a Core Audio process tap of the call app's sound only. The tap needs System Audio Recording, requested in onboarding and never blocking dictation; without it only the user's side is recorded and the pill says so. Needs macOS 14.4 or later.
+_Avoid_: Meeting audio, system audio capture
+
 ### Model processes
 
 Named by the role they fill, never by the model that currently fills it. Which model occupies a role is a separate, still-open question.
