@@ -92,6 +92,8 @@ test(
           messages: [{ role: "user", content: "Reply with the single word: banana" }],
           max_tokens: 16,
           temperature: 0,
+          // Qwen3 spends a short budget inside its reasoning block unless thinking is off, as the product's adapters send it.
+          chat_template_kwargs: { enable_thinking: false },
         }),
       });
       assert.equal(res.status, 200);
