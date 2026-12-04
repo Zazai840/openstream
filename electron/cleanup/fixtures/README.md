@@ -29,6 +29,7 @@ see ADR-0003).
 }
 ```
 
+`options` may also set `runOnSplit: false` (the text the light edit receives; ADR-0005).
 `options` is optional and defaults to `{}` (a normal multi-line, non-break-safe
 field) when omitted - only set it when the sample is specifically testing the
 one-line-field or break-safe modifiers.
@@ -73,3 +74,11 @@ one-line-field or break-safe modifiers.
 Favour samples that hit real speech patterns TTS can't produce: genuine
 non-lexical fillers, false starts, self-corrections, real mis-transcriptions -
 not just clean sentences with an "um" typed in.
+
+## Provenance of the current samples
+
+Both samples are one message the project owner dictated with OpenStream. What is kept
+is the text as it reached them, so it already went through rules cleanup once (which is
+idempotent on it); the helper's own pre-cleanup output was not captured. Replace or
+supplement them with raw helper output when more recordings are made. The owner agreed
+to committing this message as a test sample; ask again for any further message.

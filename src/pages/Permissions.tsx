@@ -54,11 +54,11 @@ function ModelsRow({ step, progress }: { step: Step; progress: SetupProgress | n
   return (
     <div className="perm-item" data-granted={step.status === "done"}>
       <div className="perm-item__body">
-        <div className="perm-item__title">Speech models</div>
+        <div className="perm-item__title">Text polish model (optional)</div>
         <p className="perm-item__why">
           {error
-            ? "The download failed. Check your connection and try again."
-            : "A one-time download of about 1.2 GB. Everything runs on your Mac after this."}
+            ? "The download failed. Dictation still works; check your connection and try again."
+            : "A one-time download of about 1.1 GB. Dictation works without it; long dictations get punctuation fixes and paragraph breaks once it arrives. Everything runs on your Mac."}
         </p>
         {error ? (
           <p className="error-text">{error}</p>

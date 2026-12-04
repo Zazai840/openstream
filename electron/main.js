@@ -43,6 +43,7 @@ const { createSoundCues } = require("./soundCues");
 const { setBreakSafeApplications, DEFAULT_BREAK_SAFE_BUNDLE_IDS } = require("./breakSafety");
 const { createBundleIdReader } = require("./appBundleId");
 const { createBreakPlacementHttpAdapter } = require("./breakPlacementHttpAdapter");
+const { createLightEditHttpAdapter } = require("./lightEdit");
 const { createDictationIntake } = require("./dictationCoordinator");
 const { createFileTranscriptionQueue } = require("./fileTranscriptionQueue");
 const { createAppNameLookup } = require("./appNames");
@@ -192,10 +193,14 @@ let trayState = "idle";
 let captureWin = null;
 let overlayWin = null;
 let hotkeyStarted = false;
-// #249: the hotkey only arms once the capture window is up AND the model
-// weights are in place (a packaged first run downloads them).
+// #249: the hotkey arms once the capture window is up and transcription has
+// been started. It does not wait for the rewrite model's download.
 let captureReady = false;
 let modelsReady = false;
+// The rewrite model (break placement and the light edit) is optional - both
+// fall back to the rules text without it - so it is downloaded in the
+// background and its server starts only once the weights are in place.
+let rewriteModelReady = false;
 let retryModelDownload = () => {};
 let settingsStore = null;
 // #257: set up once the settings store exists (in the startup block).
@@ -224,6 +229,12 @@ const fnShortcutCapture = createFnShortcutCapture({
 // transcribe(wavBuffer, prompt) over its stdio protocol.
 const transcription = transcriptionHelper;
 const breakPlacement = createBreakPlacementHttpAdapter({
+  chatCompletionsUrl: rewriteModelServer.chatCompletionsUrl,
+  // Qwen3 1.7B took 0.3-0.6 s for 3-9 sentences and 1.1 s for 13 on a laptop;
+  // the adapter's 300 ms default timed out on most dictations.
+  requestTimeoutMs: 1500,
+});
+const lightEdit = createLightEditHttpAdapter({
   chatCompletionsUrl: rewriteModelServer.chatCompletionsUrl,
 });
 const vocabulary = createVocabularyCache();
@@ -264,6 +275,7 @@ const dictationIntake = createDictationIntake({
   transcription,
   contextDetection: accessibilityHelper,
   breakPlacement,
+  lightEdit,
   delivery: accessibilityHelper,
   vocabulary,
   // #321: the user's term-correction table, read fresh from settings on every
@@ -438,8 +450,8 @@ function sendSetupProgress(progress) {
   }
 }
 
-// The hotkey arms only once both the capture window is ready and the model
-// weights are in place.
+// The hotkey arms once both the capture window is ready and transcription is
+// started; the optional rewrite model downloads in the background.
 function maybeStartHotkey() {
   if (hotkeyStarted || !captureReady || !modelsReady || !pushToTalkShortcut) return;
   hotkeyStarted = true;
@@ -716,7 +728,12 @@ async function transcribeAndPrint(wavBuffer, timing, recordStartBundleId) {
     console.log(`[dictation] ${result.text}`);
     console.log("[dictation] inserted through accessibility");
     maybeCopyTranscript(result.text);
-    recordingHistoryStore?.record({ text: result.text, delivered: true, bundleId: lastDictationBundleId });
+    recordingHistoryStore?.record({
+      text: result.text,
+      original: result.original,
+      delivered: true,
+      bundleId: lastDictationBundleId,
+    });
     if (soundCuesEnabled()) soundCues.textDelivered();
     if (Number.isFinite(timing?.releasedAtMs)) {
       const latencyMs = performance.now() - timing.releasedAtMs;
@@ -729,6 +746,7 @@ async function transcribeAndPrint(wavBuffer, timing, recordStartBundleId) {
     maybeCopyTranscript(result.text);
     recordingHistoryStore?.record({
       text: result.text,
+      original: result.original,
       delivered: false,
       bundleId: lastDictationBundleId,
       reason: result.reason,
@@ -1544,15 +1562,18 @@ app.whenReady().then(() => {
   // they start here rather than per-dictation. At login, hold them back a
   // few seconds so the ~15-20s Metal warm-up isn't competing with
   // everything else macOS is starting.
-  const startModelServers = () => {
+  const startTranscription = () => {
     const storedModel = settingsStore.get().transcriptionModel;
     transcriptionHelper.setModel(isModelId(storedModel) ? storedModel : DEFAULT_MODEL_ID);
     transcriptionHelper.start();
-    rewriteModelServer.start();
     // #254: a crash-looping server updates the tray tooltip and nudges the
     // window open, the same way a missing permission does - a dictation tool
     // that silently does nothing is indistinguishable from a broken hotkey.
     transcriptionHelper.onStatusChange((status) => reflectModelStatus("transcription", status));
+  };
+  const startRewriteServer = () => {
+    rewriteModelReady = true;
+    rewriteModelServer.start();
     rewriteModelServer.onStatusChange((status) => reflectModelStatus("rewrite", status));
   };
 
@@ -1568,20 +1589,25 @@ app.whenReady().then(() => {
     onReload: () => {
       console.log("[models] reloading the model servers after idle");
       transcriptionHelper.start();
-      rewriteModelServer.start();
+      if (rewriteModelReady) rewriteModelServer.start();
     },
   });
 
   // #249: a packaged app ships without the model weights and fetches them
-  // on first run. Gate the servers - and the hotkey - on the weights being
-  // in place, and show the download in the onboarding window.
+  // on first run, shown in the onboarding window. Dictation does not wait for
+  // it: an upgrade that changes the rewrite model would otherwise leave the
+  // hotkey off for the whole 1 GB download, though dictation works without
+  // the model.
   const bringUpModels = async () => {
+    if (!modelsReady) {
+      modelsReady = true;
+      startTranscription();
+      maybeStartHotkey();
+    }
     try {
       await ensureModels({ onProgress: sendSetupProgress });
-      modelsReady = true;
       sendSetupProgress({ phase: "ready" });
-      startModelServers();
-      maybeStartHotkey();
+      if (!rewriteModelReady) startRewriteServer();
     } catch (error) {
       console.error("[setup] model download failed:", error.message);
       sendSetupProgress({ phase: "error", message: error.message });
@@ -1591,7 +1617,8 @@ app.whenReady().then(() => {
 
   if (modelsMissing()) {
     openWindowTo("permissions");
-    bringUpModels().then(checkPermissionsAndSurface);
+    void bringUpModels();
+    checkPermissionsAndSurface();
   } else {
     if (launchedAtLogin) setTimeout(bringUpModels, 3000);
     else bringUpModels();

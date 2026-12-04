@@ -4,6 +4,10 @@ status: accepted, partially superseded
 
 # No LLM in the dictation path
 
+> **Partially superseded** by [ADR-0005](0005-word-checked-light-edit.md): long dictations
+> now get a light model edit that is word-checked against the rules text, so "no model
+> rewrites dictated words" no longer holds.
+>
 > **Partially superseded** by [#45](https://github.com/Nabzx/openstream/issues/45),
 > which places break placement in long dictation with the rewrite model server. The
 > model is asked which sentence numbers take a paragraph break and never returns text,

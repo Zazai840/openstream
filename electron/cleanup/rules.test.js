@@ -212,3 +212,49 @@ test("sweep over the spike sample set: coarse invariants hold", () => {
     assert.doesNotMatch(out, /\b(\w+)\s+\1\b/i, `${sample.id}: doubled word survived`);
   }
 });
+
+// Intent: the light-edit plan's rule fixes - "collapse repeated phrases" ("or the or the").
+test("collapses an immediately repeated two- to four-word phrase", () => {
+  assert.equal(
+    cleanup("we need to decide whether we go with the cheaper plan or the or the faster one"),
+    "We need to decide whether we go with the cheaper plan or the faster one.",
+  );
+  assert.equal(cleanup("I think I think we should ship on monday"), "I think we should ship on monday.");
+  assert.equal(
+    cleanup("send the report to send the report to the team today"),
+    "Send the report to the team today.",
+  );
+});
+
+test("leaves a phrase echoed across punctuation and non-adjacent repeats alone", () => {
+  assert.equal(cleanup("no way, no way"), "No way, no way.");
+  // Five words is a sentence, not a stumble.
+  assert.equal(
+    cleanup("send the report to the team lead send the report to the team lead"),
+    "Send the report to the team lead send the report to the team lead.",
+  );
+  assert.equal(
+    cleanup("the plan is the plan we agreed and the plan holds"),
+    "The plan is the plan we agreed and the plan holds.",
+  );
+});
+
+// Intent: the light-edit plan's rule fixes - skip the run-on split when the light edit
+// punctuates the text instead; the split landed mid-thought.
+test("runOnSplit: false keeps a long run-on as one sentence; the default still splits it", () => {
+  const runOn =
+    "I want to open the settings and check the history page and then press clear and see whether it asks first because I think it just wipes everything and that is not great";
+  assert.match(cleanup(runOn), /\. (And|But|So|Because)\b/);
+  assert.doesNotMatch(cleanup(runOn, { runOnSplit: false }), /\. (And|But|So|Because)\b/);
+});
+
+// Intent: a model reply re-cased a term the user's correction already wrote;
+// restoring it must not run the correction again ("next" -> "Next.js").
+test("restoreWrittenForms puts a written form back without re-applying the heard form", () => {
+  const { restoreWrittenForms, applyCorrections } = require("./rules");
+  const entries = [{ heard: "claude", write: "Claude Code" }];
+  const once = applyCorrections("ask claude about it", entries);
+  assert.equal(once, "ask Claude Code about it");
+  assert.equal(restoreWrittenForms("Ask claude code about it", entries), "Ask Claude Code about it");
+  assert.equal(restoreWrittenForms(once, entries), once);
+});

@@ -119,6 +119,8 @@ export type SetupProgress =
 export type RecordingHistoryEntry = {
   id: string;
   text: string;
+  /** The rules-cleanup text from before the light edit; null when no edit was applied (and for entries recorded before it existed, which have no field at all). */
+  original?: string | null;
   delivered: boolean;
   bundleId: string | null;
   reason: string | null;

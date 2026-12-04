@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Fetches the prebuilt llama-server (macOS arm64) release and a
-# SmolLM2-1.7B-Instruct GGUF, SHA-256 verified. See issue #14.
+# Qwen3-1.7B GGUF, SHA-256 verified. See issue #14.
 #
 # Unlike whisper.cpp (#8), upstream publishes a macOS arm64 CLI binary, so
 # this is a download rather than a compile. There is no LLM in the
@@ -29,13 +29,13 @@ LLAMA_SERVER_SHA256="c32a2010dec561243448447599b7c13789022052ed59a336005758fbacf
 LLAMA_RPC_LIBRARY="libggml-rpc.0.22.0.dylib"
 LLAMA_RPC_SHA256="18ab240ea5456c8c9a4aeb6e30ff77dc4e7d31944659fb10b22393e397568238"
 
-# HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF - Apache 2.0, ungated (#32 rules
+# unsloth/Qwen3-1.7B-GGUF (Qwen3-1.7B, Apache 2.0), ungated (#32 rules
 # out anything gated or non-permissive).
-MODEL_REVISION="2d4a76a30b4af41ecd395c35725ac11688d4cfe4"
-MODEL_URL="https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF/resolve/$MODEL_REVISION/smollm2-1.7b-instruct-q4_k_m.gguf"
-MODEL_SHA256="decd2598bc2c8ed08c19adc3c8fdd461ee19ed5708679d1c54ef54a5a30d4f33"
+MODEL_REVISION="d7f544eead698dbd1f15126ef60b45a1e1933222"
+MODEL_URL="https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/$MODEL_REVISION/Qwen3-1.7B-Q4_K_M.gguf"
+MODEL_SHA256="b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897"
 MODEL_DIR="$ROOT/resources/models"
-MODEL_PATH="$MODEL_DIR/smollm2-1.7b-instruct-q4_k_m.gguf"
+MODEL_PATH="$MODEL_DIR/Qwen3-1.7B-Q4_K_M.gguf"
 
 BIN_DIR="$ROOT/resources/bin/llama"
 SERVER_BIN="$BIN_DIR/llama-server"
@@ -128,12 +128,12 @@ fi
 prune_bin_dir
 
 if [ "${OPENSTREAM_SKIP_MODEL:-0}" = "1" ]; then
-  echo "==> smollm2-1.7b-instruct-q4_k_m.gguf: skipped (the app downloads it on first launch)"
+  echo "==> Qwen3-1.7B-Q4_K_M.gguf: skipped (the app downloads it on first launch)"
   echo "==> done"
   exit 0
 fi
 
-echo "==> smollm2-1.7b-instruct-q4_k_m.gguf"
+echo "==> Qwen3-1.7B-Q4_K_M.gguf"
 mkdir -p "$MODEL_DIR"
 if [ -f "$MODEL_PATH" ] && [ "$(sha256 "$MODEL_PATH")" = "$MODEL_SHA256" ]; then
   echo "    already present and verified, skipping fetch"
@@ -144,7 +144,7 @@ else
   ACTUAL_SHA256="$(sha256 "$MODEL_PATH")"
   if [ "$ACTUAL_SHA256" != "$MODEL_SHA256" ]; then
     rm -f "$MODEL_PATH"
-    echo "error: smollm2-1.7b-instruct-q4_k_m.gguf checksum mismatch" >&2
+    echo "error: Qwen3-1.7B-Q4_K_M.gguf checksum mismatch" >&2
     echo "       expected $MODEL_SHA256" >&2
     echo "       got      $ACTUAL_SHA256" >&2
     exit 1

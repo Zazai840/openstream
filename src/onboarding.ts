@@ -36,7 +36,8 @@ export function onboardingSteps(verdict: PermissionVerdict | null, progress: Set
   });
 }
 
-// The try-out needs everything the dictation path depends on.
+// The try-out needs every permission, not the models step: the one download
+// left is the optional rewrite model, and dictation works without it.
 export function readyToTryOut(steps: Step[]): boolean {
-  return steps.every((step) => step.status === "done");
+  return steps.filter((step) => step.key !== "models").every((step) => step.status === "done");
 }

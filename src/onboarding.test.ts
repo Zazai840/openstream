@@ -39,11 +39,11 @@ describe("onboardingSteps", () => {
     expect(readyToTryOut(steps)).toBe(false);
   });
 
-  it("keeps the model download out of the way of the grants but blocks the try-out", () => {
+  it("keeps the optional model download out of the way of the grants and of the try-out", () => {
     const steps = onboardingSteps(verdict("granted", "granted", "granted"), downloading);
     expect(steps[0]).toEqual({ key: "models", status: "waiting" });
-    expect(readyToTryOut(steps)).toBe(false);
-    expect(readyToTryOut(onboardingSteps(verdict("granted", "granted", "granted"), { phase: "ready" }))).toBe(true);
+    expect(readyToTryOut(steps)).toBe(true);
+    expect(readyToTryOut(onboardingSteps(verdict("granted", "granted", "missing"), { phase: "ready" }))).toBe(false);
   });
 
   it("waits on every grant until the first reading arrives", () => {

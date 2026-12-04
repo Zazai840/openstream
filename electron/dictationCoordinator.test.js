@@ -27,6 +27,9 @@ function createIntake({
   // #259: undefined = no post-processing hook adapter wired (the default
   // no-op passthrough).
   postProcess,
+  // ADR-0005: undefined = no light-edit adapter wired.
+  lightEdit,
+  lightEditMinWords,
 } = {}) {
   const diagnostics = [];
   const delivered = [];
@@ -57,6 +60,8 @@ function createIntake({
     onDiagnostic: onDiagnostic || ((name, value) => diagnostics.push([name, value])),
     listDetection,
     ...(postProcess !== undefined ? { postProcess } : {}),
+    ...(lightEdit !== undefined ? { lightEdit } : {}),
+    ...(lightEditMinWords !== undefined ? { lightEditMinWords } : {}),
   });
 
   return { intake, diagnostics, delivered, breakCalls };
@@ -334,12 +339,12 @@ test("short, break-unsafe, and one-line dictations skip break placement", async 
   });
   const unsafe = createIntake({
     bundleId: "com.apple.Terminal",
-    transcript: "first sentence. second sentence. third sentence.",
+    transcript: "first sentence. second sentence. third sentence. fourth sentence.",
     placeParagraphBreaks: breakPlacement,
   });
   const oneLine = createIntake({
     isOneLineField: true,
-    transcript: "first sentence. second sentence. third sentence.",
+    transcript: "first sentence. second sentence. third sentence. fourth sentence.",
     placeParagraphBreaks: breakPlacement,
   });
 
@@ -400,7 +405,7 @@ test("a break reply with no usable indices falls back to one paragraph", async (
 test("break-placement failure falls back to one paragraph without retrying", async () => {
   let calls = 0;
   const { result, delivered } = await deliveredText({
-    transcript: "first sentence. second sentence. third sentence.",
+    transcript: "first sentence. second sentence. third sentence. fourth sentence.",
     placeParagraphBreaks: async () => {
       calls++;
       throw new Error("rewrite server unavailable");
@@ -410,8 +415,22 @@ test("break-placement failure falls back to one paragraph without retrying", asy
   assert.equal(calls, 1);
   assert.deepEqual(result, {
     status: "delivered",
-    text: "First sentence. Second sentence. Third sentence.",
+    text: "First sentence. Second sentence. Third sentence. Fourth sentence.",
   });
+  assert.deepEqual(delivered, ["First sentence. Second sentence. Third sentence. Fourth sentence."]);
+});
+
+test("a three-sentence dictation never calls break placement, since no break could survive the 2-sentence paragraph limit", async () => {
+  let calls = 0;
+  const { delivered } = await deliveredText({
+    transcript: "first sentence. second sentence. third sentence.",
+    placeParagraphBreaks: async () => {
+      calls++;
+      return "2";
+    },
+  });
+
+  assert.equal(calls, 0);
   assert.deepEqual(delivered, ["First sentence. Second sentence. Third sentence."]);
 });
 
@@ -874,4 +893,139 @@ test("a failed recording does not stop later queued recordings", async () => {
     { status: "failed", stage: "transcription", reason: "first server failure" },
     { status: "delivered", text: "Second result." },
   ]);
+});
+
+// Intent: the approved plan for the light edit and the project owner's choice of "12 words
+// or more": the model edits long dictations, a word check guards its reply,
+// and any other outcome pastes the rules text.
+const TWELVE_WORDS = "so we should probably ship on monday because the tests are still flaky";
+const ELEVEN_WORDS = "we should probably ship on monday because the tests are flaky";
+
+function lightEditHarness(reply, extra = {}) {
+  const calls = [];
+  const lightEdit = {
+    edit: async (text) => {
+      calls.push(text);
+      if (reply instanceof Error) throw reply;
+      return typeof reply === "function" ? reply(text) : reply;
+    },
+  };
+  return { calls, lightEdit, ...extra };
+}
+
+test("light edit: a word-checked reply is delivered, re-finished, and the rules text kept as original", async () => {
+  const { calls, lightEdit } = lightEditHarness("We should probably ship on Monday, because the tests are still flaky.");
+  const harness = createIntake({ transcript: "okay " + TWELVE_WORDS, lightEdit });
+  const result = await harness.intake.complete(completedWav);
+  assert.equal(result.status, "delivered");
+  assert.equal(result.text, "We should probably ship on Monday, because the tests are still flaky.");
+  assert.equal(harness.delivered[0], result.text);
+  assert.equal(result.original, "We should probably ship on monday because the tests are still flaky.");
+  assert.deepEqual(harness.diagnostics.find(([name]) => name === "lightEdit.applied"), ["lightEdit.applied", { removed: 0 }]);
+  assert.equal(calls.length, 1);
+});
+
+test("light edit: the model receives the text before the run-on split", async () => {
+  const runOn =
+    "I want to open the settings and check the history page and then press clear and see whether it asks first because I think it just wipes everything and that is not great";
+  const { calls, lightEdit } = lightEditHarness((text) => text);
+  await createIntake({ transcript: runOn, lightEdit }).intake.complete(completedWav);
+  assert.doesNotMatch(calls[0], /\. (And|But|So|Because)\b/);
+});
+
+test("light edit: a reply with a word the speaker never said is rejected and the rules text is delivered", async () => {
+  const { lightEdit } = lightEditHarness("We should probably ship on Monday since the tests are still flaky.");
+  const harness = createIntake({ transcript: TWELVE_WORDS, lightEdit });
+  const result = await harness.intake.complete(completedWav);
+  assert.equal(result.text, "We should probably ship on monday because the tests are still flaky.");
+  assert.equal(result.original, undefined);
+  assert.deepEqual(harness.diagnostics.find(([name]) => name === "lightEdit.rejected"), ["lightEdit.rejected", "words-changed"]);
+});
+
+test("light edit: a reply that drops more than one word in six is rejected", async () => {
+  const { lightEdit } = lightEditHarness("Ship on monday.");
+  const harness = createIntake({ transcript: TWELVE_WORDS, lightEdit });
+  const result = await harness.intake.complete(completedWav);
+  assert.equal(result.text, "We should probably ship on monday because the tests are still flaky.");
+  assert.deepEqual(harness.diagnostics.find(([name]) => name === "lightEdit.rejected"), ["lightEdit.rejected", "too-many-removed"]);
+});
+
+test("light edit: a failing or timed-out model never blocks delivery", async () => {
+  const { lightEdit } = lightEditHarness(new Error("The operation was aborted due to timeout"));
+  const harness = createIntake({ transcript: TWELVE_WORDS, lightEdit });
+  const result = await harness.intake.complete(completedWav);
+  assert.equal(result.status, "delivered");
+  assert.equal(result.text, "We should probably ship on monday because the tests are still flaky.");
+  assert.deepEqual(harness.diagnostics.find(([name]) => name === "lightEdit.failure"), [
+    "lightEdit.failure",
+    "The operation was aborted due to timeout",
+  ]);
+});
+
+test("light edit: a non-string reply falls back to the rules text", async () => {
+  const { lightEdit } = lightEditHarness({ not: "text" });
+  const result = await createIntake({ transcript: TWELVE_WORDS, lightEdit }).intake.complete(completedWav);
+  assert.equal(result.text, "We should probably ship on monday because the tests are still flaky.");
+});
+
+test("light edit: 11 words skip the model, 12 words call it", async () => {
+  const short = lightEditHarness((text) => text);
+  await createIntake({ transcript: ELEVEN_WORDS, lightEdit: short.lightEdit }).intake.complete(completedWav);
+  assert.equal(short.calls.length, 0);
+
+  const long = lightEditHarness((text) => text);
+  await createIntake({ transcript: TWELVE_WORDS, lightEdit: long.lightEdit }).intake.complete(completedWav);
+  assert.equal(long.calls.length, 1);
+});
+
+test("light edit: a non-English dictation never reaches the model", async () => {
+  const { calls, lightEdit } = lightEditHarness((text) => text);
+  await createIntake({
+    transcript: "Wir sollten am Montag liefern weil die Tests noch nicht stabil sind und wir noch drei Dinge brauchen",
+    language: "de",
+    lightEdit,
+  }).intake.complete(completedWav);
+  assert.equal(calls.length, 0);
+});
+
+test("light edit: a one-line field keeps its missing final full stop", async () => {
+  const { lightEdit } = lightEditHarness("We should probably ship on Monday, because the tests are still flaky.");
+  const result = await createIntake({ transcript: TWELVE_WORDS, isOneLineField: true, lightEdit }).intake.complete(completedWav);
+  assert.equal(result.text, "We should probably ship on Monday, because the tests are still flaky");
+});
+
+test("light edit: user term corrections survive a model that re-cased them", async () => {
+  const { lightEdit } = lightEditHarness("We should ship on monday, because the zazan tests are still flaky.");
+  const result = await createIntake({
+    transcript: "we should ship on monday because the sazan tests are still flaky",
+    corrections: { getEntries: () => [{ heard: "zazan", write: "Zazan" }, { heard: "sazan", write: "Zazan" }] },
+    lightEdit,
+  }).intake.complete(completedWav);
+  assert.equal(result.text, "We should ship on monday, because the Zazan tests are still flaky.");
+});
+
+test("light edit: a correction whose written form contains the heard form is not applied twice", async () => {
+  const { lightEdit } = lightEditHarness("We should ship on monday, because the next.js tests are still flaky.");
+  const result = await createIntake({
+    transcript: "we should ship on monday because the next tests are still flaky",
+    corrections: { getEntries: () => [{ heard: "next", write: "Next.js" }] },
+    lightEdit,
+  }).intake.complete(completedWav);
+  assert.equal(result.text, "We should ship on monday, because the Next.js tests are still flaky.");
+});
+
+test("light edit: no original is kept when the post-process script changed the text", async () => {
+  const { lightEdit } = lightEditHarness("We should probably ship on Monday, because the tests are still flaky.");
+  const changed = createIntake({
+    transcript: TWELVE_WORDS,
+    lightEdit,
+    postProcess: { run: async (text) => text.replace("Monday", "[redacted]") },
+  });
+  const result = await changed.intake.complete(completedWav);
+  assert.equal(result.text, "We should probably ship on [redacted], because the tests are still flaky.");
+  assert.equal(result.original, undefined);
+
+  const unchanged = createIntake({ transcript: TWELVE_WORDS, lightEdit, postProcess: { run: async (text) => text } });
+  const kept = await unchanged.intake.complete(completedWav);
+  assert.equal(kept.original, "We should probably ship on monday because the tests are still flaky.");
 });

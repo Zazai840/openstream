@@ -1,10 +1,12 @@
-const { cleanup } = require("./cleanup/rules");
+const { cleanup, finish } = require("./cleanup/rules");
+const { checkEdit } = require("./lightEdit");
 const { isBreakSafeApplication } = require("./breakSafety");
 const { resolveEnglishCleanup } = require("./languages");
 
 const {
   splitSentences,
   repairBreakIndices,
+  MIN_PARAGRAPH_SENTENCES,
   repairListRange,
   renderStructuredText,
 } = require("./paragraphBreaks");
@@ -39,6 +41,13 @@ function createDictationIntake(options) {
     // transform before delivery. Defaults to a no-op passthrough so
     // callers/tests that don't wire it see today's behaviour.
     postProcess = { run: async (text) => text },
+    // ADR-0005: an optional model edit of the rules text. Absent, or on any
+    // failure, the rules text is what gets delivered. Defaults to a no-op so
+    // callers/tests that don't wire it see today's behaviour.
+    lightEdit = null,
+    // Parakeet already punctuates short clips well (ADR-0001), so a short
+    // dictation never waits on the model.
+    lightEditMinWords = 12,
   } = options;
 
   assertAdapter("transcription", transcription, "transcribe");
@@ -49,6 +58,7 @@ function createDictationIntake(options) {
   assertAdapter("corrections", corrections, "getEntries");
   assertAdapter("language", language, "get");
   assertAdapter("postProcess", postProcess, "run");
+  if (lightEdit) assertAdapter("lightEdit", lightEdit, "edit");
 
   let queue = Promise.resolve();
 
@@ -189,6 +199,36 @@ function createDictationIntake(options) {
       return { status: "no-speech" };
     }
 
+    // ADR-0005: the text the rules produced, kept so history can offer it
+    // back if the edit ever reads wrong. Set only when an edit was applied.
+    let original;
+    const editCandidate =
+      lightEdit && englishCleanup && finishedText.split(/\s+/).length >= lightEditMinWords;
+    if (editCandidate) {
+      // The conjunction split is skipped here: the model punctuates run-ons
+      // itself, and the split lands mid-thought ("... posture. And preserving").
+      const unsplit = clean(rawText, { oneLineBox: treatAsOneLine, runOnSplit: false });
+      try {
+        const reply = await lightEdit.edit(unsplit);
+        if (typeof reply !== "string") {
+          throw new Error("light-edit adapter returned a non-string reply");
+        }
+        const verdict = checkEdit(unsplit, reply);
+        if (verdict.ok) {
+          emitDiagnostic("lightEdit.applied", { removed: verdict.removed });
+          original = finishedText;
+          finishedText = finish(reply, {
+            oneLineBox: treatAsOneLine,
+            restoreCorrections: correctionEntries,
+          });
+        } else {
+          emitDiagnostic("lightEdit.rejected", verdict.reason);
+        }
+      } catch (error) {
+        emitDiagnostic("lightEdit.failure", errorMessage(error));
+      }
+    }
+
     const sentences = splitSentences(finishedText);
     const eligibleForBreakPlacement =
       // #252: the rewrite model's break-placement prompt is English. Skip it
@@ -196,7 +236,10 @@ function createDictationIntake(options) {
       englishCleanup &&
       breakSafe &&
       !focusContext.isOneLineField &&
-      sentences.length >= 3;
+      // Two paragraphs of the minimum size need 4 sentences, so a shorter text
+      // cannot keep a break and the model call would be wasted. A list range
+      // (listDetection) still renders from 3.
+      sentences.length >= (listDetection ? 3 : 2 * MIN_PARAGRAPH_SENTENCES);
 
     if (eligibleForBreakPlacement) {
       try {
@@ -236,6 +279,11 @@ function createDictationIntake(options) {
         throw new Error("post-process hook adapter returned a non-string result");
       }
       emitDiagnostic("postProcess.applied", hooked !== finishedText);
+      // The original is the text from before the model edit. If the user's
+      // script then changed the text (a redaction filter, say), keeping the
+      // original would bypass the script on disk and on the clipboard.
+      
+      if (hooked !== finishedText) original = undefined;
       finishedText = hooked;
     } catch (error) {
       emitDiagnostic("postProcess.failure", errorMessage(error));
@@ -254,12 +302,13 @@ function createDictationIntake(options) {
       // time mid-injection) has a fresh baseline rather than none at all.
       const deliveryResult = await delivery.deliver(finishedText, focusContext.bundleId);
       if (deliveryResult?.kind === "inserted") {
-        return { status: "delivered", text: finishedText };
+        return { status: "delivered", text: finishedText, ...(original && { original }) };
       }
       if (deliveryResult?.kind === "held") {
         return {
           status: "held",
           text: finishedText,
+          ...(original && { original }),
           reason: typeof deliveryResult.reason === "string" ? deliveryResult.reason : "delivery could not proceed",
         };
       }
@@ -267,7 +316,7 @@ function createDictationIntake(options) {
     } catch (error) {
       const reason = errorMessage(error);
       emitDiagnostic("delivery.failure", reason);
-      return { status: "held", text: finishedText, reason };
+      return { status: "held", text: finishedText, ...(original && { original }), reason };
     }
   }
 

@@ -8,7 +8,7 @@ const rewriteModelServer = require("./rewriteModelServer");
 const RESOURCES_ROOT = path.join(__dirname, "..", "resources");
 const LLAMA_DIR = path.join(RESOURCES_ROOT, "bin", "llama");
 const BIN_PATH = path.join(LLAMA_DIR, "llama-server");
-const MODEL_PATH = path.join(RESOURCES_ROOT, "models", "smollm2-1.7b-instruct-q4_k_m.gguf");
+const MODEL_PATH = path.join(RESOURCES_ROOT, "models", "Qwen3-1.7B-Q4_K_M.gguf");
 const INTEGRATION_TEST_PORT = 18179;
 const hasRewriteModelBinary = process.platform === "darwin" && fs.existsSync(BIN_PATH);
 const hasRewriteModelAssets = hasRewriteModelBinary && fs.existsSync(MODEL_PATH);
@@ -50,7 +50,7 @@ test("configures the resident rewrite model server on loopback with a 2048-token
   assert.equal(supervisorOptions.roleName, "rewrite model server");
   assert.equal(supervisorOptions.command, "/tmp/openstream-resources/bin/llama/llama-server");
   assert.deepEqual(supervisorOptions.args, [
-    "--model", "/tmp/openstream-resources/models/smollm2-1.7b-instruct-q4_k_m.gguf",
+    "--model", "/tmp/openstream-resources/models/Qwen3-1.7B-Q4_K_M.gguf",
     "--host", "127.0.0.1",
     "--port", "8179",
     "--ctx-size", "2048",
@@ -92,6 +92,8 @@ test(
           messages: [{ role: "user", content: "Reply with the single word: banana" }],
           max_tokens: 16,
           temperature: 0,
+          // Qwen3 spends a short budget inside its reasoning block unless thinking is off, as the product's adapters send it.
+          chat_template_kwargs: { enable_thinking: false },
         }),
       });
       assert.equal(res.status, 200);
