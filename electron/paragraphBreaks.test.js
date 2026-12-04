@@ -134,3 +134,24 @@ test("renderStructuredText handles a list that runs to the end", () => {
     "Shopping.\n\n- Milk.\n- Eggs.\n- Bread.",
   );
 });
+
+// Real reply from Qwen3 1.7B for a five-sentence dictation: a paragraph before
+// every sentence, which pasted as one sentence per line. The captain chose
+// "keep the model, but never leave a paragraph under 2 sentences".
+test("repairBreakIndices keeps no break that leaves a one-sentence paragraph", () => {
+  assert.deepEqual(repairBreakIndices("2, 3, 4, 5", 5).indices, [3]);
+});
+
+test("repairBreakIndices keeps the model's break when both sides have two sentences", () => {
+  assert.deepEqual(repairBreakIndices("3", 5).indices, [3]);
+  assert.deepEqual(repairBreakIndices("3, 5", 6).indices, [3, 5]);
+});
+
+test("repairBreakIndices drops a break that would strand the last sentence", () => {
+  assert.deepEqual(repairBreakIndices("4", 4).indices, []);
+  assert.deepEqual(repairBreakIndices("2", 3).indices, []);
+});
+
+test("a size-dropped break is not reported as a format repair", () => {
+  assert.equal(repairBreakIndices("2, 3, 4, 5", 5).repairUsed, false);
+});

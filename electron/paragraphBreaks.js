@@ -22,6 +22,8 @@ function splitSentences(text) {
     .filter(Boolean);
 }
 
+const MIN_PARAGRAPH_SENTENCES = 2;
+
 function repairBreakIndices(reply, sentenceCount) {
   const full = typeof reply === "string" ? reply.trim() : "";
   const lineMatch = full.match(BREAKS_LINE);
@@ -39,11 +41,24 @@ function repairBreakIndices(reply, sentenceCount) {
   const found = noBreaks
     ? []
     : [...raw.matchAll(/(?<![\w.])-?\d+(?:\.\d+)?(?![\w.])/g)].map((match) => Number(match[0]));
-  const indices = [...new Set(
+  const inRange = [...new Set(
     found.filter((index) => Number.isInteger(index) && index > 1 && index <= sentenceCount),
   )].sort((a, b) => a - b);
+  // Qwen3 1.7B asks for a paragraph before nearly every sentence (a break at
+  // 2, 3, 4, 5 on a five-sentence dictation, three runs of three), which
+  // reads as one sentence per line. The model still chooses where the topic
+  // shifts; a break is kept only if it leaves at least MIN_PARAGRAPH_SENTENCES
+  // sentences before it (since the last kept break) and after it.
+  const indices = [];
+  let paragraphStart = 1;
+  for (const index of inRange) {
+    if (index - paragraphStart >= MIN_PARAGRAPH_SENTENCES && sentenceCount - index + 1 >= MIN_PARAGRAPH_SENTENCES) {
+      indices.push(index);
+      paragraphStart = index;
+    }
+  }
   const repairUsed = found.length > 0 && (
-    indices.length !== found.length || indices.some((index, position) => index !== found[position])
+    inRange.length !== found.length || inRange.some((index, position) => index !== found[position])
   );
 
   return { indices, formatValid, repairUsed };
