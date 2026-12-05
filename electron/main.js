@@ -32,6 +32,11 @@ const hotkeyHelper = require("./hotkeyHelper");
 const accessibilityHelper = require("./accessibilityHelper");
 const callHelper = require("./callHelper");
 const { createCallCoordinator } = require("./callCoordinator");
+const { createCallStore } = require("./callStore");
+const { createCallPipeline } = require("./callPipeline");
+const { viewOf, markdownOf } = require("./callText");
+const { createSummaryModelServer } = require("./summaryModelServer");
+const { summariseCall } = require("./callSummary");
 const { createSystemAudioProbe } = require("./systemAudioProbe");
 const { createPermissionProbe } = require("./permissionProbe");
 const { createPermissionWatcher } = require("./permissionWatcher");
@@ -730,9 +735,53 @@ const callCoordinator = createCallCoordinator({
   newRecordingDir: newCallRecordingDir,
   writeMetadata: (record) =>
     fs.writeFileSync(path.join(path.dirname(record.micPath), "call.json"), JSON.stringify(record, null, 2)),
-  // The transcript and summary are built from these files in a later part.
-  onRecorded: (record) => console.log(`[calls] recorded ${path.dirname(record.micPath)} (${record.endedBy})`),
+  onRecorded: (record) => {
+    console.log(`[calls] recorded ${path.dirname(record.micPath)} (${record.endedBy})`);
+    void callPipeline?.add(record);
+  },
 });
+
+// After a call: speaker transcript, delete the audio, summary. Created at
+// launch, when userData is known; no call can be recorded before then.
+let callStore = null;
+let callPipeline = null;
+const summaryModelServer = createSummaryModelServer();
+
+function callViews() {
+  return callStore.list().map((call) => ({ ...viewOf(call), downloadPercent: callPipeline.downloadPercent(call.id) }));
+}
+
+function sendCalls() {
+  if (win && !win.isDestroyed()) win.webContents.send("calls:changed", callViews());
+}
+
+function startCallPipeline() {
+  callStore = createCallStore({ dir: path.join(app.getPath("userData"), "calls") });
+  callPipeline = createCallPipeline({
+    store: callStore,
+    transcribeCall: ({ micPath, callPath }) =>
+      transcriptionHelper.transcribeCall({ micPath, callPath, language: settingsStore.get().inputLanguage }),
+    transcribeFile: (file) => transcriptionHelper.transcribeFile(file, settingsStore.get().inputLanguage),
+    summarise: (turns, { onProgress }) =>
+      summaryModelServer.run((complete) => summariseCall({ turns, complete }), { onProgress }),
+    // An idle-unloaded helper is restarted first; a model that never loads
+    // must fail the call rather than leave it transcribing forever.
+    prepare: async () => {
+      idleUnloader?.noteActivity();
+      let timer;
+      const giveUp = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error("the transcription model is not ready")), 2 * 60 * 1000);
+      });
+      try {
+        await Promise.race([transcriptionHelper.whenReady(), giveUp]);
+      } finally {
+        clearTimeout(timer);
+      }
+    },
+    onChange: sendCalls,
+  });
+  callPipeline.recover();
+}
 callHelper.onCallStarted((call) => callCoordinator.onCallStarted(call));
 callHelper.onCallEnded(() => callCoordinator.onCallEnded());
 callHelper.onRecordingStopped((result) => callCoordinator.onRecordingStopped(result));
@@ -1597,6 +1646,42 @@ ipcMain.handle("recording-history:clear", () => {
   return recordingHistoryStore.clear();
 });
 
+// Calls page: the store pushes "calls:changed" with every change; handlers
+// return the fresh list so the page never waits for the push.
+ipcMain.handle("calls:get", () => (callStore ? callViews() : []));
+
+ipcMain.handle("calls:rename-speaker", (event, id, speaker, name) => {
+  callStore?.renameSpeaker(id, speaker, name);
+  return callStore ? callViews() : [];
+});
+
+ipcMain.handle("calls:remove", (event, id) => {
+  callStore?.remove(id);
+  return callStore ? callViews() : [];
+});
+
+ipcMain.handle("calls:retry", (event, id) => Boolean(callPipeline?.retry(id)));
+
+ipcMain.handle("calls:copy", (event, id) => {
+  const call = callStore?.get(id);
+  if (!call?.turns) return false;
+  clipboard.writeText(markdownOf(viewOf(call)));
+  return true;
+});
+
+ipcMain.handle("calls:export", async (event, id) => {
+  const call = callStore?.get(id);
+  if (!call?.turns || !win) return { ok: false };
+  const stamp = new Date(call.startedAt).toISOString().slice(0, 16).replace(/[T:]/g, "-");
+  const result = await dialog.showSaveDialog(win, {
+    defaultPath: path.join(app.getPath("documents"), `${call.appName || "call"}-${stamp}.md`),
+    filters: [{ name: "Markdown", extensions: ["md"] }],
+  });
+  if (result.canceled || !result.filePath) return { ok: false };
+  fs.writeFileSync(result.filePath, markdownOf(viewOf(call)), "utf8");
+  return { ok: true, path: result.filePath };
+});
+
 const appNameLookup = createAppNameLookup();
 ipcMain.handle("recording-history:app-names", (event, bundleIds) => appNameLookup.lookup(bundleIds));
 
@@ -1643,6 +1728,7 @@ app.whenReady().then(() => {
       retentionDays: settingsStore.get().historyRetentionDays,
     }),
   });
+  startCallPipeline();
   recordingHistoryStore.onChange((entries) => {
     if (win && !win.isDestroyed()) win.webContents.send("recording-history:changed", entries);
   });

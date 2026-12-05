@@ -29,6 +29,17 @@ const MODELS = [
   },
 ];
 
+// The meeting summary model (calls): not in MODELS because it is ~2.5 GB and
+// only needed once a call has been recorded, so it downloads on the first
+// summary rather than at first run.
+const SUMMARY_MODEL = {
+  role: "summary",
+  file: "Qwen3-4B-Q4_K_M.gguf",
+  url: "https://huggingface.co/unsloth/Qwen3-4B-GGUF/resolve/22c9fc8a8c7700b76a1789366280a6a5a1ad1120/Qwen3-4B-Q4_K_M.gguf",
+  sha256: "f6f851777709861056efcdad3af01da38b31223a3ba26e61a4f8bf3a2195813a",
+  bytes: 2497281312,
+};
+
 function userModelsDir() {
   if (electron && typeof electron === "object" && electron.app && electron.app.getPath) {
     return path.join(electron.app.getPath("userData"), "models");
@@ -166,4 +177,4 @@ function modelsMissing() {
   return MODELS.some((model) => !fs.existsSync(resolveModelPath(model.file)));
 }
 
-module.exports = { MODELS, resolveModelPath, ensureModels, modelsMissing, sha256Of, downloadTo };
+module.exports = { MODELS, SUMMARY_MODEL, resolveModelPath, ensureModels, modelsMissing, sha256Of, downloadTo };

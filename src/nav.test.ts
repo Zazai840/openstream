@@ -29,10 +29,11 @@ describe("coercePage", () => {
 });
 
 // Source: the captain's layout plan - the sidebar lists Home, History, Files
-// and Settings, and the Commands screen is gone.
+// and Settings, and the Commands screen is gone; the Calls page (call
+// transcripts and summaries) sits after History.
 describe("sidebar pages", () => {
-  it("lists the four screens in order", () => {
-    expect([...TAB_PAGES]).toEqual(["home", "history", "files", "settings"]);
+  it("lists the five screens in order", () => {
+    expect([...TAB_PAGES]).toEqual(["home", "history", "calls", "files", "settings"]);
   });
 
   it("no longer accepts a navigate request for the removed Commands screen", () => {

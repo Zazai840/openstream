@@ -76,6 +76,13 @@ _Avoid_: Eviction, unloading, timeout kill
 An ordered list of turns, each labelled **You** or **Speaker 1..N**, built from two tracks of one call: the mic track is You, and the call-app track is split into speakers by FluidAudio's offline diarizer, numbered by who spoke first. Both tracks are transcribed in 5-minute chunks with word timings, so a dictation is served between chunks. Diarization is unreliable on short turns: a voice heard for about 5 s can come back as a separate speaker.
 _Avoid_: Meeting transcript, diarized dictation
 
+**Meeting summary**:
+The model-written overview, decisions, action items and open questions of a call, each item linked to a time in the call transcript. Qwen3 4B writes it in its own llama-server (8,192-token window), started when a call ends and stopped after; the weights (about 2.5 GB) download on the first summary. A long call is summarised in chunks, then the parts are merged. The transcript stays the record: the page labels the summary as model-written. Once the transcript is saved the call audio is deleted, so a failed summary is retried from the text.
+_Avoid_: Minutes, meeting notes
+
+**Calls page**:
+Lists recorded calls by day; opening one shows the summary above the transcript, with rename speaker (the name replaces the label in the transcript and summary), Copy and Export as Markdown. Hidden below macOS 14.4.
+
 ### Cleanup
 
 **Rules cleanup**:

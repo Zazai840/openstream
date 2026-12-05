@@ -130,6 +130,30 @@ export type RecordingHistoryEntry = {
   at: number;
 };
 
+// A recorded call with its transcript and summary, as the Calls page shows it:
+// speaker names already applied (name), raw labels kept (speaker) for renaming.
+// at is seconds into the call, null when the model gave no usable time.
+export type CallItem = { text: string; at: number | null; owner?: string | null };
+export type CallView = {
+  id: string;
+  appName: string;
+  startedAt: number;
+  endedAt: number;
+  status: "transcribing" | "summarising" | "ready" | "failed";
+  failedAt?: "transcribing" | "summarising";
+  error?: string | null;
+  /** Whole percent of the first-time summary model download, null when not downloading. */
+  downloadPercent: number | null;
+  speakers: { speaker: string; name: string }[];
+  turns?: { speaker: string; name: string; start: number; end: number; text: string }[];
+  summary?: {
+    overview: string;
+    decisions: CallItem[];
+    actionItems: CallItem[];
+    openQuestions: CallItem[];
+  } | null;
+};
+
 export type VocabularyStatus = {
   path: string | null;
   termCount: number;
@@ -232,6 +256,15 @@ declare global {
         /** App display names by bundle ID; null where the name is unknown. */
         getAppNames(bundleIds: string[]): Promise<Record<string, string | null>>;
       };
+      calls: {
+        get(): Promise<CallView[]>;
+        renameSpeaker(id: string, speaker: string, name: string): Promise<CallView[]>;
+        remove(id: string): Promise<CallView[]>;
+        retry(id: string): Promise<boolean>;
+        copy(id: string): Promise<boolean>;
+        export(id: string): Promise<{ ok: boolean; path?: string }>;
+      };
+      onCalls(callback: (calls: CallView[]) => void): () => void;
       onNavigate(callback: (page: string) => void): () => void;
       onDictationState(callback: (state: "idle" | "recording" | "transcribing") => void): () => void;
       onPermissionsChanged(callback: (verdict: PermissionVerdict) => void): () => void;

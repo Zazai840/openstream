@@ -70,6 +70,10 @@ export const ClockIcon = svg(
   </>,
 );
 
+export const PhoneIcon = svg(
+  <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z" />,
+);
+
 export const CheckIcon = svg(<path d="M5 13l4 4L19 7" />, 3);
 
 export const ChevronDownIcon = svg(<path d="M6 9l6 6 6-6" />, 2.5);

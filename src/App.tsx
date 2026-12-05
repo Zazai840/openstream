@@ -2,14 +2,16 @@ import { useEffect, useState, type ComponentType } from "react";
 import { coercePage, TAB_PAGES, type Page, type Navigate, type SettingsGroup, type TabPage } from "./nav";
 import Home from "./pages/Home";
 import History from "./pages/History";
+import Calls from "./pages/Calls";
 import FileTranscription from "./pages/FileTranscription";
 import Settings from "./pages/Settings";
 import Permissions from "./pages/Permissions";
-import { FileIcon, HomeIcon, SettingsIcon, ClockIcon } from "./components/Icons";
+import { FileIcon, HomeIcon, PhoneIcon, SettingsIcon, ClockIcon } from "./components/Icons";
 
 const TAB_LABELS: Record<TabPage, string> = {
   home: "Home",
   history: "History",
+  calls: "Calls",
   files: "Files",
   settings: "Settings",
 };
@@ -17,6 +19,7 @@ const TAB_LABELS: Record<TabPage, string> = {
 const TAB_ICONS: Record<TabPage, ComponentType<{ className?: string }>> = {
   home: HomeIcon,
   history: ClockIcon,
+  calls: PhoneIcon,
   files: FileIcon,
   settings: SettingsIcon,
 };
@@ -24,6 +27,12 @@ const TAB_ICONS: Record<TabPage, ComponentType<{ className?: string }>> = {
 export default function App() {
   const [page, setPage] = useState<Page>("home");
   const [settingsGroup, setSettingsGroup] = useState<SettingsGroup | null>(null);
+
+  // Calls can only be recorded on macOS 14.4 and later; below that the page is hidden.
+  const [callsSupported, setCallsSupported] = useState(true);
+  useEffect(() => {
+    window.openstream.app.checkPermissions().then((verdict) => setCallsSupported(verdict.grants.systemAudio !== "unsupported"));
+  }, []);
 
   const navigate: Navigate = (next, group) => {
     setSettingsGroup(next === "settings" ? (group ?? null) : null);
@@ -50,7 +59,7 @@ export default function App() {
           <span className="tag-beta">Beta</span>
         </div>
         <ul className="sidebar__list">
-          {TAB_PAGES.map((tabPage) => {
+          {TAB_PAGES.filter((tabPage) => tabPage !== "calls" || callsSupported).map((tabPage) => {
             const Icon = TAB_ICONS[tabPage];
             return (
               <li key={tabPage}>
@@ -71,6 +80,7 @@ export default function App() {
       <div className="content">
         {page === "settings" && <Settings group={settingsGroup} />}
         {page === "history" && <History navigate={navigate} />}
+        {page === "calls" && <Calls />}
         {page === "files" && <FileTranscription />}
         {page === "permissions" && <Permissions onDone={() => navigate("home")} />}
         {page === "home" && <Home navigate={navigate} />}

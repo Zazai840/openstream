@@ -991,3 +991,18 @@ select.field option { color: initial; }
 .model-option input { margin-top: 3px; }
 .model-option__body { display: flex; flex-direction: column; gap: 2px; }
 .model-option__body .pill { margin-left: var(--space-2); }
+
+/* Calls page */
+.calls__bar { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; color: var(--muted); }
+.calls__spacer { flex: 1; }
+.calls__note { color: var(--ok); }
+.calls__failed { color: var(--err); }
+.calls__card { padding: var(--space-4); }
+.calls__card h3 { margin: var(--space-4) 0 var(--space-1); font-size: 13px; color: var(--fg-hi); }
+.calls__items, .calls__turns { margin: 0; padding: 0; list-style: none; }
+.calls__items li { padding: 2px 0; }
+.calls__time { margin-left: var(--space-2); font-family: var(--font-mono, monospace); font-size: 12px; }
+.calls__speakers { display: flex; gap: var(--space-2); flex-wrap: wrap; margin: 0 0 var(--space-3); }
+.calls__turn { padding: var(--space-1) var(--space-2); border-radius: 6px; }
+.calls__turn--hit { background: var(--hover); }
+.calls__stamp { color: var(--muted); font-family: var(--font-mono, monospace); font-size: 12px; margin-right: var(--space-2); }
