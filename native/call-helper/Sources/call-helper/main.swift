@@ -170,7 +170,7 @@ func pollOnce() {
     // end; it just announces nothing new.
     guard detecting || session != nil else { return }
     let open = audioProcesses().filter(\.isRunningInput).map(\.bundleId)
-    let current = CallRules.activeCallApp(micOpenBundleIds: open, titles: windowTitles)
+    let current = CallRules.activeCallApp(micOpenBundleIds: open, ongoing: detector.activeBundleId, titles: windowTitles)
     guard let event = detector.tick(current: current) else { return }
     switch event {
     case .started(let bundleId):

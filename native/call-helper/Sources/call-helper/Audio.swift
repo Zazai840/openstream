@@ -133,8 +133,9 @@ final class MicRecorder {
         try installTapAndStart()
         // Another app taking the mic, or the tap's aggregate device appearing,
         // reconfigures the voice-processing unit and stops the engine without
-        // an error, which silently loses the rest of the recording.
-        configObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { [weak self] _ in
+        // an error, which silently loses the rest of the recording. It runs on
+        // the main queue like stop(), so the two cannot interleave.
+        configObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
             guard let self, !self.stopped, !self.engine.isRunning else { return }
             self.engine.inputNode.removeTap(onBus: 0)
             do { try self.installTapAndStart() } catch { eprint("call-helper: mic restart failed: \(error)") }

@@ -10,6 +10,16 @@ final class CallRulesTests: XCTestCase {
         XCTAssertEqual(app, "us.zoom.xos")
     }
 
+    // A call window that leaves the Accessibility list (another desktop)
+    // must not end a call whose app still holds the mic.
+    func testOngoingBrowserCallSurvivesUnreadableTitles() {
+        let still = CallRules.activeCallApp(
+            micOpenBundleIds: ["com.google.Chrome.helper"], ongoing: "com.google.Chrome", titles: { _ in [] })
+        XCTAssertEqual(still, "com.google.Chrome")
+        let released = CallRules.activeCallApp(micOpenBundleIds: [], ongoing: "com.google.Chrome", titles: { _ in [] })
+        XCTAssertNil(released)
+    }
+
     func testBrowserNeedsACallNamedWindow() {
         let quiet = CallRules.activeCallApp(
             micOpenBundleIds: ["com.google.Chrome.helper"],

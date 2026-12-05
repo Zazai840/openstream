@@ -66,10 +66,17 @@ public enum CallRules {
     // The call app currently on a call, or nil. `titles` is only asked for
     // browsers, because reading windows needs the Accessibility grant and is
     // slow.
+    //
+    // A call already underway (`ongoing`) lasts while its app holds the mic,
+    // whatever the windows read: a browser window on another desktop or
+    // behind a full-screen app is not in the Accessibility window list, and
+    // its title vanishing is not the call ending.
     public static func activeCallApp(
         micOpenBundleIds: [String],
+        ongoing: String? = nil,
         titles: (String) -> [String]
     ) -> String? {
+        if let ongoing, micOpenBundleIds.contains(where: { baseBundleId($0) == ongoing }) { return ongoing }
         for raw in micOpenBundleIds {
             guard let base = baseBundleId(raw) else { continue }
             if nativeCallApps.contains(base) { return base }
