@@ -75,9 +75,35 @@ test("both hard grants missing lists both", () => {
 
 test("details carries a settings URL for every grant", () => {
   const result = evaluatePermissions({ accessibility: true, inputMonitoring: "granted", microphone: "granted" });
-  assert.equal(result.details.length, 3);
+  assert.equal(result.details.length, 4);
   for (const row of result.details) {
     assert.match(row.settingsUrl, /^x-apple\.systempreferences:/);
     assert.ok(row.label);
   }
+});
+
+// Intent: System Audio Recording is requested in onboarding (the captain's
+// words on OPEN-43 part 2) but only calls need it, so it never blocks.
+test("a missing System Audio Recording grant neither blocks nor warns", () => {
+  const result = evaluatePermissions({
+    accessibility: true,
+    inputMonitoring: "granted",
+    microphone: "granted",
+    systemAudio: "denied",
+  });
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.blocking, []);
+  assert.deepEqual(result.warnings, []);
+  assert.equal(result.grants.systemAudio, "missing");
+});
+
+test("System Audio Recording states map to granted, missing, pending and unsupported", () => {
+  const state = (systemAudio) =>
+    evaluatePermissions({ accessibility: true, inputMonitoring: "granted", microphone: "granted", systemAudio }).grants
+      .systemAudio;
+  assert.equal(state("granted"), "granted");
+  assert.equal(state("denied"), "missing");
+  assert.equal(state("unsupported"), "unsupported");
+  assert.equal(state("unknown"), "pending");
+  assert.equal(state(undefined), "pending");
 });

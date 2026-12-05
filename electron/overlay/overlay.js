@@ -105,6 +105,23 @@ window.openstreamOverlay.onStateChange((state) => {
   if (animating()) startFrames();
 });
 
+// A call was detected (prompt) or is being recorded (recording). Both show
+// one line and the buttons that belong to it; main sizes and shows the window.
+const callText = document.querySelector("[data-call-text]");
+window.openstreamOverlay.onCallPill(({ mode, name, micOnly }) => {
+  stopLeaving();
+  document.body.dataset.state = `call-${mode}`;
+  callText.textContent =
+    mode === "prompt"
+      ? `Transcribe this call? (${name})`
+      : micOnly
+        ? `Recording your side only · ${name}`
+        : `Recording call · ${name}`;
+});
+document.querySelectorAll("[data-call-action]").forEach((button) => {
+  button.addEventListener("click", () => window.openstreamOverlay.callPillAction(button.dataset.callAction));
+});
+
 window.openstreamOverlay.onLeaving(() => {
   overlay.classList.add("is-leaving");
 });

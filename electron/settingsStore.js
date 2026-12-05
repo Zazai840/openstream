@@ -55,6 +55,9 @@ const DEFAULT_SETTINGS = {
   // opt-in, off by default. A path to an executable script the cleaned,
   // finished text is piped through (stdin) before delivery.
   postProcessScriptPath: null,
+  // Calls: notice when a call app takes the mic and offer to record it.
+  // Nothing is recorded until the user presses Transcribe on the prompt.
+  detectCalls: true,
 };
 
 // #257: a whole number of minutes, 0 (off) to a day. A day is already well
@@ -341,6 +344,13 @@ function createSettingsStore({ filePath }) {
     return commit({ ...load(), pauseMediaWhileRecording: enabled });
   }
 
+  function setDetectCalls(enabled) {
+    if (typeof enabled !== "boolean") {
+      throw new Error("detectCalls must be a boolean");
+    }
+    return commit({ ...load(), detectCalls: enabled });
+  }
+
   function setSoundCues(enabled) {
     if (typeof enabled !== "boolean") {
       throw new Error("soundCues must be a boolean");
@@ -411,6 +421,7 @@ function createSettingsStore({ filePath }) {
     setIdleUnloadMinutes,
     setPauseMediaWhileRecording,
     setSoundCues,
+    setDetectCalls,
     setOverlayPosition,
     setInputLanguage,
     setTranscriptionModel,

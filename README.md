@@ -77,7 +77,7 @@ npm run doctor      # report which macOS permissions are missing
 npm run dist        # unsigned DMG under release/
 ```
 
-The Swift helpers have their own suites: `swift test --package-path native/hotkey-helper` and `swift test --package-path native/accessibility-helper`.
+The Swift helpers have their own suites: `swift test --package-path native/hotkey-helper`, `swift test --package-path native/accessibility-helper` and `swift test --package-path native/call-helper`.
 
 For the design, read [ROADMAP](ROADMAP.md) for the plan and what has shipped, [CONTEXT](CONTEXT.md) for the glossary, [ADRs](docs/adr/) for the decisions and why they were made, [progress notes](docs/progress/) for the running history, and [research](docs/research/) and [testing notes](docs/testing/) for the investigations behind them.
 
