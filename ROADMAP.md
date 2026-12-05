@@ -135,6 +135,6 @@ The read on the competition is in [docs/competitive/opensuperwhisper.md](docs/co
 
 ### Backlog
 
-- **Call transcripts** (speaker-labelled transcript and summary of a call, built in three parts). Part 1 is in: the transcription helper's `transcribeCall` command diarizes the call-app track with FluidAudio's offline diarizer and returns ordered turns labelled You and Speaker 1..N. Still to build: call detection and two-track recording (part 2), and the Calls page with the meeting summary (part 3). Needs a Parakeet TDT model, since only it reports word timings.
+- **Call transcripts** (speaker-labelled transcript and summary of a call, built in three parts). All three parts are in: the transcription helper's `transcribeCall` command diarizes the call-app track with FluidAudio's offline diarizer and returns ordered turns labelled You and Speaker 1..N; a call helper detects calls and records both sides; the Calls page shows the transcript and a Qwen3 4B meeting summary. Diarization and echo-cancellation quality on real calls is still unmeasured. Needs a Parakeet TDT model, since only it reports word timings.
 - **CLI** ([#263](https://github.com/Nabzx/openstream/issues/263)), **recording retention controls** ([#264](https://github.com/Nabzx/openstream/issues/264)), **auto-pause media during recording** ([#265](https://github.com/Nabzx/openstream/issues/265)), **crash reporting** ([#138](https://github.com/Nabzx/openstream/issues/138)).
 - Not scoped: Linux/Windows ports, Intel macOS, an iOS companion, a CLI daemon.

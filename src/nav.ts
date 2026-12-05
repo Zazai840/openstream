@@ -5,11 +5,11 @@
 // "permissions" (the onboarding window: models, grants, try-out) is a
 // reachable view but not a sidebar item - the app navigates to it on first
 // run and when a grant is missing.
-export type Page = "home" | "history" | "files" | "settings" | "permissions";
+export type Page = "home" | "history" | "calls" | "files" | "settings" | "permissions";
 
-export const PAGES = ["home", "history", "files", "settings", "permissions"] as const;
+export const PAGES = ["home", "history", "calls", "files", "settings", "permissions"] as const;
 
-export const TAB_PAGES = ["home", "history", "files", "settings"] as const;
+export const TAB_PAGES = ["home", "history", "calls", "files", "settings"] as const;
 export type TabPage = (typeof TAB_PAGES)[number];
 
 export const DEFAULT_PAGE: Page = "home";

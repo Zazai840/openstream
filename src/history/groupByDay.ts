@@ -1,6 +1,6 @@
 import type { RecordingHistoryEntry } from "../openstreamBridge";
 
-export type DayGroup = { label: string; entries: RecordingHistoryEntry[] };
+export type DayGroup<T extends { at: number } = RecordingHistoryEntry> = { label: string; entries: T[] };
 
 function startOfDay(at: number): number {
   const date = new Date(at);
@@ -27,8 +27,8 @@ function dayLabel(at: number, now: number): string {
 
 // Groups entries (newest first, as the store returns them) under Today,
 // Yesterday and then dates, keeping their order.
-export function groupByDay(entries: RecordingHistoryEntry[], now: number): DayGroup[] {
-  const groups: DayGroup[] = [];
+export function groupByDay<T extends { at: number }>(entries: T[], now: number): DayGroup<T>[] {
+  const groups: DayGroup<T>[] = [];
   for (const entry of entries) {
     const label = dayLabel(entry.at, now);
     const last = groups[groups.length - 1];

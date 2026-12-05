@@ -141,6 +141,19 @@ contextBridge.exposeInMainWorld("openstream", {
     copy: (text) => ipcRenderer.invoke("recording-history:copy", text),
     getAppNames: (bundleIds) => ipcRenderer.invoke("recording-history:app-names", bundleIds),
   },
+  calls: {
+    get: () => ipcRenderer.invoke("calls:get"),
+    renameSpeaker: (id, speaker, name) => ipcRenderer.invoke("calls:rename-speaker", id, speaker, name),
+    remove: (id) => ipcRenderer.invoke("calls:remove", id),
+    retry: (id) => ipcRenderer.invoke("calls:retry", id),
+    copy: (id) => ipcRenderer.invoke("calls:copy", id),
+    export: (id) => ipcRenderer.invoke("calls:export", id),
+  },
+  onCalls: (callback) => {
+    const listener = (_event, calls) => callback(calls);
+    ipcRenderer.on("calls:changed", listener);
+    return () => ipcRenderer.removeListener("calls:changed", listener);
+  },
   onNavigate,
   onDictationState,
   onSetupProgress,

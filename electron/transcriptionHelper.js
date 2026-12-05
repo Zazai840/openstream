@@ -304,6 +304,22 @@ function createTranscriptionHelper({
     return reply.text.trim();
   }
 
+  // Call transcript: two tracks of one call in, speaker-labelled turns out
+  // ({speaker, start, end, text}). The Swift side works in 5-minute chunks on
+  // its own task, so a dictation is served meanwhile and no busy gate is set.
+  async function transcribeCall({ micPath, callPath, language }) {
+    const payload = { callPath };
+    if (micPath) payload.micPath = micPath;
+    if (typeof language === "string" && language) payload.lang = language;
+    const reply = await request("transcribeCall", payload, fileRequestTimeoutMs);
+    if (reply.status !== "ok" || !Array.isArray(reply.turns)) {
+      throw new Error(
+        `transcription-helper call transcription failed${reply.reason ? `: ${reply.reason}` : ""}`,
+      );
+    }
+    return { turns: reply.turns, speakers: reply.speakers };
+  }
+
   // #254: a user-driven restart of a failed helper - clear the crash-loop
   // count so it isn't still "failed" the moment it comes back.
   function restart() {
@@ -312,7 +328,7 @@ function createTranscriptionHelper({
     start();
   }
 
-  return { start, stop, restart, setModel, isReady, whenReady, status, onStatusChange, transcribe, transcribeFile };
+  return { start, stop, restart, setModel, isReady, whenReady, status, onStatusChange, transcribe, transcribeFile, transcribeCall };
 }
 
 module.exports = {
