@@ -1,0 +1,55 @@
+name: Launch traffic
+
+# Saves the fork's GitHub traffic once a day while the launch window is open:
+# 5 days before the post to 16 days after it (GitHub's traffic reading lags about two days). GitHub keeps traffic for
+# only 14 days, so a missed week is gone. Each snapshot is a workflow artifact
+# (kept 90 days), not a commit, so nothing lands in the repository.
+#
+# The post date is the repository variable LAUNCH_POST_DATE (YYYY-MM-DD, UTC);
+# without it the job does nothing. The traffic API refuses the built-in
+# GITHUB_TOKEN, so the job reads it with the LAUNCH_TRAFFIC_TOKEN secret.
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Save a snapshot even outside the capture window"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    env:
+      LAUNCH_POST_DATE: ${{ vars.LAUNCH_POST_DATE }}
+      OPENSTREAM_LAUNCH_DIR: ${{ github.workspace }}/launch-out
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: window
+        run: |
+          if [ "${{ inputs.force }}" = "true" ] || node scripts/launch/traffic.js in-window; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Save the snapshot
+        if: steps.window.outputs.run == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.LAUNCH_TRAFFIC_TOKEN }}
+        run: |
+          test -n "$GH_TOKEN" || { echo "LAUNCH_TRAFFIC_TOKEN is not set"; exit 1; }
+          node scripts/launch/traffic.js snapshot --repo "${{ github.repository }}"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.window.outputs.run == 'true'
+        with:
+          name: launch-traffic-${{ github.run_id }}
+          path: launch-out/data
+          if-no-files-found: error
+          retention-days: 90
