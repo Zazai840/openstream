@@ -1,0 +1,68 @@
+name: Launch traffic
+
+# Saves the fork's GitHub traffic once a day from 5 days before the Show HN to
+# the morning after day 14 (docs/launch/launch.json holds the post date). GitHub
+# keeps traffic for only 14 days, so a missed week is gone. Snapshots go to the
+# launch-data branch, never main, so they do not trigger the build checks or
+# add clones of their own beyond this job's one checkout.
+#
+# The traffic API refuses the built-in GITHUB_TOKEN, so the job reads it with
+# the LAUNCH_TRAFFIC_TOKEN secret: see docs/launch/README.md.
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Save a snapshot even outside the capture window"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: launch-traffic
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: window
+        run: |
+          if [ "${{ inputs.force }}" = "true" ] || node scripts/launch/traffic.js in-window; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open the launch-data branch
+        if: steps.window.outputs.run == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin launch-data >/dev/null; then
+            git fetch origin launch-data
+            git worktree add launch-data FETCH_HEAD -B launch-data
+          else
+            git worktree add --orphan -b launch-data launch-data
+          fi
+
+      - name: Save the snapshot
+        if: steps.window.outputs.run == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.LAUNCH_TRAFFIC_TOKEN }}
+        run: |
+          test -n "$GH_TOKEN" || { echo "LAUNCH_TRAFFIC_TOKEN is not set"; exit 1; }
+          node scripts/launch/traffic.js snapshot --repo "${{ github.repository }}" --out launch-data
+
+      - name: Commit it
+        if: steps.window.outputs.run == 'true'
+        working-directory: launch-data
+        run: |
+          git add -A
+          git diff --cached --quiet && { echo "nothing new"; exit 0; }
+          git commit -m "chore(launch): traffic snapshot $(date -u +%F)"
+          git push origin launch-data
