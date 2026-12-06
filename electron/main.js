@@ -26,7 +26,7 @@ const { LANGUAGE_NAMES } = require("./languages");
 const transcriptionHelper = require("./transcriptionHelper");
 const { adviseModels } = require("./modelAdvisor");
 const { DEFAULT_MODEL_ID, isModelId } = require("./modelCatalog");
-const { createLlamaServer } = require("./llamaServer");
+const rewriteModelServer = require("./rewriteModelServer");
 const { ensureModels, modelsMissing } = require("./modelStore");
 const hotkeyHelper = require("./hotkeyHelper");
 const accessibilityHelper = require("./accessibilityHelper");
@@ -36,13 +36,6 @@ const { createCallStore } = require("./callStore");
 const { createCallPipeline } = require("./callPipeline");
 const { viewOf, markdownOf } = require("./callText");
 const { createSummaryModelServer } = require("./summaryModelServer");
-
-const rewriteModelServer = createLlamaServer({
-  roleName: "rewrite model server",
-  modelFile: "Qwen3-1.7B-Q4_K_M.gguf",
-  port: 8179,
-  contextSize: 2048,
-});
 const { summariseCall } = require("./callSummary");
 const { createSystemAudioProbe } = require("./systemAudioProbe");
 const { createPermissionProbe } = require("./permissionProbe");

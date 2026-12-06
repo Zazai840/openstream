@@ -33,7 +33,7 @@ const EXAMPLES = [
 // takes about 4-5 s. Above it the edit is skipped:
 // the wait would be far past the one-second budget for text the rules
 // already made readable. It also keeps prompt + examples + reply inside
-// llama-server's 2048-token context (main.js).
+// llama-server's 2048-token context (rewriteModelServer.js).
 const MAX_WORDS = 200;
 
 function words(text) {

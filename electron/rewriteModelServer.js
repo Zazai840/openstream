@@ -4,18 +4,16 @@ const { resolveModelPath } = require("./modelStore");
 const { createModelSupervisor } = require("./modelSupervisor");
 
 const HOST = "127.0.0.1";
+const PORT = 8179;
+const CONTEXT_SIZE = 2048;
+const MODEL_FILE = "Qwen3-1.7B-Q4_K_M.gguf";
 
-// One llama-server process for one role: the resident rewrite model (2,048
-// tokens, port 8179) and the on-demand summary model (8,192 tokens, port
-// 8180) differ only in the values passed here.
-function createLlamaServer({
-  roleName,
-  modelFile,
-  port,
-  contextSize,
-  root = resourcesRoot(),
-  createSupervisor = createModelSupervisor,
-}) {
+function createRewriteModelServer(options = {}) {
+  const {
+    root = resourcesRoot(),
+    createSupervisor = createModelSupervisor,
+    port = PORT,
+  } = options;
   // llama-server links its dylibs with an @loader_path rpath (see
   // fetch-llama.sh), so it has to run from inside the directory it was
   // extracted into, not just anywhere on disk.
@@ -28,13 +26,13 @@ function createLlamaServer({
   function ensureSupervisor() {
     if (supervisor) return supervisor;
     supervisor = createSupervisor({
-      roleName,
+      roleName: "rewrite model server",
       command: binaryPath,
       args: [
-        "--model", resolveModelPath(modelFile, { bundledDir: path.join(root, "models") }),
+        "--model", resolveModelPath(MODEL_FILE, { bundledDir: path.join(root, "models") }),
         "--host", HOST,
         "--port", String(port),
-        "--ctx-size", String(contextSize),
+        "--ctx-size", String(CONTEXT_SIZE),
       ],
     });
     return supervisor;
@@ -54,4 +52,6 @@ function createLlamaServer({
   };
 }
 
-module.exports = { createLlamaServer };
+const server = createRewriteModelServer();
+
+module.exports = { ...server, createRewriteModelServer };

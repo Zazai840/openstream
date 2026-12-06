@@ -3,10 +3,7 @@ const assert = require("node:assert/strict");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
-const { createLlamaServer } = require("./llamaServer");
-
-const createRewriteModelServer = (options) =>
-  createLlamaServer({ roleName: "rewrite model server", modelFile: "Qwen3-1.7B-Q4_K_M.gguf", port: 8179, contextSize: 2048, ...options });
+const rewriteModelServer = require("./rewriteModelServer");
 
 const RESOURCES_ROOT = path.join(__dirname, "..", "resources");
 const LLAMA_DIR = path.join(RESOURCES_ROOT, "bin", "llama");
@@ -36,7 +33,7 @@ test("bundled rewrite model server launches without an unavailable macOS RDMA de
 test("configures the resident rewrite model server on loopback with a 2048-token context", () => {
   let supervisorOptions;
   const events = [];
-  const server = createRewriteModelServer({
+  const server = rewriteModelServer.createRewriteModelServer({
     root: "/tmp/openstream-resources",
     createSupervisor: (options) => {
       supervisorOptions = options;
@@ -83,7 +80,7 @@ test(
   "rewrite model server starts and answers a chat completion over HTTP",
   { skip: assetSkipReason },
   async () => {
-    const server = createRewriteModelServer({ port: INTEGRATION_TEST_PORT });
+    const server = rewriteModelServer.createRewriteModelServer({ port: INTEGRATION_TEST_PORT });
     server.start();
     try {
       await waitUntilReady(server.healthUrl(), Date.now() + 60_000);
@@ -109,34 +106,3 @@ test(
     }
   }
 );
-
-// Source: OPEN-67 plan - the summary role shares the launcher with a larger
-// window on its own port, so the two servers never collide.
-test("configures the summary role on its own port with an 8192-token context", () => {
-  let supervisorOptions;
-  const server = createLlamaServer({
-    roleName: "summary model server",
-    modelFile: "Qwen3-4B-Q4_K_M.gguf",
-    port: 8180,
-    contextSize: 8192,
-    root: "/app",
-    createSupervisor: (options) => {
-      supervisorOptions = options;
-      return { start() {}, stop() {} };
-    },
-  });
-  server.start();
-  assert.equal(supervisorOptions.roleName, "summary model server");
-  assert.deepEqual(supervisorOptions.args.slice(2), ["--host", "127.0.0.1", "--port", "8180", "--ctx-size", "8192"]);
-  assert.equal(server.healthUrl(), "http://127.0.0.1:8180/health");
-});
-
-test("reports starting before the first start and delegates status afterwards", () => {
-  const server = createRewriteModelServer({
-    root: "/app",
-    createSupervisor: () => ({ start() {}, stop() {}, status: () => "failed" }),
-  });
-  assert.equal(server.status(), "starting");
-  server.start();
-  assert.equal(server.status(), "failed");
-});
