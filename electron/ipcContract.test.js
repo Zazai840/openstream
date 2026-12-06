@@ -4,8 +4,8 @@ const fs = require("node:fs");
 const Module = require("node:module");
 const path = require("node:path");
 
-// Source: OPEN-67 plan - the IPC wire between each preload bridge and
-// main.js must hold before launcher and client code is merged.
+// main.js IPC wiring had no tests: a renamed channel failed silently. The
+// wire between each preload bridge and main.js must hold on both sides.
 const PRELOADS = ["preload.js", "capture/capturePreload.js", "overlay/overlayPreload.js"];
 
 // Loads a preload against a stub electron and calls every function it
