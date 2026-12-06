@@ -1,5 +1,5 @@
 // Small stroke icons on a 24px grid, one consistent style, so they scale
-// and take `currentColor`. Ported from prototypes/desktop-ui-211.
+// and take `currentColor`. Ported from the #211 prototype.
 
 import type { ReactNode } from "react";
 

@@ -6,7 +6,7 @@ desktop app UI and experience).
 
 Written 2026-08-27. Primary sources: Electron API documentation (v43, the version
 in `package.json`), the Electron issue tracker, Apple developer documentation and
-developer-forum threads, and this repo's own `prototypes/tcc-attribution-46/`.
+developer-forum threads.
 
 ## The question
 
@@ -233,7 +233,7 @@ For **Is OpenStream a menu-bar utility or a Dock app...**:
 ## Not verified (needs a manual check)
 
 These could not be settled from documentation and want a check on the driving dev's
-M3 Air (macOS 15.6.1 or later), in the same spirit as the repo's other prototypes:
+M3 Air (macOS 15.6.1 or later), in the same spirit as the project's earlier prototypes:
 
 - **`accessory` -> `regular` at runtime in Electron 43 on current macOS:** does calling
   `app.setActivationPolicy('regular')` while a `BrowserWindow` is open hide that

@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { cleanup, parseNumberWords, applyCorrections } = require("./rules");
-const samples = require("../../spike/llm-cleanup-latency/samples.json");
+const samples = require("./fixtures/samples.json");
 
 test("removes standalone and phrase fillers", () => {
   assert.equal(

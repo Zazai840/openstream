@@ -68,7 +68,7 @@ public final class RealAXTarget: AccessibilityTarget {
 // loop), so the observer never fired and the cache stayed frozen at init() -
 // context detection then failed on every dictation, most visibly when the app
 // was launched from an IDE-integrated terminal. Measured in
-// prototypes/ax-notification-terminal-173: the notification mechanism itself
+// the #173 prototype: the notification mechanism itself
 // works fine from every launch context; the bug was observing it on a run
 // loop this process doesn't pump. So the frontmost app is now polled directly
 // on startObserving()'s thread instead - a read that IS accurate from a

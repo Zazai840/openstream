@@ -11,7 +11,7 @@ public struct Config {
     // #181: how long context detection retries a not-yet-ready AX tree
     // before giving up and returning an unknown-field context. A cold
     // Chrome tab can take 5+ seconds to become AX-ready (measured in
-    // prototypes/electron-ax-tree-10) - we can't win that race inside the
+    // the #10 prototype) - we can't win that race inside the
     // sub-1s dictation budget, so this is deliberately short: catch a
     // target that's a beat slow, fall back for one that's genuinely cold.
     public var axReadyBudgetMs: Double

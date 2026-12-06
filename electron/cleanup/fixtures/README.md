@@ -4,7 +4,7 @@
 It's a plain assertion suite (`../realDictation.test.js` runs it), so it stays
 comparable before/after a `rules.js` change with nothing more than `npm test`.
 
-## Why this file is separate from `spike/llm-cleanup-latency/samples.json`
+## Why this file is separate from `samples.json`
 
 That set is `say`-generated TTS, kept for the coarse invariant sweep and the
 latency budget test in `rules.test.js` - fine for those, but explicitly ruled
