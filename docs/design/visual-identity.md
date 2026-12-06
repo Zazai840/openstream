@@ -82,7 +82,7 @@ Cards and panels also carry `backdrop-filter: blur(8px) saturate(1.7)` plus `--r
 
 - **The app UI and prose run on the system sans** (`system-ui` / SF Pro), set in `upstream #342`. A monospace chrome read as a terminal cosplay rather than a Mac app.
 - **[JetBrains Mono](https://www.jetbrains.com/lp/mono/)** is kept, still bundled, for the places where the literal characters matter: the wordmark, the commands table, keycaps, and the hotkey readout. Ligatures off. Rounder letterforms than Space Mono, which is why it won over the earlier terminal direction.
-- Bundled, not fetched: the app and overlay carry one variable `jetbrains-mono.woff2` (latin subset, ~56 KB) locally so an offline first run still renders; the landing page pulls it from Google Fonts. Fallbacks: `system-ui, -apple-system, sans-serif` for the UI, `ui-monospace, "SF Mono", Menlo, monospace` for the mono.
+- Bundled, not fetched: the app and overlay share one variable `electron/overlay/jetbrains-mono.woff2` (latin subset, ~56 KB) locally so an offline first run still renders; the landing page pulls it from Google Fonts. Fallbacks: `system-ui, -apple-system, sans-serif` for the UI, `ui-monospace, "SF Mono", Menlo, monospace` for the mono.
 - The wordmark is JetBrains Mono bold: `~ openstream`.
 - Scale: `13.5px` base in the app, `15–16px` on the landing page, `line-height` ~`1.6`. Headings step up modestly.
 - Uppercase labels get `letter-spacing: 0.05–0.13em`.

@@ -1,3 +1,5 @@
+const { chatCompletion } = require("./chatClient");
+
 // The break-placement contract, unchanged from #67: numbered sentences in,
 // sentence numbers out, never rewritten text (#45, #90). SEVERAL varied
 // examples, not one - #67 found a single worked example anchors the first
@@ -21,47 +23,23 @@ const SYSTEM_PROMPT = [
   "- Reply with ONLY numbers or the word none. No text, no explanation.",
 ].join("\n");
 
-function createBreakPlacementHttpAdapter(options) {
-  const {
-    chatCompletionsUrl,
-    fetchImpl = fetch,
-    requestTimeoutMs = 300,
-    // #186: AbortSignal.timeout()'s internal timer is unref()'d by design,
-    // which trips node --test's "is there work left?" heuristic on Node 22 -
-    // the test gets cancelled before a real millisecond-scale timer fires.
-    // Injectable so a test can drive the abort itself, no real clock.
-    timeoutSignal = (ms) => AbortSignal.timeout(ms),
-  } = options;
+function createBreakPlacementHttpAdapter({ chatCompletionsUrl, requestTimeoutMs = 300, ...transport }) {
   if (typeof chatCompletionsUrl !== "function") {
     throw new Error("Break-placement HTTP adapter requires a chatCompletionsUrl function");
   }
 
   async function placeParagraphBreaks(sentences) {
     const numberedSentences = sentences.map((sentence, index) => `${index + 1}. ${sentence}`).join("\n");
-    const response = await fetchImpl(chatCompletionsUrl(), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      signal: timeoutSignal(requestTimeoutMs),
-      body: JSON.stringify({
-        messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: numberedSentences },
-        ],
-        max_tokens: 32,
-        temperature: 0,
-        stream: false,
-        // Qwen3 would spend the whole 32-token budget on a reasoning block.
-        chat_template_kwargs: { enable_thinking: false },
-      }),
+    const reply = await chatCompletion({
+      ...transport,
+      url: chatCompletionsUrl(),
+      timeoutMs: requestTimeoutMs,
+      messages: [
+        { role: "system", content: SYSTEM_PROMPT },
+        { role: "user", content: numberedSentences },
+      ],
+      maxTokens: 32,
     });
-
-    if (!response.ok) throw new Error(`rewrite model server returned ${response.status}`);
-
-    const body = await response.json();
-    const reply = body?.choices?.[0]?.message?.content;
-    if (typeof reply !== "string") {
-      throw new Error("rewrite model server returned an invalid break-placement reply");
-    }
     return reply.trim();
   }
 

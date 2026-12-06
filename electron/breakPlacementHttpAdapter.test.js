@@ -89,6 +89,6 @@ test("rejects a malformed break-placement response", async () => {
 
   await assert.rejects(
     () => adapter.placeParagraphBreaks(["One."]),
-    /invalid break-placement reply/
+    /returned no reply/
   );
 });

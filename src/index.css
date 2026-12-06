@@ -16,7 +16,7 @@
   font-style: normal;
   font-weight: 100 800;
   font-display: swap;
-  src: url("./fonts/jetbrains-mono.woff2") format("woff2");
+  src: url("../electron/overlay/jetbrains-mono.woff2") format("woff2");
 }
 
 /* Colour roles. Light is the base block; dark overrides it. Text pairs

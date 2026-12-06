@@ -44,7 +44,7 @@ RPC_LIBRARY="$BIN_DIR/$LLAMA_RPC_LIBRARY"
 # The release tarball ships every llama.cpp CLI (llama-cli, llama-bench,
 # llama-tts, ...) and the impl dylib behind each one - none of it reachable
 # from llama-server, which is the only binary OpenStream ever runs (see
-# electron/rewriteModelServer.js). Keep only llama-server plus what `otool
+# electron/llamaServer.js). Keep only llama-server plus what `otool
 # -L` says it (transitively) links against, verified by actually starting
 # it against the real model and hitting /health - see #272. ~2.5 MB freed
 # (the tarball's bulk is the shared ggml/llama dylibs, which llama-server
