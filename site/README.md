@@ -1,12 +1,12 @@
 # site/
 
-A single self-contained landing page for OpenStream. No build step, no
-dependencies; `index.html` inlines its own CSS and JS and pulls only
-JetBrains Mono from Google Fonts.
+The OpenStream landing page: one self-contained `index.html` with inline CSS
+and JS, no build step, no dependencies, no fonts or images to fetch. It uses
+the app's Paper look and follows the visitor's light or dark setting.
 
-Design direction: `docs/design/visual-identity.md`. Near-black terminal
-ground, a lighter blue accent, JetBrains Mono, a looping boot demo in
-the hero. Sections: hero, why, what, install, status.
+Sections: first screen with a drawn "hold to try" demo, how it works, what it
+does, privacy, and the four-step install guide. The install steps must match
+`install.sh` and the README; change them together.
 
 ## Preview locally
 
@@ -14,15 +14,9 @@ the hero. Sections: hero, why, what, install, status.
 open site/index.html
 ```
 
-## The demo GIF
-
-Issue #21 also wants a short screen recording of a real dictation. Once it
-exists, drop it at `site/demo.gif` and add a `DEMO` block near the foot of
-the page with `<img src="demo.gif" alt="OpenStream dictating" width="960">`,
-then reuse it in the top-level `README.md`.
-
 ## Publishing
 
-Static, so any host works. For a public URL, either move `index.html` to a
-`gh-pages` branch or point GitHub Pages at this folder with a small
-workflow. Deferred until we want one.
+The page is served at `zazai.dev/openstream` from the portfolio site, which
+holds a copy of this file as `openstream/index.html`. Re-copy it there after
+any change here. Every link in the page is absolute, so the copy needs nothing
+else.
