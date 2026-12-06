@@ -15,8 +15,8 @@
 //  - "Visitors" and "cloners" are the sum of GitHub's daily uniques. A person who
 //    returns on another day counts again, so the sum is an upper bound.
 //  - Daily buckets are merged across every snapshot; where two snapshots cover
-//    the same day, the later one wins, because a day is incomplete until the next
-//    morning. One missing snapshot therefore costs nothing while a neighbour holds
+//    the same day, the later one wins, because a bucket can still change until
+//    GitHub's reading catches up, about two days. One missing snapshot therefore costs nothing while a neighbour holds
 //    the same days.
 //  - Own clones count. CI and crew clones inflated the pre-launch baseline, so
 //    keep pushes and pull requests quiet during the window.
