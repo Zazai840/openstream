@@ -432,10 +432,11 @@ stage "Write and optionally post the report"
 } > "$RESULTS_FILE"
 say "Wrote $RESULTS_FILE"
 if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1 && \
-   confirm "Post this report as a comment on Nabzx/openstream issue #105?"; then
-  gh issue comment 105 --repo Nabzx/openstream --body-file "$RESULTS_FILE"
+   confirm "Post this report as a comment on an issue in this repository?"; then
+  read -r -p "Issue number: " ISSUE_NUMBER
+  gh issue comment "$ISSUE_NUMBER" --body-file "$RESULTS_FILE"
 else
-  note "Post it later with: gh issue comment 105 --repo Nabzx/openstream --body-file $RESULTS_FILE"
+  note "Post it later with: gh issue comment <number> --body-file $RESULTS_FILE"
 fi
 
 finish

@@ -37,15 +37,13 @@ It also tries not to break your flow. Before it types a line break it checks whi
 From source, which is the supported path. One command builds the app, signs it and puts it in Applications:
 
 ```bash
-git clone https://github.com/zazai840/openstream.git
+git clone https://github.com/Zazai840/openstream.git
 cd openstream && ./install.sh
 ```
 
 You need Apple Silicon, macOS 14 or newer, Node 22.12+ and the Xcode command line tools; the script checks all of these first and says what is missing (`./install.sh --check` only does that). The first run compiles three Swift helpers, so it takes a few minutes. The models are not part of the build: the app downloads the transcription model you choose (about 220 MB to 2 GB; the default is about 470 MB) and the rewrite model (about 1 GB) the first time you open it, and a small names-boost model (about 100 MB) the first time you dictate with names to recognise.
 
 To update, pull and run `./install.sh` again. For development, `npm install && npm start` runs it straight from the checkout instead.
-
-There is an unsigned beta DMG on the [releases page](https://github.com/Nabzx/openstream/releases), but Gatekeeper will complain and a rebuild wipes the permissions, so building from source is the better route. The app is not signed with an Apple Developer identity or notarised, so building from source is the install path.
 
 ## Permissions
 
@@ -63,7 +61,7 @@ macOS makes you allow three things, once: Microphone, Input Monitoring and Acces
 
 ## Status
 
-Beta, `v1.0.0` tagged. The on-device verification pass ([#228](https://github.com/Nabzx/openstream/issues/228)) is done. [Known rough edges, and what's next](https://github.com/Nabzx/openstream/issues/340) is the place to start: proper nouns on short clips, a slower first dictation right after launch, and spoken numbers that come out as words. The full list is on the [v1.1 milestone](https://github.com/Nabzx/openstream/milestone/6).
+Beta, `v1.0.0` tagged. The on-device verification pass is done. The known rough edges are proper nouns on short clips, a slower first dictation right after launch, and spoken numbers that come out as words. The full list and what's next are on the [issues page](https://github.com/Zazai840/openstream/issues); questions and ideas go in [Discussions](https://github.com/Zazai840/openstream/discussions).
 
 ## Development
 
@@ -83,7 +81,7 @@ For the design, read [ROADMAP](ROADMAP.md) for the plan and what has shipped, [C
 
 ## Contributing
 
-Issues are tagged by milestone. Anything on [v1.1](https://github.com/Nabzx/openstream/milestone/6) is fair game. Pick one, say so on the issue so nobody doubles up, then open a PR from a branch.
+Anything on the [issues page](https://github.com/Zazai840/openstream/issues) is fair game. Pick one, say so on the issue so nobody doubles up, then open a PR from a branch.
 
 Every PR gets a review before it merges. CI runs the build, `npm test` and both Swift suites, and it has to pass. Run `npm test` and `npm run typecheck` locally first. Keep commits small and the messages plain.
 
@@ -94,3 +92,5 @@ Not a coder? There's no company behind OpenStream and no marketing budget. If it
 ## Licence
 
 [MIT](LICENSE)
+
+OpenStream began as a fork of [Nabzx/openstream](https://github.com/Nabzx/openstream).

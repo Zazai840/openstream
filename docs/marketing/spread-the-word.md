@@ -8,7 +8,7 @@ Here is how, smallest effort first.
 
 ## Two minutes
 
-- **Star the repo.** Click the ☆ at the top of [the GitHub page](https://github.com/Nabzx/openstream).
+- **Star the repo.** Click the ☆ at the top of [the GitHub page](https://github.com/Zazai840/openstream).
   It is the clearest signal that people actually want this, and it is how most
   developers decide whether a new project is worth their time. It costs you
   nothing and it genuinely moves the needle.
@@ -27,7 +27,7 @@ The one-line pitch:
 > line break, so a spoken "new paragraph" cannot fire off a half-typed command or
 > send an unfinished message. Free, open source, runs entirely on your Mac.
 
-Or just link the demo at the top of [the README](https://github.com/Nabzx/openstream#readme)
+Or just link the demo at the top of [the README](https://github.com/Zazai840/openstream#readme)
 and let it speak for itself.
 
 ## If you are active in a community
@@ -56,7 +56,7 @@ the same link across ten subreddits in a day.
   [TLDR](https://tldr.tech), [The Changelog](https://changelog.com/news), Mac
   and privacy newsletters, and on-device-AI roundups. We would love a mention.
 - **Make videos?** If you cover Mac apps or developer tools, get in touch through
-  a [GitHub issue](https://github.com/Nabzx/openstream/issues/new) or a
+  a [GitHub issue](https://github.com/Zazai840/openstream/issues/new) or a
   Discussion and we will happily walk you through it or answer questions on
   camera. Channels whose audience fits: Keep Productive, MacMost, Snazzy Labs,
   Christian Selig, the dev streamers.
@@ -150,7 +150,7 @@ r/YoungEntrepreneurs, r/PromoteYourStartup, r/Business_Ideas
 
 An engaged user who files a clear bug report or sends a small fix is worth more
 to this project than any amount of promotion. See
-[Contributing](https://github.com/Nabzx/openstream#contributing). Every issue and
+[Contributing](https://github.com/Zazai840/openstream#contributing). Every issue and
 PR also makes the repo look alive, which is its own kind of marketing.
 
 ## Thank you

@@ -63,7 +63,7 @@ Qwen3's card claims instruction following and shows a non-thinking mode. Granite
 
 The existing cleanup spike measured on an M3 MacBook Air, 16 GB, macOS 15.6.1, with resident llama.cpp servers. Its `FINDINGS.md` reports warm 3B added 0.31 seconds for a short command but 4.58 seconds for a roughly 130-word paragraph. It also reports meaning drift on clean short input: a tested model dropped the hedge "I think" despite a no-rephrase instruction. The test models were Llama 1B and 3B, not the candidates above, and the audio was macOS TTS. This is a warning about the task, not a ranking of these candidates.
 
-The newer [one-model prototype results](../../prototypes/one-model-dictation-178/RESULTS.md), commit [`3174314c38971a92e410f81bb7d04af44e3b9957`](https://github.com/Nabzx/openstream/commit/3174314c38971a92e410f81bb7d04af44e3b9957), measures ASR candidates rather than rewrite models. It is still useful for the method: it separates artifact bytes, resident RSS, peak RSS, cold startup, warm request latency, and cursor-excluded contract checks. It explicitly warns that WER and generic speed do not prove the OpenStream contract.
+The newer [one-model prototype results](../../prototypes/one-model-dictation-178/RESULTS.md), commit `3174314c38971a92e410f81bb7d04af44e3b9957`, measures ASR candidates rather than rewrite models. It is still useful for the method: it separates artifact bytes, resident RSS, peak RSS, cold startup, warm request latency, and cursor-excluded contract checks. It explicitly warns that WER and generic speed do not prove the OpenStream contract.
 
 ## Memory, latency, and installer accounting
 

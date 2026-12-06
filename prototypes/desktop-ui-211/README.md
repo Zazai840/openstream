@@ -1,8 +1,8 @@
 # prototypes/desktop-ui-211 — desktop app window mock
 
-Throwaway visual mock for [issue #211](https://github.com/Nabzx/openstream/issues/211),
-a child of the desktop-app UI map ([#206](https://github.com/Nabzx/openstream/issues/206)).
-Not shipping code — it exists so [#212](https://github.com/Nabzx/openstream/issues/212)
+Throwaway visual mock for `upstream issue #211`,
+a child of the desktop-app UI map (`upstream #206`).
+Not shipping code — it exists so `upstream #212`
 (the build) is a translation job, not a design job.
 
 ## Published canvas
@@ -15,9 +15,9 @@ files, re-run the seed helper from the `design` skill, republish the same path.
 
 ## What it covers
 
-Grounded in the decisions from [#209](https://github.com/Nabzx/openstream/issues/209)
+Grounded in the decisions from `upstream #209`
 (regular Dock app, tray stays, close backgrounds) and
-[#210](https://github.com/Nabzx/openstream/issues/210) (two pages: Home + Settings).
+`upstream #210` (two pages: Home + Settings).
 
 | Artboard | |
 | --- | --- |
@@ -34,8 +34,8 @@ Grounded in the decisions from [#209](https://github.com/Nabzx/openstream/issues
 **Direction A (toolbar tabs)** was chosen on 2026-08-28: lighter, right-sized for
 two pages, and it keeps the full window width for content. `NavAlternate.dc.html`
 is the rejected sidebar sketch, kept on page 2 so the rationale stays visible.
-The map ([#206](https://github.com/Nabzx/openstream/issues/206)) is complete;
-[#212](https://github.com/Nabzx/openstream/issues/212) is the build.
+The map (`upstream #206`) is complete;
+`upstream #212` is the build.
 
 ## Design language
 

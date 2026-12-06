@@ -1,6 +1,6 @@
 # Model weight licensing for an MIT-licensed installer
 
-Research note resolving issue [#25](https://github.com/Nabzx/openstream/issues/25).
+Research note resolving issue `upstream #25`.
 
 - Researched: 2026-08-22. Every source below was accessed on that date.
 - Scope: whisper.cpp binary + ggml whisper weights, and Llama 3.2 3B/1B Instruct GGUF.

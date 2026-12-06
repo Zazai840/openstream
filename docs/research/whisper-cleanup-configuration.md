@@ -1,12 +1,12 @@
 # Whisper configuration and dictation cleanup
 
-> **Superseded.** Transcription moved to Parakeet ([ADR-0003](../adr/0003-parakeet-for-transcription.md)) and the whisper.cpp path was removed in [#326](https://github.com/Nabzx/openstream/issues/326). Kept as a record of the investigation; the whisper-specific findings and the `scripts/model-artifacts.mjs` pointer below no longer describe the shipping app.
+> **Superseded.** Transcription moved to Parakeet ([ADR-0003](../adr/0003-parakeet-for-transcription.md)) and the whisper.cpp path was removed in `upstream #326`. Kept as a record of the investigation; the whisper-specific findings and the `scripts/model-artifacts.mjs` pointer below no longer describe the shipping app.
 
-Research note for [#196](https://github.com/Nabzx/openstream/issues/196). This note is research only. It does not change the transcription model server, the final dictation text contract, or production code.
+Research note for `upstream #196`. This note is research only. It does not change the transcription model server, the final dictation text contract, or production code.
 
 ## Question
 
-Can documented Whisper prompt, decoding, segmentation, or post-decode configuration reduce ordinary English Dictation cleanup enough to avoid the dedicated transcription-cleaning model decided in [#194](https://github.com/Nabzx/openstream/issues/194)?
+Can documented Whisper prompt, decoding, segmentation, or post-decode configuration reduce ordinary English Dictation cleanup enough to avoid the dedicated transcription-cleaning model decided in `upstream #194`?
 
 ## Sources and version
 

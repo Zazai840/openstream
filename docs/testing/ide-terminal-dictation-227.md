@@ -1,9 +1,9 @@
 # Manual check: dictation launched from an IDE terminal (#227)
 
-[#227](https://github.com/Nabzx/openstream/issues/227): a dictation produced no
+`upstream #227`: a dictation produced no
 visible text when OpenStream was started from **VS Code's integrated terminal**.
-That was seen on a build without [#181](https://github.com/Nabzx/openstream/issues/181)
-(context AX-readiness fallback) or [#47](https://github.com/Nabzx/openstream/issues/47)
+That was seen on a build without `upstream #181`
+(context AX-readiness fallback) or `upstream #47`
 (launch permission gate), both of which are on `main` now, so this check
 confirms whether anything is still wrong and, if so, names the stage.
 

@@ -76,7 +76,7 @@ See [RESULTS.md](RESULTS.md).
 
 # Second pass (issue #42)
 
-Same probe, wider app set. [Issue #28](https://github.com/Nabzx/openstream/issues/28)
+Same probe, wider app set. `upstream Issue #28`
 answered the thesis-level question and is closed; that verdict does not change
 here. What #42 measures is the **field-level** behaviour in three app slots that
 were not installed on the test machine, plus two re-runs to settle cells that

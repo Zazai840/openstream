@@ -104,7 +104,7 @@ implementation would still need an 8 GB validation run.
 - No model can be credited with arbitrary cleanup from punctuation and WER
   alone. The contract failures are the deciding observation.
 
-Sources for the candidate/runtime facts: [issue #179 research](https://github.com/Nabzx/openstream/blob/research/one-model-dictation-models/docs/research/one-model-dictation-models.md),
+Sources for the candidate/runtime facts: issue #179 research,
 [NVIDIA NeMo-Speech.cpp](https://github.com/NVIDIA/NeMo-Speech.cpp),
 [Nemotron model card](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b),
 [Parakeet model card](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3), and

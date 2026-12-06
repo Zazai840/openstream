@@ -1,6 +1,6 @@
 # Manual check: settled dictation pipeline
 
-Issue [#105](https://github.com/Nabzx/openstream/issues/105) covers the macOS boundaries that CI cannot drive: global key events, a real microphone, menu bar and overlay feedback, and insertion into another application.
+Issue `upstream #105` covers the macOS boundaries that CI cannot drive: global key events, a real microphone, menu bar and overlay feedback, and insertion into another application.
 
 The fresh-install default is standalone `Option`. Existing saved combinations remain active for backward compatibility. The helper is listen-only, so the selected key continues through macOS and the focused application.
 

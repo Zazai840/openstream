@@ -1,6 +1,6 @@
 # Manual check: conditional Push-to-talk shortcuts (#219)
 
-Issue [#219](https://github.com/Nabzx/openstream/issues/219) covers the macOS
+Issue `upstream #219` covers the macOS
 boundaries that CI cannot drive: a real settings window, renderer keyboard
 capture, Input Monitoring, physical key transitions, and normal application
 behavior. Run this check on each representative Mac and keyboard combination;

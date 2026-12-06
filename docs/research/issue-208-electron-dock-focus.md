@@ -1,7 +1,7 @@
 # Issue #208 - Dock icon, activation policy, and window focus for the desktop app
 
-Research note for [Nabzx/openstream#208](https://github.com/Nabzx/openstream/issues/208),
-a child of [#206](https://github.com/Nabzx/openstream/issues/206) (Map: the OpenStream
+Research note for `upstream `upstream #208``,
+a child of `upstream #206` (Map: the OpenStream
 desktop app UI and experience).
 
 Written 2026-08-27. Primary sources: Electron API documentation (v43, the version
@@ -203,7 +203,7 @@ icon for a set of documented, version-sensitive edge cases.
 
 ## Recommendation for the map
 
-For **[Is OpenStream a menu-bar utility or a Dock app...](https://github.com/Nabzx/openstream/issues/209)**:
+For **Is OpenStream a menu-bar utility or a Dock app...**:
 
 1. **v1.0: `regular` app.** Delete the `app.dock.hide()` call. The app appears in
    the Dock and Cmd-Tab like any other app. The tray icon stays as the live

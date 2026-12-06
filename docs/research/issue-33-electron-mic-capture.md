@@ -1,6 +1,6 @@
 # Issue #33 - Does audio capture need a native helper, or is Electron enough?
 
-Research note for [Nabzx/openstream#33](https://github.com/Nabzx/openstream/issues/33).
+Research note for `upstream `upstream #33``.
 Written 2026-08-22. Primary sources only: W3C specs, Chromium/Blink source, whisper.cpp
 source, Electron API docs, Apple developer documentation.
 
