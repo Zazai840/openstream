@@ -149,6 +149,8 @@ export default function Permissions({ onDone }: { onDone: () => void }) {
   const [verdict, setVerdict] = useState<PermissionVerdict | null>(null);
   const [progress, setProgress] = useState<SetupProgress | null>(null);
   const [hotkey, setHotkey] = useState<StoredHotkey | null>(null);
+  // Words landing in the try-out box is the first dictation: the paste fires an input event.
+  const [dictated, setDictated] = useState(false);
 
   // A grant made in System Settings arrives as a push; nothing here asks the
   // user to re-check or relaunch.
@@ -204,7 +206,18 @@ export default function Permissions({ onDone }: { onDone: () => void }) {
             Click the box, hold {hotkey ? <KeyCaps hotkey={hotkey} /> : "your shortcut"} and say something. Release to
             place the words.
           </p>
-          <textarea id="tryout" className="perm-tryout__field" rows={3} placeholder="Your words appear here" />
+          <textarea
+            id="tryout"
+            className="perm-tryout__field"
+            rows={3}
+            placeholder="Your words appear here"
+            onInput={(e) => e.currentTarget.value.trim() && setDictated(true)}
+          />
+          {dictated && (
+            <button type="button" className="btn" onClick={() => window.openstream.app.openItWorked()}>
+              It worked: tell us on GitHub
+            </button>
+          )}
         </div>
       )}
 

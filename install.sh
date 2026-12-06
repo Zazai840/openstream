@@ -8,10 +8,12 @@
 # that is made once (so macOS keeps your permissions across rebuilds), and
 # copies it into Applications. The 1 GiB rewrite model is not fetched here:
 # the app downloads and verifies it itself the first time it opens.
+# Each step prints one line; the full output goes to install.log.
 #
 #   ./install.sh --check    only check the prerequisites
 #
 # Env: OPENSTREAM_INSTALL_DIR   where to install (default /Applications)
+#      OPENSTREAM_INSTALL_LOG   where the full log goes (default ./install.log)
 #      OPENSTREAM_SIGNING_DIR   see scripts/sign-app.sh
 set -euo pipefail
 
@@ -67,46 +69,70 @@ fi
 
 cd "$ROOT"
 
-echo "==> installing dependencies and building the helpers (the first run takes a few minutes)"
-OPENSTREAM_SKIP_MODEL=1 npm ci
-
-echo "==> packaging the app"
-npm run dist:app
+LOG="${OPENSTREAM_INSTALL_LOG:-$ROOT/install.log}"
+: > "$LOG"
+STEPS=4
+n=0
+# One line per step; everything the step prints goes to the log, and a failure
+# shows the end of the log, which is where the cause is.
+step() { # step "what it does" command...
+  local label="$1" started=$SECONDS
+  shift
+  n=$((n + 1))
+  printf '[%d/%d] %s ... ' "$n" "$STEPS" "$label"
+  echo "### $label" >> "$LOG"
+  if "$@" >> "$LOG" 2>&1; then
+    echo "done ($((SECONDS - started))s)"
+  else
+    echo "failed"
+    echo "Last lines of $LOG:" >&2
+    tail -n 15 "$LOG" >&2
+    exit 1
+  fi
+}
 
 BUILT="$ROOT/release/mac-arm64/$APP_NAME"
-[ -d "$BUILT" ] || { echo "error: expected the app at $BUILT" >&2; exit 1; }
-
-bash "$ROOT/scripts/sign-app.sh" "$BUILT"
-
 DEST_DIR="${OPENSTREAM_INSTALL_DIR:-/Applications}"
 if [ ! -w "$DEST_DIR" ]; then
   DEST_DIR="$HOME/Applications"
   mkdir -p "$DEST_DIR"
-  echo "    /Applications is not writable for you; installing to $DEST_DIR instead"
 fi
 DEST="$DEST_DIR/$APP_NAME"
 
-# Replacing the bundle under a running app would leave it half-updated.
-osascript -e 'tell application "OpenStream" to quit' >/dev/null 2>&1 || true
-for _ in 1 2 3 4 5 6 7 8 9 10; do
-  pgrep -x OpenStream >/dev/null 2>&1 || break
-  sleep 1
-done
-if pgrep -x OpenStream >/dev/null 2>&1; then
-  echo "error: OpenStream is still running. Quit it from its menu bar icon and run this again." >&2
-  exit 1
-fi
+build_app() {
+  npm run dist:app
+  [ -d "$BUILT" ] || { echo "error: expected the app at $BUILT" >&2; return 1; }
+}
 
-echo "==> installing to $DEST"
-rm -rf "$DEST"
-ditto "$BUILT" "$DEST"
+install_app() {
+  # Replacing the bundle under a running app would leave it half-updated.
+  osascript -e 'tell application "OpenStream" to quit' >/dev/null 2>&1 || true
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    pgrep -x OpenStream >/dev/null 2>&1 || break
+    sleep 1
+  done
+  if pgrep -x OpenStream >/dev/null 2>&1; then
+    echo "error: OpenStream is still running. Quit it from its menu bar icon and run this again." >&2
+    return 1
+  fi
+  rm -rf "$DEST"
+  ditto "$BUILT" "$DEST"
+}
+
+step "Installing dependencies and building the helpers (first run: a few minutes)" \
+  env OPENSTREAM_SKIP_MODEL=1 npm ci
+step "Packaging the app" build_app
+step "Signing it with the local certificate" bash "$ROOT/scripts/sign-app.sh" "$BUILT"
+step "Installing to $DEST" install_app
+
+IT_WORKED_URL="$(sed -n 's/.*"itWorkedUrl": *"\([^"]*\)".*/\1/p' "$ROOT/package.json")"
 
 cat <<DONE
 
-OpenStream is installed at $DEST.
+OpenStream is installed. Open it and press Allow on each step of the setup
+window (Accessibility, Input Monitoring, Microphone). The app then downloads
+a rewrite model (about 1 GB) and is ready. Rebuilding with ./install.sh keeps
+those permissions. Full log: $LOG
 
-First time only: open it and press Allow on each step of the setup window
-(Accessibility, Input Monitoring, Microphone). It then downloads the rewrite model (about 1 GB) and is ready.
-Rebuilding with ./install.sh keeps those permissions, because it signs every
-build with the same local certificate.
+Did it work? Tell us: $IT_WORKED_URL
 DONE

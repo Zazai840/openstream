@@ -182,3 +182,61 @@ test("sign-app.sh fails, rather than leaving an unsigned app, when the keychain 
     s.cleanup();
   }
 });
+
+// Intent: OPEN-59 part 2 - install output fits one screen (one line per step,
+// full log in a file) and ends with the "It worked" link from package.json.
+function runInstall({ failPackaging = false } = {}) {
+  const dir = scratch();
+  const root = path.join(dir, "repo");
+  const bin = path.join(dir, "bin");
+  const dest = path.join(dir, "Applications");
+  fs.mkdirSync(path.join(root, "scripts"), { recursive: true });
+  fs.mkdirSync(bin);
+  fs.mkdirSync(dest);
+  fs.copyFileSync(path.join(ROOT, "install.sh"), path.join(root, "install.sh"));
+  fs.copyFileSync(path.join(ROOT, "package.json"), path.join(root, "package.json"));
+  fs.writeFileSync(path.join(root, "scripts", "sign-app.sh"), "echo signing noise\n");
+  const defaults = {
+    uname: "echo arm64",
+    sw_vers: "echo 15.6.1",
+    node: "echo v26.7.0",
+    "xcode-select": "exit 0",
+    swift: "exit 0",
+    osascript: "exit 0",
+    pgrep: "exit 1",
+    npm: failPackaging
+      ? 'echo "npm noise $1"; [ "$1" = ci ] || { echo "vite: build exploded" >&2; exit 1; }'
+      : `echo "npm noise $1"; [ "$1" = ci ] || mkdir -p "${root}/release/mac-arm64/OpenStream.app"`,
+  };
+  for (const [name, body] of Object.entries(defaults)) stub(bin, name, body);
+  const result = spawnSync("/bin/bash", [path.join(root, "install.sh")], {
+    env: { PATH: `${bin}:/usr/bin:/bin`, HOME: dir, OPENSTREAM_INSTALL_DIR: dest },
+    encoding: "utf8",
+  });
+  const log = fs.readFileSync(path.join(root, "install.log"), "utf8");
+  const installed = fs.existsSync(path.join(dest, "OpenStream.app"));
+  fs.rmSync(dir, { recursive: true, force: true });
+  return { ...result, log, installed };
+}
+
+test("install.sh prints one line per step, keeps tool output in the log and ends with the It worked link", () => {
+  const r = runInstall();
+  assert.equal(r.status, 0, r.stderr);
+  const url = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).itWorkedUrl;
+  assert.match(r.stdout, /\[1\/4\] Installing dependencies.* done \(\d+s\)/);
+  assert.match(r.stdout, /\[4\/4\] Installing to .* done/);
+  assert.doesNotMatch(r.stdout, /npm noise|signing noise/);
+  assert.match(r.log, /npm noise ci[\s\S]*signing noise/);
+  assert.ok(r.stdout.trimEnd().split("\n").length <= 20, "fits one screen");
+  assert.ok(r.stdout.includes(`Did it work? Tell us: ${url}`));
+  assert.ok(r.installed);
+});
+
+test("install.sh shows the end of the log and stops when a step fails", () => {
+  const r = runInstall({ failPackaging: true });
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /\[2\/4\] Packaging the app \.\.\. failed/);
+  assert.match(r.stderr, /vite: build exploded/);
+  assert.doesNotMatch(r.stdout, /\[3\/4\]|Did it work/);
+  assert.equal(r.installed, false);
+});

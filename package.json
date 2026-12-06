@@ -7,6 +7,7 @@
   },
   "description": "Local-first voice dictation for macOS, built for developers.",
   "main": "electron/main.js",
+  "itWorkedUrl": "https://github.com/Zazai840/openstream/discussions/categories/it-worked",
   "scripts": {
     "dev:renderer": "vite",
     "dev:electron": "wait-on tcp:5173 && cross-env NODE_ENV=development electron .",

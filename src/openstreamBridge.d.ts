@@ -192,6 +192,7 @@ declare global {
         checkPermissions(): Promise<PermissionVerdict>;
         /** Raises the macOS prompt for one grant, then returns a fresh verdict. */
         requestPermission(key: PermissionKey): Promise<PermissionVerdict>;
+        openItWorked(): Promise<void>;
         openPrivacySettings(key: PermissionKey): Promise<void>;
         getSetupProgress(): Promise<SetupProgress | null>;
         retryModelDownload(): Promise<void>;

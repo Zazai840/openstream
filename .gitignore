@@ -45,3 +45,4 @@ spike/**/out/
 
 # Screen-recording sources - only the optimised assets/demo.{gif,mp4} are committed
 assets/*.mov
+install.log
