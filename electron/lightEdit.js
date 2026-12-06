@@ -4,6 +4,8 @@
 // through checkEdit() and anything that is not the same words in the same
 // order - minus a capped number of removals - is thrown away.
 
+const { chatCompletion } = require("./chatClient");
+
 const SYSTEM_PROMPT = [
   "You format dictated speech into written text. Keep the speaker's own words, in their order, in their voice. You may only:",
   "- add or fix punctuation and capital letters,",
@@ -79,19 +81,15 @@ function stripThinking(reply) {
   return reply.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
 }
 
-function createLightEditHttpAdapter(options) {
-  const {
-    chatCompletionsUrl,
-    fetchImpl = fetch,
-    // A flat floor (the ~330-token prompt takes about 0.5 s to read) plus a
-    // per-word allowance of roughly 1.5x the measured 17 ms a word: a flat
-    // limit would abort every long dictation.
-    baseTimeoutMs = 1500,
-    perWordTimeoutMs = 30,
-    // Same reason as breakPlacementHttpAdapter: AbortSignal.timeout's
-    // unref'd timer trips node --test on Node 22.
-    timeoutSignal = (ms) => AbortSignal.timeout(ms),
-  } = options;
+function createLightEditHttpAdapter({
+  chatCompletionsUrl,
+  // A flat floor (the ~330-token prompt takes about 0.5 s to read) plus a
+  // per-word allowance of roughly 1.5x the measured 17 ms a word: a flat
+  // limit would abort every long dictation.
+  baseTimeoutMs = 1500,
+  perWordTimeoutMs = 30,
+  ...transport
+}) {
   if (typeof chatCompletionsUrl !== "function") {
     throw new Error("Light-edit HTTP adapter requires a chatCompletionsUrl function");
   }
@@ -105,28 +103,18 @@ function createLightEditHttpAdapter(options) {
       { role: "user", content: example.user },
       { role: "assistant", content: example.assistant },
     ]);
-    const response = await fetchImpl(chatCompletionsUrl(), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      signal: timeoutSignal(baseTimeoutMs + perWordTimeoutMs * wordCount),
-      body: JSON.stringify({
-        messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          ...shots,
-          { role: "user", content: text },
-        ],
-        // Punctuation adds tokens beyond the words, and a word can be several tokens; 3 a word plus 64 is generous.
-        max_tokens: Math.min(900, wordCount * 3 + 64),
-        temperature: 0,
-        stream: false,
-        // Qwen3 reasons before answering unless told not to.
-        chat_template_kwargs: { enable_thinking: false },
-      }),
+    const reply = await chatCompletion({
+      ...transport,
+      url: chatCompletionsUrl(),
+      timeoutMs: baseTimeoutMs + perWordTimeoutMs * wordCount,
+      messages: [
+        { role: "system", content: SYSTEM_PROMPT },
+        ...shots,
+        { role: "user", content: text },
+      ],
+      // Punctuation adds tokens beyond the words, and a word can be several tokens; 3 a word plus 64 is generous.
+      maxTokens: Math.min(900, wordCount * 3 + 64),
     });
-    if (!response.ok) throw new Error(`rewrite model server returned ${response.status}`);
-    const body = await response.json();
-    const reply = body?.choices?.[0]?.message?.content;
-    if (typeof reply !== "string") throw new Error("rewrite model server returned an invalid edit reply");
     // Paragraph breaks are placed separately; a model-made line break would
     // bypass break safety, so the edit is one paragraph.
     return stripThinking(reply).replace(/\s*\n\s*/g, " ");

@@ -2,6 +2,7 @@ const path = require("path");
 const { resourcesRoot } = require("./paths");
 const { resolveModelPath, SUMMARY_MODEL, ensureModels } = require("./modelStore");
 const { createModelSupervisor } = require("./modelSupervisor");
+const { chatCompletion } = require("./chatClient");
 
 // The meeting summary model: Qwen3 4B in its own llama-server, started for one
 // summary and stopped right after. It is separate from the resident rewrite
@@ -42,25 +43,17 @@ function createSummaryModelServer({
     throw new Error("the summary model did not finish loading");
   }
 
-  async function complete(messages) {
-    const response = await fetchImpl(`${base}/v1/chat/completions`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      body: JSON.stringify({
-        messages,
-        max_tokens: 1500,
-        temperature: 0.2,
-        stream: false,
-        response_format: { type: "json_object" },
-        chat_template_kwargs: { enable_thinking: false },
-      }),
+  const complete = (messages) =>
+    chatCompletion({
+      url: `${base}/v1/chat/completions`,
+      fetchImpl,
+      messages,
+      maxTokens: 1500,
+      temperature: 0.2,
+      timeoutMs: REQUEST_TIMEOUT_MS,
+      extraBody: { response_format: { type: "json_object" } },
+      server: "the summary model server",
     });
-    if (!response.ok) throw new Error(`the summary model server returned ${response.status}`);
-    const reply = (await response.json())?.choices?.[0]?.message?.content;
-    if (typeof reply !== "string") throw new Error("the summary model server returned no reply");
-    return reply;
-  }
 
   // Downloads the weights the first time, runs `job(complete)` with the model
   // up, and always stops it. onProgress gets modelStore's progress events.
