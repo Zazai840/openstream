@@ -204,6 +204,7 @@ function runInstall({ failPackaging = false } = {}) {
     swift: "exit 0",
     osascript: "exit 0",
     pgrep: "exit 1",
+    ditto: 'cp -R "$1" "$2"',
     npm: failPackaging
       ? 'echo "npm noise $1"; [ "$1" = ci ] || { echo "vite: build exploded" >&2; exit 1; }'
       : `echo "npm noise $1"; [ "$1" = ci ] || mkdir -p "${root}/release/mac-arm64/OpenStream.app"`,
