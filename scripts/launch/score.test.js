@@ -5,39 +5,42 @@ const os = require("node:os");
 const path = require("node:path");
 const { loadSnapshots, mergeDaily, sumUniques, countStars, countOutsideIssues, scoreDay7, scoreDay14, verdict } = require("./score");
 
-// A hand-written reading with the daily figures GitHub gave the fork in late
-// 2026. Real exports stay in the local launch folder, out of git.
+// An invented reading in GitHub's shape. Real exports stay in the local launch
+// folder, out of git.
 const day = (timestamp, count, uniques) => ({ timestamp: `${timestamp}T00:00:00Z`, count, uniques });
 const fork = {
-  captured_at: "2026-12-06T06:08:43Z",
-  views: { views: [day("2026-11-30", 2, 1), day("2026-12-01", 1, 1), day("2026-12-03", 50, 9), day("2026-12-04", 2, 1)] },
-  clones: { clones: [day("2026-11-29", 1, 1), day("2026-12-02", 2, 1), day("2026-12-03", 141, 44), day("2026-12-04", 122, 42)] },
-  stargazers: [{ login: "a-visitor", starred_at: "2026-12-06T04:51:12Z" }, { login: "Zazai840", starred_at: "2026-12-06T05:28:59Z" }],
+  captured_at: "2027-01-20T05:17:00Z",
+  views: { views: [day("2027-01-12", 400, 120), day("2027-01-13", 300, 90), day("2027-01-15", 50, 20), day("2027-01-18", 20, 10), day("2027-01-19", 5, 4)] },
+  clones: { clones: [day("2027-01-12", 30, 15), day("2027-01-14", 20, 10), day("2027-01-17", 9, 5), day("2027-01-19", 8, 7)] },
+  stargazers: [
+    { login: "star-a", starred_at: "2027-01-13T10:00:00Z" },
+    { login: "star-b", starred_at: "2027-01-13T11:00:00Z" },
+    { login: "star-c", starred_at: "2027-01-18T23:59:00Z" },
+    { login: "star-d", starred_at: "2027-01-19T00:01:00Z" },
+  ],
   issues: [],
   discussions: [],
 };
-const upstream = { stargazers: Array.from({ length: 14 }, (_, i) => ({ login: `user${i}`, starred_at: `2026-09-0${3 + (i % 6)}T10:00:00Z` })).concat([{ login: "late", starred_at: "2026-12-02T10:00:00Z" }]) };
 const config = {
   team: ["Zazai840", "Nabzx"],
   targets: { days1to7: { visitors: 1000, cloners: 60, stars: 100, outsideIssues: 5 }, days8to14: { cloners: 15, itWorkedVisits: 10 } },
   wrongIf: { installWall: { minPoints: 100, maxClonerShare: 0.02 }, wrongAngle: { maxPoints: 20, maxVisitors: 200 } },
 };
 
-// Expected values below were summed by hand from the 6 Dec 2026 GitHub readings of the fork.
+// Expected values below are summed by hand from the rows above; days 1 to 7 are 12 to 18 January.
 test("unique visitors and cloners over a window are the sum of the daily uniques", () => {
-  assert.equal(sumUniques(mergeDaily([fork], "views"), "2026-11-28", "2026-12-04"), 12);
-  assert.equal(sumUniques(mergeDaily([fork], "clones"), "2026-11-28", "2026-12-04"), 88);
+  assert.equal(sumUniques(mergeDaily([fork], "views"), "2027-01-12", "2027-01-18"), 240);
+  assert.equal(sumUniques(mergeDaily([fork], "clones"), "2027-01-12", "2027-01-18"), 30);
 });
 
 test("a day captured twice takes the later snapshot", () => {
-  const early = { views: { views: [{ timestamp: "2026-12-03T00:00:00Z", count: 3, uniques: 2 }] } };
-  const late = { views: { views: [{ timestamp: "2026-12-03T00:00:00Z", count: 50, uniques: 9 }] } };
-  assert.equal(mergeDaily([early, late], "views").get("2026-12-03").uniques, 9);
+  const early = { views: { views: [{ timestamp: "2027-01-13T00:00:00Z", count: 3, uniques: 2 }] } };
+  const late = { views: { views: [{ timestamp: "2027-01-13T00:00:00Z", count: 30, uniques: 8 }] } };
+  assert.equal(mergeDaily([early, late], "views").get("2027-01-13").uniques, 8);
 });
 
 test("stars are counted by the day they were given", () => {
-  assert.equal(countStars(fork, "2026-12-06", "2026-12-06"), 2);
-  assert.equal(countStars(upstream, "2026-09-03", "2026-09-08"), 14);
+  assert.equal(countStars(fork, "2027-01-12", "2027-01-18"), 3); // the 18th at 23:59 counts, the 19th at 00:01 does not
 });
 
 test("issues by the team, pull requests and bots do not count as outside", () => {
@@ -54,15 +57,17 @@ test("issues by the team, pull requests and bots do not count as outside", () =>
 });
 
 test("day 7 reads days 1 to 7 from the snapshot taken after day 7 and names the targets it misses", () => {
-  const r = scoreDay7({ config: { ...config, postDate: "2026-11-28" }, snapshots: [fork], points: 150 });
-  assert.deepEqual(r.window, ["2026-11-28", "2026-12-04"]);
-  assert.equal(r.rows.visitors.actual, 12);
+  const r = scoreDay7({ config: { ...config, postDate: "2027-01-12" }, snapshots: [fork], points: 150 });
+  assert.deepEqual(r.window, ["2027-01-12", "2027-01-18"]);
+  assert.equal(r.rows.visitors.actual, 240);
   assert.equal(r.rows.visitors.met, false);
-  assert.equal(r.rows.cloners.met, true); // 88 cloners, 86 of them crew and CI: why the window must be kept quiet
+  assert.equal(r.rows.cloners.actual, 30);
+  assert.equal(r.rows.cloners.met, false);
+  assert.equal(r.rows.stars.actual, 3);
 });
 
 test("day 7 refuses to score before day 7 is complete", () => {
-  assert.throws(() => scoreDay7({ config: { ...config, postDate: "2026-12-05" }, snapshots: [fork], points: 10 }), /not complete yet/);
+  assert.throws(() => scoreDay7({ config: { ...config, postDate: "2027-01-14" }, snapshots: [fork], points: 10 }), /not complete yet/);
 });
 
 test("the two wrong-if conditions from the plan", () => {
