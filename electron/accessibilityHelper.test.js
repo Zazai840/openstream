@@ -305,3 +305,52 @@ test("restart replaces the running helper with a new process and serves requests
   assert.equal((await fresh).bundleId, "com.apple.TextEdit");
   helper.stop();
 });
+
+// Captured failure: a helper that stays trusted but reports "no frontmost
+// application" held all six dictations until OpenStream was relaunched.
+test("a stuck helper reporting no frontmost application is replaced and the context read retried", async () => {
+  const children = [];
+  const helper = createAccessibilityHelper({
+    spawnProcess: () => {
+      const child = fakeProcess();
+      child.requests = readRequests(child);
+      children.push(child);
+      return child;
+    },
+  });
+  helper.start();
+
+  const contextPromise = helper.getFocusContext();
+  await nextTurn();
+  children[0].stdout.write(
+    '{"id":"1","status":"error","reason":"no frontmost application","trusted":true}\n',
+  );
+  await nextTurn();
+
+  assert.equal(children.length, 2);
+  assert.deepEqual(children[1].requests, [{ id: "2", cmd: "context" }]);
+  children[1].stdout.write('{"id":"2","status":"ok","bundleId":"com.apple.Notes","isOneLineField":false}\n');
+
+  assert.deepEqual(await contextPromise, { bundleId: "com.apple.Notes", isOneLineField: false, axReady: true });
+  helper.stop();
+});
+
+test("a lost Accessibility grant is not retried through a new helper", async () => {
+  const children = [];
+  const helper = createAccessibilityHelper({
+    spawnProcess: () => {
+      const child = fakeProcess();
+      children.push(child);
+      return child;
+    },
+  });
+  helper.start();
+
+  const contextPromise = helper.getFocusContext();
+  await nextTurn();
+  children[0].stdout.write('{"id":"1","status":"error","reason":"no frontmost application","trusted":false}\n');
+
+  await assert.rejects(contextPromise, /no frontmost application \(trusted=false\)/);
+  assert.equal(children.length, 1);
+  helper.stop();
+});
