@@ -47,3 +47,19 @@ test("dismissing a held result prevents stale copies", () => {
   assert.equal(controller.copy(), false);
   assert.deepEqual(clipboardWrites, []);
 });
+
+test("copying a held result puts it on the clipboard and closes the panel", () => {
+  let hides = 0;
+  const clipboardWrites = [];
+  const controller = createHeldResultController({
+    showHeldResult() {},
+    hideHeldResult: () => hides++,
+    writeClipboard: (text) => clipboardWrites.push(text),
+  });
+
+  controller.hold("Complete finished text.");
+  assert.equal(controller.copy(), true);
+
+  assert.deepEqual(clipboardWrites, ["Complete finished text."]);
+  assert.equal(hides, 1);
+});

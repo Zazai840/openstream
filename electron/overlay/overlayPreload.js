@@ -13,9 +13,6 @@ contextBridge.exposeInMainWorld("openstreamOverlay", {
   onVoiceEditMessage(callback) {
     ipcRenderer.on("voice-edit-message", (_event, text) => callback(text));
   },
-  onHeldResultCopied(callback) {
-    ipcRenderer.on("held-result-copied", () => callback());
-  },
   onCallPill(callback) {
     ipcRenderer.on("call-pill", (_event, details) => callback(details));
   },

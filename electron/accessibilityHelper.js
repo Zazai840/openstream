@@ -114,7 +114,14 @@ function createAccessibilityHelper({
   }
 
   async function getFocusContext() {
-    const reply = await request("context");
+    let reply = await request("context");
+    // A long-lived helper can lose its frontmost-app reading for good while
+    // its trust is fine (a fresh process reads it correctly), which held every
+    // dictation until OpenStream was relaunched. A new process is the cure.
+    if (reply.status === "error" && reply.reason === "no frontmost application" && reply.trusted === true) {
+      restart();
+      reply = await request("context");
+    }
     if (
       reply.status !== "ok" ||
       typeof reply.bundleId !== "string" ||

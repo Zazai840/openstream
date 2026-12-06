@@ -1166,8 +1166,9 @@ function isOverlaySender(event) {
 }
 
 ipcMain.on("copy-held-result", (event) => {
-  if (!isOverlaySender(event) || !heldResultController.copy()) return;
-  overlayWin.webContents.send("held-result-copied");
+  if (!isOverlaySender(event)) return;
+  const priorApp = recordingPresses.get(currentPressId)?.frontmostRead;
+  if (heldResultController.copy()) returnFocusTo(priorApp);
 });
 
 // Clicking a control on the pill makes macOS activate OpenStream even though

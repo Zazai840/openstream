@@ -152,10 +152,6 @@ window.openstreamOverlay.onHeldResult((text) => {
   document.body.dataset.state = "held";
 });
 
-window.openstreamOverlay.onHeldResultCopied(() => {
-  copyButton.textContent = "Copied";
-});
-
 copyButton.addEventListener("click", () => {
   window.openstreamOverlay.copyHeldResult();
 });
