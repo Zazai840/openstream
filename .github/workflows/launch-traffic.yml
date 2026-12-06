@@ -1,7 +1,7 @@
 name: Launch traffic
 
 # Saves the fork's GitHub traffic once a day while the launch window is open:
-# 5 days before the post to the morning after day 14. GitHub keeps traffic for
+# 5 days before the post to 16 days after it (GitHub's traffic reading lags about two days). GitHub keeps traffic for
 # only 14 days, so a missed week is gone. Each snapshot is a workflow artifact
 # (kept 90 days), not a commit, so nothing lands in the repository.
 #

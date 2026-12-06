@@ -27,13 +27,14 @@ function isoDay(date) {
   return date.toISOString().slice(0, 10);
 }
 
-// The post day is day 1. Capture runs from 5 days before it to the morning after
-// day 14, which is when day 14's daily bucket is complete.
+// The post day is day 1. Capture runs from 5 days before it to 16 days after:
+// GitHub's traffic reading lags about two days, so day 14's bucket (post + 13)
+// only shows up around post + 15, and one more day covers a late reading.
 function captureWindow(postDate) {
   // V8 parses loose text such as "12 JanuaryT00:00:00Z", so check the shape first.
   const post = /^\d{4}-\d{2}-\d{2}$/.test(postDate) ? Date.parse(`${postDate}T00:00:00Z`) : NaN;
   if (Number.isNaN(post)) throw new Error(`postDate must be YYYY-MM-DD, got ${postDate}`);
-  return { start: isoDay(new Date(post - 5 * DAY_MS)), end: isoDay(new Date(post + 14 * DAY_MS)) };
+  return { start: isoDay(new Date(post - 5 * DAY_MS)), end: isoDay(new Date(post + 16 * DAY_MS)) };
 }
 
 function inCaptureWindow(postDate, today) {

@@ -9,6 +9,8 @@
 // of git: OPENSTREAM_LAUNCH_DIR, default ~/openstream-launch (snapshots in data/).
 //
 // Conventions, so two readers get one answer:
+//  - GitHub's reading lags about two days, so each score refuses until a snapshot
+//    holds the traffic bucket for the window's last day.
 //  - Day 1 is the post date (UTC). Days 1-7 are post..post+6, days 8-14 post+7..post+13.
 //  - "Visitors" and "cloners" are the sum of GitHub's daily uniques. A person who
 //    returns on another day counts again, so the sum is an upper bound.
@@ -82,6 +84,14 @@ function itWorkedCount(snap, itWorkedPath) {
   return row ? row.count : null;
 }
 
+// GitHub's reading lags about two days, so a snapshot taken on day 8 may not hold
+// day 7's bucket yet. Zero days are listed as zero rows, so a missing bucket
+// means "not reported yet", never "no traffic".
+function requireDay(snapshots, day, label) {
+  const have = (kind) => mergeDaily(snapshots, kind).has(day);
+  if (!have("views") || !have("clones")) throw new Error(`${label} is not complete yet: no snapshot holds GitHub's traffic bucket for ${day}`);
+}
+
 function firstSnapshotOnOrAfter(snapshots, date) {
   return snapshots.find((s) => s.captured_at.slice(0, 10) >= date);
 }
@@ -96,6 +106,7 @@ function scoreDay7({ config, snapshots, points }) {
   const to = addDays(post, 6);
   const snap = firstSnapshotOnOrAfter(snapshots, addDays(post, 7));
   if (!snap) throw new Error(`no snapshot captured on or after ${addDays(post, 7)}: day 7 is not complete yet`);
+  requireDay(snapshots, to, "day 7");
   const t = config.targets.days1to7;
   const visitors = sumUniques(mergeDaily(snapshots, "views"), from, to);
   const cloners = sumUniques(mergeDaily(snapshots, "clones"), from, to);
@@ -126,6 +137,7 @@ function scoreDay14({ config, snapshots, itWorkedPath }) {
   const to = addDays(post, 13);
   const end = firstSnapshotOnOrAfter(snapshots, addDays(post, 14));
   if (!end) throw new Error(`no snapshot captured on or after ${addDays(post, 14)}: day 14 is not complete yet`);
+  requireDay(snapshots, to, "day 14");
   const mid = firstSnapshotOnOrAfter(snapshots, addDays(post, 7));
   const t = config.targets.days8to14;
   // GitHub's popular-paths count is a rolling 14 days, so days 8-14 are the

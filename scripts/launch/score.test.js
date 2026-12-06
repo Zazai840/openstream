@@ -10,8 +10,8 @@ const { loadSnapshots, mergeDaily, sumUniques, countStars, countOutsideIssues, s
 const day = (timestamp, count, uniques) => ({ timestamp: `${timestamp}T00:00:00Z`, count, uniques });
 const fork = {
   captured_at: "2027-01-20T05:17:00Z",
-  views: { views: [day("2027-01-12", 400, 120), day("2027-01-13", 300, 90), day("2027-01-15", 50, 20), day("2027-01-18", 20, 10), day("2027-01-19", 5, 4)] },
-  clones: { clones: [day("2027-01-12", 30, 15), day("2027-01-14", 20, 10), day("2027-01-17", 9, 5), day("2027-01-19", 8, 7)] },
+  views: { views: [day("2027-01-12", 400, 120), day("2027-01-13", 300, 90), day("2027-01-15", 50, 20), day("2027-01-18", 20, 10), day("2027-01-19", 5, 4), day("2027-01-20", 0, 0)] },
+  clones: { clones: [day("2027-01-12", 30, 15), day("2027-01-14", 20, 10), day("2027-01-17", 9, 5), day("2027-01-18", 0, 0), day("2027-01-19", 8, 7), day("2027-01-20", 0, 0)] },
   stargazers: [
     { login: "star-a", starred_at: "2027-01-13T10:00:00Z" },
     { login: "star-b", starred_at: "2027-01-13T11:00:00Z" },
@@ -100,7 +100,8 @@ test("snapshots are found inside the per-artifact folders gh run download create
 test("day 14 counts the It worked link visits gained between the day-7 and day-14 readings", () => {
   const snap = (date, count) => ({
     captured_at: `${date}T05:00:00Z`,
-    clones: { clones: [{ timestamp: "2027-01-20T00:00:00Z", count: 20, uniques: 16 }] },
+    views: { views: [day("2027-01-25", 0, 0)] },
+    clones: { clones: [day("2027-01-20", 20, 16), day("2027-01-25", 0, 0)] },
     paths: [{ path: "/Zazai840/openstream/discussions/categories/it-worked", count }],
   });
   const r = scoreDay14({
@@ -114,11 +115,16 @@ test("day 14 counts the It worked link visits gained between the day-7 and day-1
 });
 
 test("day 14 says the It worked visits cannot be measured when GitHub's top 10 paths drop the link", () => {
-  const snap = (date, paths) => ({ captured_at: `${date}T05:00:00Z`, clones: { clones: [] }, paths });
+  const snap = (date, paths) => ({ captured_at: `${date}T05:00:00Z`, views: { views: [day("2027-01-25", 0, 0)] }, clones: { clones: [day("2027-01-25", 0, 0)] }, paths });
   const link = "/Zazai840/openstream/discussions/categories/it-worked";
   const run = (mid, end) =>
     scoreDay14({ config: { ...config, postDate: "2027-01-12" }, snapshots: [snap("2027-01-19", mid), snap("2027-01-26", end)], itWorkedPath: link }).rows.itWorkedVisits;
   assert.equal(run([{ path: link, count: 9 }], []).met, null); // fell out of the top 10
   assert.equal(run([{ path: link, count: 9 }], [{ path: link, count: 4 }]).met, null); // rolling window shrank
   assert.equal(run([], []).met, null); // never in the top 10: unknown, not zero visits
+});
+
+test("a score refuses while GitHub has not yet reported the window's last day", () => {
+  const lagging = { ...fork, views: { views: fork.views.views.filter((r) => r.timestamp.slice(0, 10) < "2027-01-18") } };
+  assert.throws(() => scoreDay7({ config: { ...config, postDate: "2027-01-12" }, snapshots: [lagging], points: 10 }), /no snapshot holds GitHub's traffic bucket for 2027-01-18/);
 });
