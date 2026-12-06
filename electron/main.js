@@ -1339,6 +1339,10 @@ ipcMain.handle("app:request-permission", async (event, key) => {
   return checkPermissions();
 });
 
+// The URL is fixed in package.json, never taken from the renderer, so the
+// renderer cannot ask the app to open an arbitrary address.
+ipcMain.handle("app:open-it-worked", () => shell.openExternal(require("../package.json").itWorkedUrl));
+
 ipcMain.handle("app:open-privacy-settings", (event, key) => {
   const url = SETTINGS_URLS[key];
   if (url) shell.openExternal(url);

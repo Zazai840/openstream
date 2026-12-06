@@ -70,6 +70,7 @@ contextBridge.exposeInMainWorld("openstream", {
     setLoginItem: (enabled) => ipcRenderer.invoke("app:set-login-item", enabled),
     checkPermissions: () => ipcRenderer.invoke("app:check-permissions"),
     requestPermission: (key) => ipcRenderer.invoke("app:request-permission", key),
+    openItWorked: () => ipcRenderer.invoke("app:open-it-worked"),
     openPrivacySettings: (key) => ipcRenderer.invoke("app:open-privacy-settings", key),
     getSetupProgress: () => ipcRenderer.invoke("app:get-setup-progress"),
     retryModelDownload: () => ipcRenderer.invoke("app:retry-model-download"),
