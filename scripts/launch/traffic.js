@@ -9,10 +9,15 @@
 //   node scripts/launch/traffic.js snapshot [--repo owner/name] [--out dir]
 //   node scripts/launch/traffic.js in-window            exit 0 inside the capture window
 //
+// The post date comes from LAUNCH_POST_DATE (a repository variable in the
+// workflow) or, locally, from launch.json in the launch folder, which is kept
+// out of git: OPENSTREAM_LAUNCH_DIR, default ~/openstream-launch.
+//
 // The traffic endpoints need push access, so `gh` must be signed in as the owner
-// (or hold a token with that access; see docs/launch/README.md).
+// (or hold a token with that access; see the launch folder's README).
 
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
@@ -122,9 +127,10 @@ function arg(argv, flag, fallback) {
 
 function main(argv) {
   const [cmd] = argv;
-  const root = path.join(__dirname, "..", "..");
+  const launchDir = process.env.OPENSTREAM_LAUNCH_DIR || path.join(os.homedir(), "openstream-launch");
   if (cmd === "in-window") {
-    const { postDate } = JSON.parse(fs.readFileSync(path.join(root, "docs/launch/launch.json"), "utf8"));
+    const configFile = path.join(launchDir, "launch.json");
+    const postDate = process.env.LAUNCH_POST_DATE || (fs.existsSync(configFile) ? JSON.parse(fs.readFileSync(configFile, "utf8")).postDate : null);
     const today = isoDay(new Date());
     const inside = inCaptureWindow(postDate, today);
     console.log(inside ? `in window (post ${postDate})` : `outside window (post ${postDate || "not set"}, today ${today})`);
@@ -132,7 +138,7 @@ function main(argv) {
   }
   if (cmd === "snapshot") {
     const repo = arg(argv, "--repo", "Zazai840/openstream");
-    const file = saveSnapshot(snapshot(repo), arg(argv, "--out", path.join(root, "launch-data")));
+    const file = saveSnapshot(snapshot(repo), arg(argv, "--out", path.join(launchDir, "data")));
     console.log(`saved ${file}`);
     return;
   }

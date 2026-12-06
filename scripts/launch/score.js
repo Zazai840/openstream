@@ -1,9 +1,12 @@
 #!/usr/bin/env node
-// Scores the Show HN prediction in docs/launch/launch.json against the daily
+// Scores the Show HN prediction in launch.json against the daily
 // snapshots that scripts/launch/traffic.js saved.
 //
-//   node scripts/launch/score.js --data launch-data --day 7 [--points N | --hn-id ID]
-//   node scripts/launch/score.js --data launch-data --day 14 [--points N | --hn-id ID]
+//   node scripts/launch/score.js --day 7 [--points N | --hn-id ID]
+//   node scripts/launch/score.js --day 14
+//
+// Reads launch.json and the snapshots from the launch folder, which is kept out
+// of git: OPENSTREAM_LAUNCH_DIR, default ~/openstream-launch (snapshots in data/).
 //
 // Conventions, so two readers get one answer:
 //  - Day 1 is the post date (UTC). Days 1-7 are post..post+6, days 8-14 post+7..post+13.
@@ -15,6 +18,7 @@
 //    keep pushes and pull requests quiet during the window.
 
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 
 const DAY_MS = 86_400_000;
@@ -144,9 +148,10 @@ async function hnPoints(id) {
 async function main(argv) {
   const get = (flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] : undefined);
   const root = path.join(__dirname, "..", "..");
-  const config = JSON.parse(fs.readFileSync(path.join(root, "docs/launch/launch.json"), "utf8"));
-  if (!config.postDate) throw new Error("docs/launch/launch.json has no postDate yet");
-  const snapshots = loadSnapshots(get("--data") || path.join(root, "launch-data"), config.repo);
+  const launchDir = process.env.OPENSTREAM_LAUNCH_DIR || path.join(os.homedir(), "openstream-launch");
+  const config = JSON.parse(fs.readFileSync(path.join(launchDir, "launch.json"), "utf8"));
+  if (!config.postDate) throw new Error("launch.json has no postDate yet");
+  const snapshots = loadSnapshots(get("--data") || path.join(launchDir, "data"), config.repo);
   const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
   const itWorkedPath = new URL(pkg.itWorkedUrl).pathname;
   const day = get("--day");

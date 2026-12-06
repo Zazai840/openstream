@@ -47,5 +47,3 @@ spike/**/out/
 assets/*.mov
 install.log
 
-# Local launch snapshots (the launch-data branch holds the real ones)
-launch-data/

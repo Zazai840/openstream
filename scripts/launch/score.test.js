@@ -4,11 +4,17 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { mergeDaily, sumUniques, countStars, countOutsideIssues, scoreDay7, scoreDay14, verdict } = require("./score");
 
-const baselineDir = path.join(__dirname, "../../docs/launch/baseline");
-const load = (repo) => JSON.parse(fs.readFileSync(path.join(baselineDir, repo, "2026-12-06.json"), "utf8"));
-const fork = load("Zazai840_openstream");
-const upstream = load("Nabzx_openstream");
-const config = JSON.parse(fs.readFileSync(path.join(__dirname, "../../docs/launch/launch.json"), "utf8"));
+// Real GitHub readings of 6 December 2026: the fork's snapshot and the stars of
+// Nabzx/openstream. The prediction's own numbers (launch.json) are kept out of
+// git, so the tests carry the ones they need.
+const load = (name) => JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", name), "utf8"));
+const fork = load("fork-2026-12-06.json");
+const upstream = load("upstream-stars-2026-12-06.json");
+const config = {
+  team: ["Zazai840", "Nabzx"],
+  targets: { days1to7: { visitors: 1000, cloners: 60, stars: 100, outsideIssues: 5 }, days8to14: { cloners: 15, itWorkedVisits: 10 } },
+  wrongIf: { installWall: { minPoints: 100, maxClonerShare: 0.02 }, wrongAngle: { maxPoints: 20, maxVisitors: 200 } },
+};
 
 // Expected values below were summed by hand from the 6 Dec 2026 GitHub readings of the fork.
 test("unique visitors and cloners over a window are the sum of the daily uniques", () => {
