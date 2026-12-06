@@ -12,8 +12,10 @@
 //  - Day 1 is the post date (UTC). Days 1-7 are post..post+6, days 8-14 post+7..post+13.
 //  - "Visitors" and "cloners" are the sum of GitHub's daily uniques. A person who
 //    returns on another day counts again, so the sum is an upper bound.
-//  - Daily buckets come from every snapshot; where two snapshots cover the same
-//    day, the later one wins, because a day is incomplete until the next morning.
+//  - Daily buckets are merged across every snapshot; where two snapshots cover
+//    the same day, the later one wins, because a day is incomplete until the next
+//    morning. One missing snapshot therefore costs nothing while a neighbour holds
+//    the same days.
 //  - Own clones count. CI and crew clones inflated the pre-launch baseline, so
 //    keep pushes and pull requests quiet during the window.
 
@@ -27,13 +29,21 @@ function addDays(date, n) {
   return new Date(Date.parse(`${date}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
 }
 
+// Finds <owner_repo>/<date>.json at any depth: `gh run download` puts each
+// workflow artifact in a folder of its own (data/launch-traffic-<run>/...),
+// while a manual snapshot lands directly in data/.
 function loadSnapshots(dataDir, repo) {
-  const dir = path.join(dataDir, repo.replace("/", "_"));
-  return fs
-    .readdirSync(dir)
-    .filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f))
-    .map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")))
-    .sort((a, b) => a.captured_at.localeCompare(b.captured_at));
+  const slug = repo.replace("/", "_");
+  const found = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (path.basename(dir) === slug && /^\d{4}-\d{2}-\d{2}\.json$/.test(entry.name)) found.push(JSON.parse(fs.readFileSync(full, "utf8")));
+    }
+  };
+  walk(dataDir);
+  return found.sort((a, b) => a.captured_at.localeCompare(b.captured_at));
 }
 
 function mergeDaily(snapshots, kind) {
@@ -65,9 +75,11 @@ function countStars(snap, from, to) {
   return snap.stargazers.filter((s) => s.starred_at.slice(0, 10) >= from && s.starred_at.slice(0, 10) <= to).length;
 }
 
+// GitHub lists only the top 10 paths over a rolling 14 days, so a missing path
+// means "not in the top 10", which is not the same as zero visits.
 function itWorkedCount(snap, itWorkedPath) {
   const row = snap.paths.find((p) => p.path === itWorkedPath);
-  return row ? row.count : 0;
+  return row ? row.count : null;
 }
 
 function firstSnapshotOnOrAfter(snapshots, date) {
@@ -85,8 +97,8 @@ function scoreDay7({ config, snapshots, points }) {
   const snap = firstSnapshotOnOrAfter(snapshots, addDays(post, 7));
   if (!snap) throw new Error(`no snapshot captured on or after ${addDays(post, 7)}: day 7 is not complete yet`);
   const t = config.targets.days1to7;
-  const visitors = sumUniques(mergeDaily([snap], "views"), from, to);
-  const cloners = sumUniques(mergeDaily([snap], "clones"), from, to);
+  const visitors = sumUniques(mergeDaily(snapshots, "views"), from, to);
+  const cloners = sumUniques(mergeDaily(snapshots, "clones"), from, to);
   const rows = {
     visitors: pass(visitors, t.visitors),
     cloners: pass(cloners, t.cloners),
@@ -100,10 +112,10 @@ function verdict(config, points, visitors, cloners) {
   const w = config.wrongIf;
   const findings = [];
   if (points > w.installWall.minPoints && visitors > 0 && cloners / visitors < w.installWall.maxClonerShare) {
-    findings.push("WRONG: the post passed 100 points but cloners are under 2% of visitors. Install is the wall; the next work is friction, not more channels.");
+    findings.push(`WRONG: the post passed ${w.installWall.minPoints} points but cloners are under ${w.installWall.maxClonerShare * 100}% of visitors. Install is the wall; the next work is friction, not more channels.`);
   }
   if (points < w.wrongAngle.maxPoints && visitors < w.wrongAngle.maxVisitors) {
-    findings.push("WRONG: under 20 points and under 200 visitors. The angle is wrong; try once with privacy and no subscription, then stop posting.");
+    findings.push(`WRONG: under ${w.wrongAngle.maxPoints} points and under ${w.wrongAngle.maxVisitors} visitors. The angle is wrong; try once with privacy and no subscription, then stop posting.`);
   }
   return findings;
 }
@@ -118,20 +130,22 @@ function scoreDay14({ config, snapshots, itWorkedPath }) {
   const t = config.targets.days8to14;
   // GitHub's popular-paths count is a rolling 14 days, so days 8-14 are the
   // growth between the day-7 and day-14 readings.
-  const visits = itWorkedCount(end, itWorkedPath) - (mid && mid !== end ? itWorkedCount(mid, itWorkedPath) : 0);
+  const atEnd = itWorkedCount(end, itWorkedPath);
+  const atMid = mid && mid !== end ? itWorkedCount(mid, itWorkedPath) : 0;
+  const visits = atEnd === null || atMid === null || atEnd < atMid ? null : atEnd - atMid;
   return {
     window: [from, to],
     snapshot: end.captured_at,
     rows: {
-      cloners: pass(sumUniques(mergeDaily([end], "clones"), from, to), t.cloners),
-      itWorkedVisits: pass(visits, t.itWorkedVisits),
+      cloners: pass(sumUniques(mergeDaily(snapshots, "clones"), from, to), t.cloners),
+      itWorkedVisits: visits === null ? { actual: null, target: t.itWorkedVisits, met: null } : pass(visits, t.itWorkedVisits),
     },
   };
 }
 
 function render(title, result, baselinePerWeek) {
   const lines = [`## ${title}`, "", `Window ${result.window[0]} to ${result.window[1]}, snapshot ${result.snapshot}.`, "", "| Measure | Actual | Target | Met |", "|---|---|---|---|"];
-  for (const [name, r] of Object.entries(result.rows)) lines.push(`| ${name} | ${r.actual} | ${r.target} | ${r.met ? "yes" : "no"} |`);
+  for (const [name, r] of Object.entries(result.rows)) lines.push(r.met === null ? `| ${name} | not measurable (the link left GitHub's top 10 paths) | ${r.target} | n/a |` : `| ${name} | ${r.actual} | ${r.target} | ${r.met ? "yes" : "no"} |`);
   if (result.verdict) {
     lines.push("", `Baseline before launch, per week: ${JSON.stringify(baselinePerWeek)}.`, "");
     lines.push(...(result.verdict.length ? result.verdict : ["Neither wrong-if condition holds."]));
@@ -172,4 +186,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { addDays, mergeDaily, sumUniques, countOutsideIssues, countStars, scoreDay7, scoreDay14, verdict };
+module.exports = { loadSnapshots, addDays, mergeDaily, sumUniques, countOutsideIssues, countStars, scoreDay7, scoreDay14, verdict };

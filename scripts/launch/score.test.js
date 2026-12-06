@@ -1,15 +1,22 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
-const { mergeDaily, sumUniques, countStars, countOutsideIssues, scoreDay7, scoreDay14, verdict } = require("./score");
+const { loadSnapshots, mergeDaily, sumUniques, countStars, countOutsideIssues, scoreDay7, scoreDay14, verdict } = require("./score");
 
-// Real GitHub readings of 6 December 2026: the fork's snapshot and the stars of
-// Nabzx/openstream. The prediction's own numbers (launch.json) are kept out of
-// git, so the tests carry the ones they need.
-const load = (name) => JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", name), "utf8"));
-const fork = load("fork-2026-12-06.json");
-const upstream = load("upstream-stars-2026-12-06.json");
+// A hand-written reading with the daily figures GitHub gave the fork in late
+// 2026. Real exports stay in the local launch folder, out of git.
+const day = (timestamp, count, uniques) => ({ timestamp: `${timestamp}T00:00:00Z`, count, uniques });
+const fork = {
+  captured_at: "2026-12-06T06:08:43Z",
+  views: { views: [day("2026-11-30", 2, 1), day("2026-12-01", 1, 1), day("2026-12-03", 50, 9), day("2026-12-04", 2, 1)] },
+  clones: { clones: [day("2026-11-29", 1, 1), day("2026-12-02", 2, 1), day("2026-12-03", 141, 44), day("2026-12-04", 122, 42)] },
+  stargazers: [{ login: "a-visitor", starred_at: "2026-12-06T04:51:12Z" }, { login: "Zazai840", starred_at: "2026-12-06T05:28:59Z" }],
+  issues: [],
+  discussions: [],
+};
+const upstream = { stargazers: Array.from({ length: 14 }, (_, i) => ({ login: `user${i}`, starred_at: `2026-09-0${3 + (i % 6)}T10:00:00Z` })).concat([{ login: "late", starred_at: "2026-12-02T10:00:00Z" }]) };
 const config = {
   team: ["Zazai840", "Nabzx"],
   targets: { days1to7: { visitors: 1000, cloners: 60, stars: 100, outsideIssues: 5 }, days8to14: { cloners: 15, itWorkedVisits: 10 } },
@@ -66,6 +73,25 @@ test("the two wrong-if conditions from the plan", () => {
   assert.deepEqual(verdict(config, 100, 1000, 10), []); // exactly 100 points has not passed 100
 });
 
+test("the verdict names the thresholds in the config, not fixed numbers", () => {
+  const changed = { ...config, wrongIf: { ...config.wrongIf, installWall: { minPoints: 150, maxClonerShare: 0.05 } } };
+  assert.match(verdict(changed, 200, 1000, 10)[0], /passed 150 points .* under 5% of visitors/);
+});
+
+test("snapshots are found inside the per-artifact folders gh run download creates", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "launch-data-"));
+  const put = (folder, date) => {
+    const target = path.join(dir, folder, "Zazai840_openstream");
+    fs.mkdirSync(target, { recursive: true });
+    fs.writeFileSync(path.join(target, `${date}.json`), JSON.stringify({ captured_at: `${date}T05:17:00Z` }));
+  };
+  put("launch-traffic-222", "2027-01-20");
+  put("launch-traffic-111", "2027-01-19");
+  put(".", "2027-01-21"); // a manual snapshot saved straight into data/
+  assert.deepEqual(loadSnapshots(dir, "Zazai840/openstream").map((s) => s.captured_at.slice(0, 10)), ["2027-01-19", "2027-01-20", "2027-01-21"]);
+  fs.rmSync(dir, { recursive: true });
+});
+
 test("day 14 counts the It worked link visits gained between the day-7 and day-14 readings", () => {
   const snap = (date, count) => ({
     captured_at: `${date}T05:00:00Z`,
@@ -80,4 +106,14 @@ test("day 14 counts the It worked link visits gained between the day-7 and day-1
   assert.equal(r.rows.itWorkedVisits.actual, 11);
   assert.equal(r.rows.itWorkedVisits.met, true);
   assert.equal(r.rows.cloners.actual, 16);
+});
+
+test("day 14 says the It worked visits cannot be measured when GitHub's top 10 paths drop the link", () => {
+  const snap = (date, paths) => ({ captured_at: `${date}T05:00:00Z`, clones: { clones: [] }, paths });
+  const link = "/Zazai840/openstream/discussions/categories/it-worked";
+  const run = (mid, end) =>
+    scoreDay14({ config: { ...config, postDate: "2027-01-12" }, snapshots: [snap("2027-01-19", mid), snap("2027-01-26", end)], itWorkedPath: link }).rows.itWorkedVisits;
+  assert.equal(run([{ path: link, count: 9 }], []).met, null); // fell out of the top 10
+  assert.equal(run([{ path: link, count: 9 }], [{ path: link, count: 4 }]).met, null); // rolling window shrank
+  assert.equal(run([], []).met, null); // never in the top 10: unknown, not zero visits
 });
