@@ -35,7 +35,7 @@ function createDictationIntake(options) {
     // so the model never returns a LIST line in production. The parse still
     // runs and its diagnostics still fire - that's the telemetry a future
     // prompt needs - but the range is only rendered when this is switched on.
-    // See spike/list-boundaries-125/FINDINGS.md.
+    // See #125.
     listDetection = false,
     // #259: an optional user-supplied post-processing hook, the last
     // transform before delivery. Defaults to a no-op passthrough so

@@ -1228,7 +1228,7 @@ ipcMain.handle("settings:get", () => settingsStore.get());
 // Is an HTTP server answering on this URL at all? Any response - even a
 // 404 - means the process is up and listening; a connection error or
 // timeout means it's still loading its shaders (cold start is 15-20s -
-// see docs/progress). Used only for the Home page's status section.
+// measured at first launch). Used only for the Home page's status section.
 function probeHttp(url, timeoutMs = 800) {
   return new Promise((resolve) => {
     const request = http.get(url, (response) => {

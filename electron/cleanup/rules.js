@@ -1,7 +1,7 @@
 // Deterministic prose cleanup for transcribed dictation - the whole cleanup
 // path on a normal dictation, per #24/#45. Budget: 0.1-1.0ms, so rules stay
-// cheap and stateless. Faithful port of the throwaway spike at
-// spike/llm-cleanup-latency/rules.py, which #24 was measured against.
+// cheap and stateless. Faithful port of the throwaway spike
+// (since removed; see #24) that #24 was measured against.
 //
 // Known limitation carried over from the spike (recorded in #45): run-on
 // segmentation splits on conjunctions, which can land a boundary mid-clause

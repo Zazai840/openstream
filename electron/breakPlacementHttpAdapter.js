@@ -4,7 +4,7 @@
 // break onto its own first digit.
 //
 // #125 tried to widen this to a second labelled line for list boundaries
-// (BREAKS: / LIST:). The spike (spike/list-boundaries-125/) measured that on
+// (BREAKS: / LIST:). The #125 spike measured that on
 // SmolLM2-1.7B and it regressed break placement badly - the model emitted
 // `BREAKS: 1` on every sample, which #67's wording reliably suppressed - and
 // over-triggered lists on 5 of 6 non-lists. So the live prompt stays

@@ -70,8 +70,6 @@ Same tracks, harder problems — this is where it got genuinely complex.
 
 **Definition of done:** voice editing of existing text, working — the deterministic subset ships. **Manual verification** (the voice-edit matrix, IDE-terminal dictation, the end-to-end dictation pass) is deliberately deferred to a single pre-launch pass (`upstream #228`) rather than gating the tag. `v0.3` tagged at the feature-complete point.
 
-See [docs/progress/phase-3-progress.md](docs/progress/phase-3-progress.md) for the full checkpoint.
-
 ---
 
 ## Phase 4 — v1.0: Polish & launch (both, target: 1-2 weeks)
@@ -101,8 +99,6 @@ See [docs/progress/phase-3-progress.md](docs/progress/phase-3-progress.md) for t
 - **Semantic voice edits** (`upstream #222`) → **v1.1**. The deterministic command subset ships; "make this shorter" waits on a capable local rewrite model.
 
 **Definition of done:** something you'd hand to a stranger without caveats. Tag `v1.0.0` once `upstream #228` passes.
-
-See [docs/progress/phase-4-progress.md](docs/progress/phase-4-progress.md) for the full checkpoint.
 
 ---
 

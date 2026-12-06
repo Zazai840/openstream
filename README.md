@@ -77,7 +77,7 @@ npm run dist        # unsigned DMG under release/
 
 The Swift helpers have their own suites: `swift test --package-path native/hotkey-helper`, `swift test --package-path native/accessibility-helper` and `swift test --package-path native/call-helper`.
 
-For the design, read [ROADMAP](ROADMAP.md) for the plan and what has shipped, [CONTEXT](CONTEXT.md) for the glossary, [ADRs](docs/adr/) for the decisions and why they were made, [progress notes](docs/progress/) for the running history, and [research](docs/research/) and [testing notes](docs/testing/) for the investigations behind them.
+For the design, read [ROADMAP](ROADMAP.md) for the plan and what has shipped, [CONTEXT](CONTEXT.md) for the glossary, [ADRs](docs/adr/) for the decisions and why they were made, and [research](docs/research/) and [testing notes](docs/testing/) for the investigations behind them.
 
 ## Contributing
 
@@ -85,7 +85,7 @@ Anything on the [issues page](https://github.com/Zazai840/openstream/issues) is 
 
 Every PR gets a review before it merges. CI runs the build, `npm test` and both Swift suites, and it has to pass. Run `npm test` and `npm run typecheck` locally first. Keep commits small and the messages plain.
 
-Before a change that touches how the pipeline behaves, read the matching doc: `CONTEXT.md` is the glossary, `docs/adr/` records the decisions and why they went that way, `docs/progress/` is the running history. `AGENTS.md` lists the few hard invariants.
+Before a change that touches how the pipeline behaves, read the matching doc: `CONTEXT.md` is the glossary, `docs/adr/` records the decisions and why they went that way. `AGENTS.md` lists the few hard invariants.
 
 Not a coder? There's no company behind OpenStream and no marketing budget. If it's useful to you, [a star and a word to one other person](docs/marketing/spread-the-word.md) is the biggest help there is.
 

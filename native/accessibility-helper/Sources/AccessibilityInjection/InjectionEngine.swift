@@ -1,7 +1,7 @@
 import Foundation
 
 // The decision procedure itself, ported from InjectionModel in
-// prototypes/injection-62/index.html onto real AX/CGEvent calls (see #6),
+// the #62 prototype onto real AX/CGEvent calls (see #6),
 // then pulled behind the protocols in Protocols.swift so it can be tested
 // without a live AX tree (#10). `sleep` and `now` are injected rather than
 // called directly - "time is an input", the same principle the #62
