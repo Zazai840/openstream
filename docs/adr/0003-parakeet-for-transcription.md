@@ -7,7 +7,7 @@ status: accepted
 [ADR-0002](0002-no-one-model-dictation-engine.md) settled that dictation stays two
 stages and left one question open: *which* model fills the transcription stage.
 `whisper base.en` (whisper.cpp) filled it from the start.
-[#203](https://github.com/Nabzx/openstream/issues/203)/[#204](https://github.com/Nabzx/openstream/issues/204)
+`upstream #203`/`upstream #204`
 asked whether Parakeet does it better.
 
 **The transcription model server now runs NVIDIA Parakeet TDT 0.6b v3 as CoreML on the
@@ -26,7 +26,7 @@ The two-stage shape ADR-0002 fixed is unchanged: Parakeet returns raw text, then
 - **No C++ build.** FluidAudio is a pure-Swift SPM dependency, the same shape as the
   hotkey and accessibility helpers. `whisper-server` needed a pinned whisper.cpp
   checkout, a CMake/Metal build, and staged dylibs (`scripts/model-artifacts.mjs`).
-- **`large-v3-turbo` was tried first and reverted** ([#310](https://github.com/Nabzx/openstream/issues/310)/[#312](https://github.com/Nabzx/openstream/issues/312)):
+- **`large-v3-turbo` was tried first and reverted** (`upstream #310`/`upstream #312`):
   ~10-20s to load and several seconds per utterance, well over the sub-1s budget.
   Parakeet is the "different engine" route ADR-0002 pointed at, not a bigger whisper.
 
@@ -44,13 +44,13 @@ The two-stage shape ADR-0002 fixed is unchanged: Parakeet returns raw text, then
   `resources/models` and nothing for `modelStore.js` to fetch for this role. First
   run therefore has no download-progress screen yet - the helper logs to stderr and
   the health probe reports "starting" until it is ready.
-  ([#249](https://github.com/Nabzx/openstream/issues/249) parity is a follow-up.)
+  (`upstream #249` parity is a follow-up.)
 - **macOS floor rises to 14.** FluidAudio requires Swift 6 and macOS 14; the app was
   nominally macOS 13. Parakeet-on-ANE wants a recent OS regardless.
 - **`#16` vocabulary biasing works differently.** Parakeet has no `initial_prompt` the
   way whisper did. Instead the helper loads FluidAudio's small CTC model and, after
   transcribing, rewrites a word to a listed term when the audio supports it
-  ([#322](https://github.com/Nabzx/openstream/issues/322)). The list is the codebase
+  (`upstream #322`). The list is the codebase
   vocabulary plus the written side of the term corrections. The spotter-anchored
   rescue is off and the similarity floor is raised, because a list of identifiers
   otherwise replaced correct words ("mouth" became "OAuth").
@@ -58,8 +58,8 @@ The two-stage shape ADR-0002 fixed is unchanged: Parakeet returns raw text, then
   `whisperServer.js`, `transcriptionHttpAdapter.js`, `build-whisper.sh`, the
   `model-artifacts.mjs` transcription role and the `ggml-base.en.bin` entry in
   `modelStore.js` stayed in the tree, unwired, as a one-flag revert path. Once
-  [#228](https://github.com/Nabzx/openstream/issues/228) confirmed Parakeet on a real
-  Mac, [#326](https://github.com/Nabzx/openstream/issues/326) deleted all of it -
+  `upstream #228` confirmed Parakeet on a real
+  Mac, `upstream #326` deleted all of it -
   removing the sole role also retired the `model-artifacts.mjs` build harness. Parakeet
   is now the only transcription path.
 - **`scripts/verify-dictation-pipeline.sh`** was updated for the stdio helper; it no

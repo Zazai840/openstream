@@ -1,6 +1,6 @@
 # Plan: dramatically reduce the app size
 
-*Written August 2026, after [#249](https://github.com/Nabzx/openstream/issues/249) removed the ~1.15 GB of bundled model weights. Measured for real and Tier 0 landed in September 2026 (#269, #272) - the estimates below are now measurements.*
+*Written August 2026, after `upstream #249` removed the ~1.15 GB of bundled model weights. Measured for real and Tier 0 landed in September 2026 (#269, #272) - the estimates below are now measurements.*
 
 ## Why
 

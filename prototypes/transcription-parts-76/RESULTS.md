@@ -24,7 +24,7 @@ There are therefore two available mechanisms:
 - Send the growing recording each time. Earlier text may change, and key release still re-decodes the whole recording.
 - Send disjoint audio parts. Earlier parts never change, but the model loses acoustic context at each cut.
 
-Only the second mechanism can buy the latency promised by [Streaming or batch transcription?](https://github.com/Nabzx/openstream/issues/31), so the probe measured it.
+Only the second mechanism can buy the latency promised by Streaming or batch transcription?, so the probe measured it.
 
 ## Candidate policy
 
@@ -63,7 +63,7 @@ Candidate parts:
 
 > So that the onboarding flow needs to handle three separate permission prompts and they all behave differently which is annoying our microphone access is the standard one that pops a system dialogue immediately accessibility is the one where Mac OS just silently denies you until the user goes into system settings and flips the toggle manually and then input monitoring is is the one nobody remembers exists until the global hotkey doesn't fire what I think we should do is is detect all three up front on first law launch show a single checklist screen with with a green tick next to each one as it gets granted and just pull every second or so to update it because there's no callback for the accessibility one anyway
 
-The parts version improves the garbled `first law or to show` into `first law launch show`, but drops every sentence boundary. [What do the prose cleanup rules concretely do to text?](https://github.com/Nabzx/openstream/issues/45) and [Is the break-position call fast enough, and does a 1.7B model pick sensible paragraph breaks?](https://github.com/Nabzx/openstream/issues/67) expect numbered sentences before the break-position call. This sample becomes one sentence, so that call has nothing to place.
+The parts version improves the garbled `first law or to show` into `first law launch show`, but drops every sentence boundary. What do the prose cleanup rules concretely do to text? and Is the break-position call fast enough, and does a 1.7B model pick sensible paragraph breaks? expect numbered sentences before the break-position call. This sample becomes one sentence, so that call has nothing to place.
 
 ## Human check
 

@@ -1,6 +1,6 @@
 # Prompted local-model cleanup prototype
 
-Throwaway prototype for [Can prompts make a local rewrite model produce contract-compliant final dictation text?](https://github.com/Nabzx/openstream/issues/190).
+Throwaway prototype for Can prompts make a local rewrite model produce contract-compliant final dictation text?.
 
 It runs the pinned SmolLM2-1.7B rewrite model against a human-recorded corpus and compares:
 

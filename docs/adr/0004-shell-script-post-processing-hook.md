@@ -4,7 +4,7 @@ status: accepted
 
 # A shell script, not an LLM prompt, for the post-processing hook
 
-[#259](https://github.com/Nabzx/openstream/issues/259) asked for a hook between
+`upstream #259` asked for a hook between
 Rules-cleanup and delivery, and named two candidate shapes: a user-supplied shell
 script piped the finished text, or a user-supplied prompt sent to the existing
 rewrite model server. Building both was on the table too.
@@ -15,7 +15,7 @@ sitting beside it - anyone who wants an LLM in their post-processing step can wr
 script that calls one, local or otherwise, and OpenStream needs no second
 process-execution surface, no prompt-template UI, and no dependency on the rewrite
 model server's quality (already found unreliable at following instructions -
-[#222](https://github.com/Nabzx/openstream/issues/222)'s spike). A script path also
+`upstream #222`'s spike). A script path also
 keeps Settings from becoming a place where a full shell command is typed and run
 directly from a text box; the user writes and maintains the script in their own
 editor, and OpenStream only ever points at it.

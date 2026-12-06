@@ -79,13 +79,13 @@ The real cause: `NSWorkspace` notifications are delivered on the **main thread's
 
 ### The desktop app is a `regular` Dock application, not an accessory
 
-Settled on the [#206](https://github.com/Nabzx/openstream/issues/206) map. A research pass (`docs/research/issue-208-electron-dock-focus.md`) established that a Dock-less "accessory" Electron app cannot reliably raise its own window, is absent from Cmd-Tab, and — having no menu bar — gives its own text fields no clipboard shortcuts. So `app.dock.hide()` is gone; OpenStream is a normal Dock app with a real application menu. The window (`titleBarStyle: 'hiddenInset'`, resizable, geometry persisted) is a two-tab shell. The "never take focus from the target app during a dictation" constraint is kept by discipline — the window is only ever opened from an explicit user action, never from the pipeline (written into `AGENTS.md`).
+Settled on the `upstream #206` map. A research pass (`docs/research/issue-208-electron-dock-focus.md`) established that a Dock-less "accessory" Electron app cannot reliably raise its own window, is absent from Cmd-Tab, and — having no menu bar — gives its own text fields no clipboard shortcuts. So `app.dock.hide()` is gone; OpenStream is a normal Dock app with a real application menu. The window (`titleBarStyle: 'hiddenInset'`, resizable, geometry persisted) is a two-tab shell. The "never take focus from the target app during a dictation" constraint is kept by discipline — the window is only ever opened from an explicit user action, never from the pipeline (written into `AGENTS.md`).
 
 ## 6. Testing philosophy
 
 Unchanged core discipline — see [phase-1-progress.md §6](phase-1-progress.md#6-testing-philosophy). This phase leaned hard on **spikes before building**: three of the four significant decisions above (`voice-edit-fidelity-222`, `ax-notification-terminal-173`, the #125 Metal re-run) were settled by a throwaway measurement harness producing real numbers, not by argument. Two of those spikes *overturned* the plan they were testing — voice editing stopped being an LLM feature, and #173's root cause turned out to be the opposite of the standing theory.
 
-**Manual verification was deliberately batched and deferred.** The voice-edit matrix, the IDE-terminal dictation path, and the end-to-end dictation pass all need a real Mac and real apps. Rather than gate the `v0.3` tag on them, they're collected into one pre-launch verification pass ([#228](https://github.com/Nabzx/openstream/issues/228)) to run against the near-final build. `v0.3` is tagged at the feature-complete point; the checks happen before `v1.0`.
+**Manual verification was deliberately batched and deferred.** The voice-edit matrix, the IDE-terminal dictation path, and the end-to-end dictation pass all need a real Mac and real apps. Rather than gate the `v0.3` tag on them, they're collected into one pre-launch verification pass (`upstream #228`) to run against the near-final build. `v0.3` is tagged at the feature-complete point; the checks happen before `v1.0`.
 
 ## 7. How we work: process and rigor
 

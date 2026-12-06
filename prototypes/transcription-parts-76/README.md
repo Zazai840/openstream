@@ -1,6 +1,6 @@
 # Transcription parts prototype
 
-Throwaway probe for [Can the transcription model server decode in parts during speech?](https://github.com/Nabzx/openstream/issues/76).
+Throwaway probe for Can the transcription model server decode in parts during speech?.
 
 It compares one complete `whisper-server` request with successive, non-overlapping requests against the same audio. The candidate policy keeps short recordings whole. Once more than 15 seconds of audio has accumulated, it decodes the oldest 10 seconds and keeps at least 5 seconds pending. Each later request receives the transcript so far as its initial prompt.
 
@@ -19,4 +19,4 @@ The probe generates reproducible 16 kHz TTS audio with macOS `say`, starts the p
 
 ## What this does not test
 
-The audio is clean TTS, not microphone speech. The run is warm and unstressed on an M3 MacBook Air with 16 GB RAM. It does not represent the 8 GB floor or long thermal saturation. The earlier 14.5% sustained-load drift from [Does the local LLM cleanup pass earn its latency?](https://github.com/Nabzx/openstream/issues/24) remains the conservative thermal assumption.
+The audio is clean TTS, not microphone speech. The run is warm and unstressed on an M3 MacBook Air with 16 GB RAM. It does not represent the 8 GB floor or long thermal saturation. The earlier 14.5% sustained-load drift from Does the local LLM cleanup pass earn its latency? remains the conservative thermal assumption.

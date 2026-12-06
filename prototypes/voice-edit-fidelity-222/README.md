@@ -1,8 +1,8 @@
 # prototypes/voice-edit-fidelity-222
 
-Throwaway spike for [issue #222](https://github.com/Nabzx/openstream/issues/222):
+Throwaway spike for `upstream issue #222`:
 can a prompted local rewrite model follow a spoken edit command faithfully enough
-to ship voice editing ([#17](https://github.com/Nabzx/openstream/issues/17))?
+to ship voice editing (`upstream #17`)?
 
 **Answer: no, not with SmolLM2-1.7B.** See `RESULTS.md`.
 

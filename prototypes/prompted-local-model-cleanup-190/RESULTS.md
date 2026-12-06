@@ -1,10 +1,10 @@
 # Results
 
-Prototype for [Can prompts make a local rewrite model produce contract-compliant final dictation text?](https://github.com/Nabzx/openstream/issues/190).
+Prototype for Can prompts make a local rewrite model produce contract-compliant final dictation text?.
 
 ## Verdict
 
-This run does not support replacing Rules cleanup. The prompted model did not demonstrate safe cleanup on the human-recorded corpus, and the one-response text-plus-break contract failed structurally. Keep this result as prototype evidence only. The downstream production-role decision remains in [What production role should prompted model cleanup have?](https://github.com/Nabzx/openstream/issues/191).
+This run does not support replacing Rules cleanup. The prompted model did not demonstrate safe cleanup on the human-recorded corpus, and the one-response text-plus-break contract failed structurally. Keep this result as prototype evidence only. The downstream production-role decision remains in What production role should prompted model cleanup have?.
 
 The corpus itself needs one more review pass before its exact-match counts can be treated as a quality score. Fifteen of 20 hand-entered references contain at least one token that is absent from the raw transcription. Those are recognition corrections, not cleanup operations. The prototype correctly records them as cases where a cleanup model must not guess.
 
