@@ -246,6 +246,10 @@ button { font: inherit; }
   .page { padding: var(--space-5); }
 }
 
+/* A one-off question above whichever page is open, in the page's column. */
+.ask { padding: var(--space-5) var(--space-8) 0; }
+.ask > .card { max-width: 640px; margin: 0 auto; }
+
 /* --- building blocks --- */
 
 .card {

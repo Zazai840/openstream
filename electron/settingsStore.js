@@ -58,6 +58,9 @@ const DEFAULT_SETTINGS = {
   // Calls: notice when a call app takes the mic and offer to record it.
   // Nothing is recorded until the user presses Transcribe on the prompt.
   detectCalls: true,
+  // ADR-0006: send one code word when a press ends without text. null means
+  // the person has not been asked yet; nothing is sent unless it is true.
+  countFailedPresses: null,
 };
 
 // #257: a whole number of minutes, 0 (off) to a day. A day is already well
@@ -351,6 +354,13 @@ function createSettingsStore({ filePath }) {
     return commit({ ...load(), detectCalls: enabled });
   }
 
+  function setCountFailedPresses(enabled) {
+    if (typeof enabled !== "boolean") {
+      throw new Error("countFailedPresses must be a boolean");
+    }
+    return commit({ ...load(), countFailedPresses: enabled });
+  }
+
   function setSoundCues(enabled) {
     if (typeof enabled !== "boolean") {
       throw new Error("soundCues must be a boolean");
@@ -422,6 +432,7 @@ function createSettingsStore({ filePath }) {
     setPauseMediaWhileRecording,
     setSoundCues,
     setDetectCalls,
+    setCountFailedPresses,
     setOverlayPosition,
     setInputLanguage,
     setTranscriptionModel,

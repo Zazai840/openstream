@@ -30,6 +30,7 @@ It also tries not to break your flow. Before it types a line break it checks whi
 - **History.** Recent dictations are kept on your Mac so a misheard word is recoverable without speaking it again. You choose how many to keep and for how long; only the text is stored, never the audio.
 - **Post-processing hook (optional, off by default).** Point Settings at an executable script and your finished text is piped through it (stdin in, stdout out) just before it is typed. If the script fails or times out, the text is typed as it was. The script runs with your full access, so only point it at something you trust.
 - **Settings you would expect.** Remap the push-to-talk key, pick a microphone, choose a dictation language, move the overlay, turn sound cues on, pause Music and Spotify while recording, free the models when idle, and launch at login.
+- **Failed-dictation count (off unless you say yes).** The app asks once. If you agree, a press that ends without text at the cursor sends one of eleven fixed code words, such as `no-speech` or `model-timeout`, to a [GoatCounter](https://www.goatcounter.com) site the maintainer reads. No words, audio, app names, error text or ID are sent. The counting service sees your IP address in transit, as any web server does. Switch it off in Settings.
 - **Crash log.** Crashes are written to a local log, never sent anywhere. Settings can copy your diagnostics for a bug report.
 
 ## Install

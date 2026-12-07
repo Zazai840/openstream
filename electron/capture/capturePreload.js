@@ -13,5 +13,5 @@ contextBridge.exposeInMainWorld("capture", {
   sendReady: () => ipcRenderer.send("capture-ready"),
   sendRecording: (wavBuffer, timing) => ipcRenderer.send("recording-complete", wavBuffer, timing),
   sendSoundLevel: (level) => ipcRenderer.send("sound-level", level),
-  sendError: (message) => ipcRenderer.send("recording-error", message),
+  sendError: (message, duringPress) => ipcRenderer.send("recording-error", message, duringPress),
 });

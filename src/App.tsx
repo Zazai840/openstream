@@ -6,6 +6,7 @@ import Calls from "./pages/Calls";
 import FileTranscription from "./pages/FileTranscription";
 import Settings from "./pages/Settings";
 import Permissions from "./pages/Permissions";
+import { CounterQuestion } from "./FailureCounter";
 import { FileIcon, HomeIcon, PhoneIcon, SettingsIcon, ClockIcon } from "./components/Icons";
 
 const TAB_LABELS: Record<TabPage, string> = {
@@ -78,6 +79,7 @@ export default function App() {
         </ul>
       </nav>
       <div className="content">
+        <CounterQuestion page={page} />
         {page === "settings" && <Settings group={settingsGroup} />}
         {page === "history" && <History navigate={navigate} />}
         {page === "calls" && <Calls />}
