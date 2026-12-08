@@ -244,7 +244,7 @@ test("install.sh shows the end of the log and stops when a step fails", () => {
 
 // Intent: the app's one-click update rebuilds with ./install.sh --reopen, and a
 // build that fails leaves the old app untouched.
-function runUpdate(t, { failPackaging = false } = {}) {
+function runUpdate(t, { failPackaging = false, env = {} } = {}) {
   const dir = scratch();
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const root = path.join(dir, 'the "source" folder');
@@ -265,9 +265,17 @@ function runUpdate(t, { failPackaging = false } = {}) {
   fs.copyFileSync(path.join(ROOT, "package.json"), path.join(root, "package.json"));
   fs.writeFileSync(path.join(root, "scripts", "sign-app.sh"), "true\n");
   // Two running apps: the one being replaced, and another copy elsewhere.
-  const sleeper = () => Number(spawnSync("/bin/bash", ["-c", "sleep 30 >/dev/null 2>&1 & echo $!"], { encoding: "utf8" }).stdout);
-  const running = sleeper();
-  const other = sleeper();
+  // Each records the signal it was asked to quit with.
+  const signalled = path.join(dir, "signal");
+  const sleeper = (mark) => {
+    const script = `trap 'echo USR2 > "${mark}"; exit' USR2; trap 'echo TERM > "${mark}"; exit' TERM; echo ready; exec >/dev/null 2>&1; for i in $(seq 300); do sleep 0.1; done`;
+    const file = path.join(dir, "sleeper.sh");
+    fs.writeFileSync(file, script);
+    const started = spawnSync("/bin/bash", ["-c", `exec 3< <(/bin/bash "${file}" & echo $!); read -r a <&3; read -r b <&3; echo "$a $b"`], { encoding: "utf8" });
+    return Number(started.stdout.split(/\s+/).find((word) => /^\d+$/.test(word)));
+  };
+  const running = sleeper(signalled);
+  const other = sleeper(path.join(dir, "other-signal"));
   t.after(() => [running, other].forEach((pid) => { try { process.kill(pid); } catch {} }));
   fs.writeFileSync(path.join(dir, "exe"), `${app}/Contents/MacOS/OpenStream`);
   const stubs = {
@@ -286,7 +294,7 @@ function runUpdate(t, { failPackaging = false } = {}) {
   };
   for (const [name, body] of Object.entries(stubs)) stub(bin, name, body);
   const result = spawnSync("/bin/bash", [path.join(root, "install.sh"), "--reopen"], {
-    env: { PATH: `${bin}:/usr/bin:/bin`, HOME: dir, OPENSTREAM_INSTALL_DIR: dest },
+    env: { PATH: `${bin}:/usr/bin:/bin`, HOME: dir, OPENSTREAM_INSTALL_DIR: dest, ...env },
     encoding: "utf8",
     timeout: 20_000,
   });
@@ -299,14 +307,16 @@ function runUpdate(t, { failPackaging = false } = {}) {
     buildInfo: () => JSON.parse(fs.readFileSync(path.join(app, "Contents", "Resources", "build-info.json"), "utf8")),
     opened: () => (fs.existsSync(opened) ? fs.readFileSync(opened, "utf8").trim() : ""),
     app,
+    signal: () => (fs.existsSync(signalled) ? fs.readFileSync(signalled, "utf8").trim() : ""),
     runningAlive: () => alive(running),
     otherAlive: () => alive(other),
   };
 }
 
 test("install.sh --reopen quits only the app it replaces, installs the new build and opens it", (t) => {
-  const r = runUpdate(t);
+  const r = runUpdate(t, { env: { OPENSTREAM_QUIT_SIGNAL: "USR2" } });
   assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(r.signal(), "USR2");
   assert.equal(r.version(), "new");
   assert.equal(r.opened(), `${r.app} new`);
   assert.equal(r.runningAlive(), false);

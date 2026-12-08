@@ -14,7 +14,8 @@
 #   ./install.sh --reopen   quit the installed app once it is idle, replace it
 #                           and open it again (what the app's Update runs)
 #
-# Env: OPENSTREAM_INSTALL_DIR   where to install (default /Applications)
+# Env: OPENSTREAM_QUIT_SIGNAL   what --reopen sends the running app (default TERM)
+#      OPENSTREAM_INSTALL_DIR   where to install (default /Applications)
 #      OPENSTREAM_INSTALL_LOG   where the full log goes (default ./install.log)
 #      OPENSTREAM_SIGNING_DIR   see scripts/sign-app.sh
 set -euo pipefail
@@ -129,11 +130,11 @@ app_pids() {
 
 quit_app() {
   if [ "$REOPEN" = 1 ]; then
-    # SIGTERM, not an Apple event: the app holds it until a dictation or call
-    # recording ends, so wait as long as a call can last.
+    # A signal, not an Apple event. The app's Update asks for USR2, which it holds
+    # until a dictation or call recording ends, so wait as long as a call can last.
     local pids
     pids="$(app_pids)"
-    [ -z "$pids" ] || kill -TERM $pids
+    [ -z "$pids" ] || kill -"${OPENSTREAM_QUIT_SIGNAL:-TERM}" $pids
     for ((i = 0; i < 3600; i++)); do
       [ -z "$(app_pids)" ] && return 0
       sleep 1

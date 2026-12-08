@@ -151,6 +151,7 @@ function createUpdater({
           ...childEnv(),
           OPENSTREAM_INSTALL_DIR: installDir,
           OPENSTREAM_INSTALL_LOG: logPath,
+          OPENSTREAM_QUIT_SIGNAL: "USR2",
           ...(buildInfo.signingDir ? { OPENSTREAM_SIGNING_DIR: buildInfo.signingDir } : {}),
         },
       });
@@ -181,24 +182,21 @@ function createUpdater({
   };
 }
 
-// The installer asks the app to quit with a signal. Mid-update that waits for a
-// dictation or call recording to end; if the update gives up meanwhile, the quit
-// is dropped, because nothing would reopen the app.
+// The installer's request to quit waits for a dictation or call recording to
+// end. If the update this app started gives up meanwhile, the request is dropped,
+// because nothing would reopen the app.
 function createQuitGate({ isUpdating, isBusy, quit, pollMs = 500, setTimer = setTimeout }) {
   let waiting = false;
-  function poll() {
-    if (!isUpdating()) waiting = false;
-    else if (isBusy()) setTimer(poll, pollMs);
-    else {
-      waiting = false;
-      quit();
-    }
-  }
   return function requestQuit() {
-    if (!isUpdating() || !isBusy()) return quit();
     if (waiting) return;
-    waiting = true;
-    setTimer(poll, pollMs);
+    const ownUpdate = isUpdating();
+    (function poll() {
+      waiting = false;
+      if (ownUpdate && !isUpdating()) return;
+      if (!isBusy()) return quit();
+      waiting = true;
+      setTimer(poll, pollMs);
+    })();
   };
 }
 

@@ -91,8 +91,15 @@ app.on("before-quit", () => {
 // Launched from an editor's integrated terminal, closing that editor sends
 // the app a signal rather than going through before-quit. Treat it as a
 // quit so teardown races don't surface as a crash dialog.
-// install.sh sends the same SIGTERM to replace the app, so mid-update the quit
-// waits for a dictation or call recording to end (see updater.js).
+for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"]) {
+  process.on(signal, () => {
+    quitting = true;
+    app.quit();
+  });
+}
+// The installer asks the app to quit for an update with SIGUSR2, which waits for
+// a dictation or call recording to end. Not SIGTERM: Electron quits on that by
+// itself, whatever a handler here decides.
 const requestQuit = createQuitGate({
   isUpdating: () => updater?.state().phase === "updating",
   isBusy: () => dictationActive || dictationsInFlight > 0 || callCoordinator.isRecording(),
@@ -101,9 +108,7 @@ const requestQuit = createQuitGate({
     app.quit();
   },
 });
-for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"]) {
-  process.on(signal, () => requestQuit());
-}
+process.on("SIGUSR2", requestQuit);
 // #138: the same two handlers above already catch everything worth
 // recording - a local, capped log (never sent anywhere) so a crash is
 // diagnosable from a bug report instead of just a scrollback that's long

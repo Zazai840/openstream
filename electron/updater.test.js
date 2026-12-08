@@ -20,7 +20,7 @@ printf '[1/4] Installing dependencies ... '
 echo "### [1/4] Installing dependencies" >> "$OPENSTREAM_INSTALL_LOG"
 printf 'done (13s)\\n[2/4] Packaging the app ... '
 echo "### [2/4] Packaging the app" >> "$OPENSTREAM_INSTALL_LOG"
-printf '%s\\n%s\\n%s\\n' "$1" "$OPENSTREAM_INSTALL_DIR" "$PATH" > ran.txt
+printf '%s\\n%s\\n%s\\n%s\\n' "$1" "$OPENSTREAM_INSTALL_DIR" "$PATH" "$OPENSTREAM_QUIT_SIGNAL" > ran.txt
 [ ! -f fail ]
 `;
 
@@ -105,10 +105,11 @@ test("Update fast-forwards the source folder and runs install.sh --reopen with t
   await updater.update();
   assert.equal((await settled(updater)).phase, "idle");
   assert.equal(git(source, "rev-parse", "HEAD"), git(main, "rev-parse", "HEAD"));
-  const [flag, dest, usedPath] = fs.readFileSync(path.join(source, "ran.txt"), "utf8").split("\n");
+  const [flag, dest, usedPath, quitSignal] = fs.readFileSync(path.join(source, "ran.txt"), "utf8").split("\n");
   assert.equal(flag, "--reopen");
   assert.equal(dest, "/some/Applications");
   assert.match(usedPath, /\/recorded\/at\/build$/);
+  assert.equal(quitSignal, "USR2");
 });
 
 test("a failed build reports the step it reached", async (t) => {
@@ -192,8 +193,13 @@ test("the quit waits for recording to end, in every order of events up to 7 mome
   }
 });
 
-test("outside an update a quit signal quits at once, even mid-dictation", () => {
+test("a copy reopened by hand during an update also waits for its recording to end", () => {
+  let busy = true;
+  let queued = null;
   let quits = 0;
-  createQuitGate({ isUpdating: () => false, isBusy: () => true, quit: () => quits++ })();
+  createQuitGate({ isUpdating: () => false, isBusy: () => busy, quit: () => quits++, setTimer: (fn) => { queued = fn; } })();
+  assert.equal(quits, 0);
+  busy = false;
+  queued();
   assert.equal(quits, 1);
 });
