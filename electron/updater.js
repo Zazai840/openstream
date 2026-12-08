@@ -106,10 +106,12 @@ function createUpdater({
     set({ phase: "idle" });
   }
 
+  // Not anchored to a line start: the installer's own progress line goes to the
+  // same file and has no newline until its step ends.
   function lastStep() {
     let match = null;
     try {
-      for (match of fs.readFileSync(logPath, "utf8").matchAll(/^### \[(\d+)\/(\d+)\] (.*)$/gm));
+      for (match of fs.readFileSync(logPath, "utf8").matchAll(/### \[(\d+)\/(\d+)\] (.*)$/gm));
     } catch {
       // No log yet.
     }

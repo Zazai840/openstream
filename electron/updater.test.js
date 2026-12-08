@@ -12,10 +12,13 @@ const { createUpdater, createQuitGate, readBuildInfo, isNewer } = require("./upd
 const ENV = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
 const git = (dir, ...args) => execFileSync("git", ["-C", dir, ...args], { env: ENV, encoding: "utf8" }).trim();
 
-// A stand-in installer in a real repository: records how it was run, prints the
-// step marks install.sh writes to its log, and fails when told to.
+// A stand-in installer in a real repository: records how it was run, writes its
+// two step lines the way install.sh does (the progress line and the log mark land
+// in the same file), and fails when told to.
 const INSTALLER = `
+printf '[1/4] Installing dependencies ... '
 echo "### [1/4] Installing dependencies" >> "$OPENSTREAM_INSTALL_LOG"
+printf 'done (13s)\\n[2/4] Packaging the app ... '
 echo "### [2/4] Packaging the app" >> "$OPENSTREAM_INSTALL_LOG"
 printf '%s\\n%s\\n%s\\n' "$1" "$OPENSTREAM_INSTALL_DIR" "$PATH" > ran.txt
 [ ! -f fail ]
