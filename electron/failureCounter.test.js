@@ -8,7 +8,7 @@ const PROMISED = [
   "held-switch", "held-field", "held-paste", "model-timeout", "model-busy", "model-error",
   "no-speech", "no-audio", "mic-error", "cancelled", "app-error",
 ];
-const ADDRESS = /^https:\/\/openstream-zazai\.goatcounter\.com\/count\?p=\/failed\/([a-z-]+)&e=true$/;
+const ADDRESS = /^https:\/\/openstream-zazai\.goatcounter\.com\/count\?p=\/failed\/([a-z-]+)&e=true&ns=true$/;
 
 function recorder(isEnabled = () => true, reply = async () => ({ ok: true })) {
   const sent = [];

@@ -53,6 +53,8 @@ function failureCodeFor(result) {
 }
 
 // Fire and forget: never awaited by dictation, never queued or retried.
+// ns=true asks GoatCounter not to group sends into a visit: grouped, one
+// person's repeats of a code within 8 hours count once.
 // `press` is the caller's object for one key press. It is counted once, however
 // many ways that press then fails (a microphone error followed by Escape).
 function createFailureCounter({ isEnabled, fetch, onDiagnostic = () => {} }) {
@@ -63,7 +65,7 @@ function createFailureCounter({ isEnabled, fetch, onDiagnostic = () => {} }) {
     counted.add(press);
     const dropped = (error) => onDiagnostic(`not counted: ${error.message}`);
     try {
-      fetch(`${COUNT_URL}?p=/failed/${code}&e=true`, { ...REQUEST, signal: AbortSignal.timeout(TIMEOUT_MS) }).then(
+      fetch(`${COUNT_URL}?p=/failed/${code}&e=true&ns=true`, { ...REQUEST, signal: AbortSignal.timeout(TIMEOUT_MS) }).then(
         (response) => {
           if (!response.ok) dropped(new Error(`HTTP ${response.status}`));
         },
