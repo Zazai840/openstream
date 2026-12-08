@@ -241,3 +241,99 @@ test("install.sh shows the end of the log and stops when a step fails", () => {
   assert.doesNotMatch(r.stdout, /\[3\/4\]|Did it work/);
   assert.equal(r.installed, false);
 });
+
+// Intent: the app's one-click update rebuilds with ./install.sh --reopen, and a
+// build that fails leaves the old app untouched.
+function runUpdate(t, { failPackaging = false, env = {} } = {}) {
+  const dir = scratch();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const root = path.join(dir, 'the "source" folder');
+  const bin = path.join(dir, "bin");
+  const dest = path.join(dir, "Applications");
+  const app = path.join(dest, "OpenStream.app");
+  const built = path.join(root, "release", "mac-arm64", "OpenStream.app");
+  const opened = path.join(dir, "opened.log");
+  fs.mkdirSync(path.join(root, "scripts"), { recursive: true });
+  fs.mkdirSync(path.join(root, ".git"));
+  fs.mkdirSync(bin);
+  fs.mkdirSync(app, { recursive: true });
+  fs.writeFileSync(path.join(app, "version"), "old");
+  // What a previous build leaves behind.
+  fs.mkdirSync(built, { recursive: true });
+  fs.writeFileSync(path.join(built, "version"), "stale");
+  fs.copyFileSync(path.join(ROOT, "install.sh"), path.join(root, "install.sh"));
+  fs.copyFileSync(path.join(ROOT, "package.json"), path.join(root, "package.json"));
+  fs.writeFileSync(path.join(root, "scripts", "sign-app.sh"), "true\n");
+  // Two running apps: the one being replaced, and another copy elsewhere.
+  // Each records the signal it was asked to quit with.
+  const signalled = path.join(dir, "signal");
+  const sleeper = (mark) => {
+    const script = `trap 'echo USR2 > "${mark}"; exit' USR2; trap 'echo TERM > "${mark}"; exit' TERM; echo ready; exec >/dev/null 2>&1; for i in $(seq 300); do sleep 0.1; done`;
+    const file = path.join(dir, "sleeper.sh");
+    fs.writeFileSync(file, script);
+    const started = spawnSync("/bin/bash", ["-c", `exec 3< <(/bin/bash "${file}" & echo $!); read -r a <&3; read -r b <&3; echo "$a $b"`], { encoding: "utf8" });
+    return Number(started.stdout.split(/\s+/).find((word) => /^\d+$/.test(word)));
+  };
+  const running = sleeper(signalled);
+  const other = sleeper(path.join(dir, "other-signal"));
+  t.after(() => [running, other].forEach((pid) => { try { process.kill(pid); } catch {} }));
+  fs.writeFileSync(path.join(dir, "exe"), `${app}/Contents/MacOS/OpenStream`);
+  const stubs = {
+    uname: "echo arm64",
+    sw_vers: "echo 15.6.1",
+    node: "echo v26.7.0",
+    "xcode-select": "exit 0",
+    swift: "exit 0",
+    git: "echo 0123abc",
+    ditto: 'cp -R "$1" "$2"',
+    open: `echo "$1 $(cat "$1/version")" >> "${opened}"`,
+    ps: `kill -0 ${running} 2>/dev/null && echo "${running} $(cat "${dir}/exe")"; echo "${other} /Applications/OpenStream.app/Contents/MacOS/OpenStream"`,
+    npm: failPackaging
+      ? '[ "$1" = ci ] || exit 1'
+      : '[ "$1" = ci ] || { mkdir -p release/mac-arm64/OpenStream.app && echo new > release/mac-arm64/OpenStream.app/version; }',
+  };
+  for (const [name, body] of Object.entries(stubs)) stub(bin, name, body);
+  const result = spawnSync("/bin/bash", [path.join(root, "install.sh"), "--reopen"], {
+    env: { PATH: `${bin}:/usr/bin:/bin`, HOME: dir, OPENSTREAM_INSTALL_DIR: dest, ...env },
+    encoding: "utf8",
+    timeout: 20_000,
+  });
+  const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  return {
+    ...result,
+    root,
+    bin,
+    version: () => fs.readFileSync(path.join(app, "version"), "utf8").trim(),
+    buildInfo: () => JSON.parse(fs.readFileSync(path.join(app, "Contents", "Resources", "build-info.json"), "utf8")),
+    opened: () => (fs.existsSync(opened) ? fs.readFileSync(opened, "utf8").trim() : ""),
+    app,
+    signal: () => (fs.existsSync(signalled) ? fs.readFileSync(signalled, "utf8").trim() : ""),
+    runningAlive: () => alive(running),
+    otherAlive: () => alive(other),
+  };
+}
+
+test("install.sh --reopen quits only the app it replaces, installs the new build and opens it", (t) => {
+  const r = runUpdate(t, { env: { OPENSTREAM_QUIT_SIGNAL: "USR2" } });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(r.signal(), "USR2");
+  assert.equal(r.version(), "new");
+  assert.equal(r.opened(), `${r.app} new`);
+  assert.equal(r.runningAlive(), false);
+  assert.equal(r.otherAlive(), true);
+  assert.deepEqual(r.buildInfo(), {
+    source: r.buildInfo().source,
+    sha: "0123abc",
+    path: `${r.bin}:/usr/bin:/bin`,
+    signingDir: "",
+  });
+  assert.ok(r.buildInfo().source.endsWith('/the "source" folder'));
+});
+
+test("a failed packaging leaves the old app running, even with an earlier build in release/", (t) => {
+  const r = runUpdate(t, { failPackaging: true });
+  assert.equal(r.status, 1);
+  assert.equal(r.version(), "old");
+  assert.equal(r.runningAlive(), true);
+  assert.equal(r.opened(), "");
+});

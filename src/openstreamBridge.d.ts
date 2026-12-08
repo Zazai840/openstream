@@ -36,6 +36,13 @@ export type StoredSettings = {
   postProcessScriptPath: string | null;
 };
 
+/** The update prompt's state (electron/updater.js). */
+export type UpdateState =
+  | { phase: "idle" }
+  | { phase: "available"; version: string; total: number; changes: string[] }
+  | { phase: "updating"; version: string; step: number; steps: number; label: string }
+  | { phase: "failed"; version: string; step: number; label?: string; reason: string | null; hasLog: boolean };
+
 export type SetShortcutResult =
   | { ok: true; settings: StoredSettings }
   | { ok: false; kind: "unsupported" | "unavailable" | "internal-failure"; message: string };
@@ -230,6 +237,14 @@ declare global {
         setHistoryMaxEntries(count: number): Promise<StoredSettings>;
         setPostProcessScript(scriptPath: string | null): Promise<StoredSettings>;
         pickPostProcessScript(): Promise<StoredSettings | null>;
+      };
+      update: {
+        get(): Promise<UpdateState>;
+        start(): Promise<void>;
+        later(): Promise<void>;
+        copyCommand(): Promise<void>;
+        showLog(): Promise<void>;
+        onChange(callback: (state: UpdateState) => void): () => void;
       };
       models: {
         catalog(): Promise<ModelCatalog>;

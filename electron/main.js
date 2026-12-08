@@ -64,6 +64,7 @@ const { createPushToTalkShortcutController } = require("./pushToTalkShortcutCont
 const { createFnShortcutCapture } = require("./shortcutCaptureController");
 const { sanitizeWindowBounds, WINDOW_STATE_DEFAULTS } = require("./windowState");
 const { evaluatePermissions, SETTINGS_URLS } = require("./permissions");
+const { createUpdater, createQuitGate, readBuildInfo } = require("./updater");
 
 // Without this, nothing stops a second `npm start` (or a launch someone
 // forgot was already running) from spawning a whole second app: its own
@@ -96,6 +97,18 @@ for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"]) {
     app.quit();
   });
 }
+// The installer asks the app to quit for an update with SIGUSR2, which waits for
+// a dictation or call recording to end. Not SIGTERM: Electron quits on that by
+// itself, whatever a handler here decides.
+const requestQuit = createQuitGate({
+  isUpdating: () => updater?.state().phase === "updating",
+  isBusy: () => dictationActive || dictationsInFlight > 0 || callCoordinator.isRecording(),
+  quit: () => {
+    quitting = true;
+    app.quit();
+  },
+});
+process.on("SIGUSR2", requestQuit);
 // #138: the same two handlers above already catch everything worth
 // recording - a local, capped log (never sent anywhere) so a crash is
 // diagnosable from a bug report instead of just a scrollback that's long
@@ -675,6 +688,9 @@ const heldResultController = createHeldResultController({
 const CALL_PILL_SIZE = [432, 40];
 let heldShowing = false;
 let dictationActive = false;
+// A second press can start while the first is still being transcribed, and the
+// first then reports "idle": this counts what dictationActive alone misses.
+let dictationsInFlight = 0;
 let callPillPriorApp = null;
 
 // The app to hand focus back to is the one the user was last in, read while
@@ -814,9 +830,11 @@ async function handleCompletedRecording(wavBuffer, timing) {
   recordingPresses.delete(timing?.pressId);
   const recordStartBundleId = press.frontmostRead ? await press.frontmostRead : null;
 
+  dictationsInFlight += 1;
   try {
     return await transcribeAndPrint(wavBuffer, timing, recordStartBundleId, press);
   } finally {
+    dictationsInFlight -= 1;
     // #257: dictation is done - restart the idle countdown from now, not
     // from when the key went down.
     if (idleUnloader) idleUnloader.noteActivity();
@@ -1097,6 +1115,54 @@ function setUserVisibleState(state, details) {
 // they'd open Settings for, not a replacement for the full picker there.
 const TRAY_QUICK_LANGUAGES = ["auto", "en", "es", "fr", "de"];
 
+// The update check, set up at launch. It only ever rebuilds the tray menu and
+// tells an already open window; opening the window takes a click on the item.
+let updater = null;
+const UPDATE_CHECK_MS = 6 * 60 * 60 * 1000;
+
+function updateMenuItems() {
+  const state = updater?.state();
+  if (!state || state.phase === "idle") return [];
+  const open = () => openWindowTo("home");
+  const count = state.total === 1 ? "1 change" : `${state.total} changes`;
+  const item =
+    state.phase === "available"
+      ? { label: `Update OpenStream… (${state.total ? count : state.version})`, click: open }
+      : state.phase === "updating"
+        ? { label: state.step ? `Updating… step ${state.step} of ${state.steps}` : "Updating…", enabled: false }
+        : { label: "Update didn’t finish — details…", click: open };
+  return [item, { type: "separator" }];
+}
+
+function startUpdateCheck() {
+  updater = createUpdater({
+    buildInfo: readBuildInfo(process.resourcesPath),
+    currentVersion: app.getVersion(),
+    fetch: (url, options) => net.fetch(url, options),
+    // Resources -> Contents -> OpenStream.app -> the folder to install back into.
+    installDir: path.resolve(process.resourcesPath, "..", "..", ".."),
+    logPath: path.join(app.getPath("logs"), "update.log"),
+    getDismissed: () => settingsStore.get().dismissedUpdateVersion,
+    setDismissed: (version) => settingsStore.setDismissedUpdateVersion(version),
+    onChange: (state) => {
+      updateTrayMenu();
+      if (win && !win.isDestroyed()) win.webContents.send("update-changed", state);
+    },
+  });
+  void updater.check();
+  setInterval(() => void updater.check(), UPDATE_CHECK_MS);
+}
+
+ipcMain.handle("update:get", () => updater?.state() ?? { phase: "idle" });
+ipcMain.handle("update:start", () => updater?.update());
+ipcMain.handle("update:later", () => updater?.later());
+ipcMain.handle("update:copy-command", () => {
+  if (updater) clipboard.writeText(updater.command());
+});
+ipcMain.handle("update:show-log", () => {
+  if (updater) void shell.openPath(updater.logPath);
+});
+
 function buildTrayMenuTemplate() {
   const currentLanguage = settingsStore ? settingsStore.get().inputLanguage : "en";
   const languageSubmenu = [
@@ -1113,6 +1179,7 @@ function buildTrayMenuTemplate() {
   ];
 
   const menuTemplate = [
+    ...updateMenuItems(),
     { label: "Open Window", click: createWindow },
     { label: "Dictation Language", submenu: languageSubmenu },
     { type: "separator" },
@@ -1776,6 +1843,7 @@ app.whenReady().then(() => {
     });
   }
   createTray();
+  startUpdateCheck();
   createCaptureWindow();
   createOverlayWindow();
   accessibilityHelper.start();

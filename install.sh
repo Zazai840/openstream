@@ -11,8 +11,11 @@
 # Each step prints one line; the full output goes to install.log.
 #
 #   ./install.sh --check    only check the prerequisites
+#   ./install.sh --reopen   quit the installed app once it is idle, replace it
+#                           and open it again (what the app's Update runs)
 #
-# Env: OPENSTREAM_INSTALL_DIR   where to install (default /Applications)
+# Env: OPENSTREAM_QUIT_SIGNAL   what --reopen sends the running app (default TERM)
+#      OPENSTREAM_INSTALL_DIR   where to install (default /Applications)
 #      OPENSTREAM_INSTALL_LOG   where the full log goes (default ./install.log)
 #      OPENSTREAM_SIGNING_DIR   see scripts/sign-app.sh
 set -euo pipefail
@@ -67,6 +70,9 @@ if [ "${1:-}" = "--check" ]; then
   exit 0
 fi
 
+REOPEN=0
+if [ "${1:-}" = "--reopen" ]; then REOPEN=1; fi
+
 cd "$ROOT"
 
 LOG="${OPENSTREAM_INSTALL_LOG:-$ROOT/install.log}"
@@ -80,7 +86,7 @@ step() { # step "what it does" command...
   shift
   n=$((n + 1))
   printf '[%d/%d] %s ... ' "$n" "$STEPS" "$label"
-  echo "### $label" >> "$LOG"
+  echo "### [$n/$STEPS] $label" >> "$LOG" # the app's update banner reads these
   if "$@" >> "$LOG" 2>&1; then
     echo "done ($((SECONDS - started))s)"
   else
@@ -99,24 +105,59 @@ if [ ! -w "$DEST_DIR" ]; then
 fi
 DEST="$DEST_DIR/$APP_NAME"
 
+json_string() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
+
+# Steps run inside `if`, where `set -e` is off: each command that matters says
+# `|| return 1`, or an earlier build left in release/ would be installed.
 build_app() {
-  npm run dist:app
+  npm run dist:app || return 1
   [ -d "$BUILT" ] || { echo "error: expected the app at $BUILT" >&2; return 1; }
+  # What the app needs to look for updates and rebuild itself. Written before
+  # signing, which seals it. A copy without git history gets none.
+  local sha
+  [ -e "$ROOT/.git" ] && sha="$(git -C "$ROOT" rev-parse HEAD)" || return 0
+  mkdir -p "$BUILT/Contents/Resources" || return 1
+  printf '{"source":"%s","sha":"%s","path":"%s","signingDir":"%s"}\n' \
+    "$(json_string "$ROOT")" "$sha" "$(json_string "$PATH")" "$(json_string "${OPENSTREAM_SIGNING_DIR:-}")" \
+    > "$BUILT/Contents/Resources/build-info.json"
+}
+
+# Processes running the copy being replaced, and no other OpenStream.
+app_pids() {
+  ps -axww -o pid=,comm= | awk -v exe="$DEST/Contents/MacOS/OpenStream" \
+    '{ pid = $1; sub(/^ *[0-9]+ +/, ""); if ($0 == exe) print pid }'
+}
+
+quit_app() {
+  if [ "$REOPEN" = 1 ]; then
+    # A signal, not an Apple event. The app's Update asks for USR2, which it holds
+    # until a dictation or call recording ends, so wait as long as a call can last.
+    local pids
+    pids="$(app_pids)"
+    [ -z "$pids" ] || kill -"${OPENSTREAM_QUIT_SIGNAL:-TERM}" $pids
+    for ((i = 0; i < 3600; i++)); do
+      [ -z "$(app_pids)" ] && return 0
+      sleep 1
+    done
+  else
+    osascript -e 'tell application "OpenStream" to quit' >/dev/null 2>&1 || true
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+      pgrep -x OpenStream >/dev/null 2>&1 || return 0
+      sleep 1
+    done
+  fi
+  echo "error: OpenStream is still running. Quit it from its menu bar icon and run this again." >&2
+  return 1
 }
 
 install_app() {
+  # Copied beside the old app first, so a failed copy leaves it working.
+  rm -rf "$DEST.new"
+  ditto "$BUILT" "$DEST.new" || { rm -rf "$DEST.new"; return 1; }
   # Replacing the bundle under a running app would leave it half-updated.
-  osascript -e 'tell application "OpenStream" to quit' >/dev/null 2>&1 || true
-  for _ in 1 2 3 4 5 6 7 8 9 10; do
-    pgrep -x OpenStream >/dev/null 2>&1 || break
-    sleep 1
-  done
-  if pgrep -x OpenStream >/dev/null 2>&1; then
-    echo "error: OpenStream is still running. Quit it from its menu bar icon and run this again." >&2
-    return 1
-  fi
-  rm -rf "$DEST"
-  ditto "$BUILT" "$DEST"
+  quit_app || { rm -rf "$DEST.new"; return 1; }
+  rm -rf "$DEST" && mv "$DEST.new" "$DEST" || return 1
+  if [ "$REOPEN" = 1 ]; then open "$DEST"; fi
 }
 
 step "Installing dependencies and building the helpers (first run: a few minutes)" \
