@@ -20,16 +20,15 @@ let pendingTiming = null;
 let levelSumOfSquares = 0;
 let levelSamples = 0;
 
-// #137: null means the OS default input, unchanged from before this
-// existed. hasStarted guards against main's initial device push racing the
-// very first prepareCapture() call - see onSetDevice below.
-let currentDeviceId = null;
-let hasStarted = false;
-// A device change requested mid-recording is queued rather than applied
-// immediately - tearing down the audio graph while chunks are still being
-// collected would corrupt the in-progress recording. undefined means
-// nothing is queued (null is a valid target: the system default).
-let pendingDeviceId = undefined;
+// #137: the configured input device id; null means the OS default input.
+// undefined until main's first push, which is what opens the microphone.
+let wantedDeviceId = undefined;
+// Reopens run one at a time: one device unplug fires several events, and two
+// overlapping opens would leave two graphs feeding the same recording.
+let reopening = Promise.resolve();
+// A reopen requested mid-recording waits - tearing down the audio graph while
+// chunks are still being collected would corrupt the in-progress recording.
+let reopenWanted = false;
 
 const RAW_AUDIO = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
 
@@ -40,27 +39,22 @@ async function openStream(deviceId) {
   const constraints = { channelCount: CHANNELS, ...RAW_AUDIO };
   if (deviceId) constraints.deviceId = { exact: deviceId };
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: constraints });
-    return { stream, deviceId };
+    return await navigator.mediaDevices.getUserMedia({ audio: constraints });
   } catch (error) {
     if (!deviceId) throw error;
     // #137: the selected device may be gone - unplugged, disconnected - so
     // fall back to the system default rather than leaving every future
     // dictation broken until the user notices and reopens Settings.
     console.error(`[capture] selected microphone unavailable (${error}), falling back to the system default`);
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: CHANNELS, ...RAW_AUDIO } });
-    return { stream, deviceId: null };
+    return navigator.mediaDevices.getUserMedia({ audio: { channelCount: CHANNELS, ...RAW_AUDIO } });
   }
 }
 
 async function prepareCapture(deviceId) {
-  if (capturePromise) return capturePromise;
-  hasStarted = true;
-
   capturePromise = (async () => {
-    const { stream, deviceId: resolvedDeviceId } = await openStream(deviceId);
-    currentDeviceId = resolvedDeviceId;
+    const stream = await openStream(deviceId);
     activeStream = stream;
+    for (const track of stream.getTracks()) track.onended = reopenCapture;
     audioContext = new AudioContext({ sampleRate: SAMPLE_RATE });
     if (audioContext.sampleRate !== SAMPLE_RATE) {
       const actualSampleRate = audioContext.sampleRate;
@@ -102,8 +96,8 @@ async function prepareCapture(deviceId) {
   }
 }
 
-// #137: tear the graph down so switchDevice can rebuild it against a
-// different input. Never called while a recording or its tail is in progress - see onSetDevice.
+// Tear the graph down so reopenCapture can rebuild it. Never started while a
+// recording or its tail is in progress.
 async function teardownCapture() {
   if (workletNode) {
     workletNode.port.onmessage = null;
@@ -121,35 +115,30 @@ async function teardownCapture() {
   capturePromise = null;
 }
 
-async function switchDevice(deviceId) {
-  await teardownCapture();
-  await prepareCapture(deviceId);
+function reopenCapture() {
+  if (wantedDeviceId === undefined) return;
+  reopening = reopening.then(async () => {
+    // Checked when its turn comes: a press can land while it waits in line.
+    reopenWanted = recording.state !== "idle";
+    if (reopenWanted) return;
+    await teardownCapture();
+    await prepareCapture(wantedDeviceId);
+  });
 }
 
-function applyPendingDeviceSwitch() {
-  if (pendingDeviceId === undefined) return;
-  const next = pendingDeviceId;
-  pendingDeviceId = undefined;
-  void switchDevice(next);
-}
+// A stream stays bound to the device it opened on. When that device goes away
+// (headphones disconnect) it delivers nothing and does not move to the new
+// default by itself.
+navigator.mediaDevices.addEventListener("devicechange", reopenCapture);
 
 // #137: main pushes the configured device once at startup and again on
 // every settings change (not only a microphone change - the renderer just
 // no-ops when the id is unchanged).
 window.capture.onSetDevice((deviceId) => {
   const normalized = deviceId || null;
-  if (!hasStarted) {
-    // The very first call: prepareCapture() below hasn't run yet, so there
-    // is no graph to tear down - just start it against this device.
-    void prepareCapture(normalized);
-    return;
-  }
-  if (normalized === currentDeviceId) return;
-  if (recording.state !== "idle") {
-    pendingDeviceId = normalized;
-    return;
-  }
-  void switchDevice(normalized);
+  if (normalized === wantedDeviceId) return;
+  wantedDeviceId = normalized;
+  reopenCapture();
 });
 
 function onBlock(samples) {
@@ -179,7 +168,7 @@ function clearTailTimer() {
   }
 }
 
-function finishRecording({ applySwitch = true } = {}) {
+function finishRecording() {
   clearTailTimer();
   const timing = pendingTiming;
   pendingTiming = null;
@@ -187,17 +176,20 @@ function finishRecording({ applySwitch = true } = {}) {
   resetLevel();
   window.capture.sendSoundLevel(0);
   window.capture.sendRecording(wav, timing);
-  if (applySwitch) applyPendingDeviceSwitch();
+  if (reopenWanted) reopenCapture();
 }
 
 window.capture.onStart(() => {
-  if (!audioContext) {
+  // A press while the stream is reopening records as soon as it is open.
+  if (!capturePromise) {
     window.capture.sendError("Microphone capture is not ready", true);
+    // A failed reopen would otherwise stay failed until the next device event.
+    reopenCapture();
     return;
   }
   // A new press inside the previous recording's tail: deliver that one now
   // rather than dropping or merging it.
-  if (recording.state === "tail") finishRecording({ applySwitch: false });
+  if (recording.state === "tail") finishRecording();
   resetLevel();
   recording.start();
 });
@@ -217,5 +209,5 @@ window.capture.onCancel(() => {
   recording.discard();
   resetLevel();
   window.capture.sendSoundLevel(0);
-  applyPendingDeviceSwitch();
+  if (reopenWanted) reopenCapture();
 });
