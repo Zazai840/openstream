@@ -1138,6 +1138,7 @@ function startUpdateCheck() {
   updater = createUpdater({
     buildInfo: readBuildInfo(process.resourcesPath),
     currentVersion: app.getVersion(),
+    fetch: (url, options) => net.fetch(url, options),
     // Resources -> Contents -> OpenStream.app -> the folder to install back into.
     installDir: path.resolve(process.resourcesPath, "..", "..", ".."),
     logPath: path.join(app.getPath("logs"), "update.log"),

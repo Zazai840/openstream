@@ -24,6 +24,28 @@ printf '%s\\n%s\\n%s\\n%s\\n' "$1" "$OPENSTREAM_INSTALL_DIR" "$PATH" "$OPENSTREA
 [ ! -f fail ]
 `;
 
+// A stand-in for the two GitHub API answers the check reads, in GitHub's shape,
+// built from the real repository. It knows no other address.
+function githubApi(main, asked) {
+  return async (url, { headers }) => {
+    asked.push(`${headers.Accept} ${url}`);
+    const answer = (body) => ({ ok: true, status: 200, json: async () => body });
+    if (url === "https://api.test/contents/package.json?ref=main") {
+      return answer(JSON.parse(git(main, "show", "main:package.json")));
+    }
+    const compare = /^https:\/\/api\.test\/compare\/([0-9a-f]+)\.\.\.main$/.exec(url);
+    if (!compare) return { ok: false, status: 404 };
+    const commits = git(main, "log", "--reverse", "--format=%P%x00%B%x01", `${compare[1]}..main`)
+      .split("\x01")
+      .filter((entry) => entry.trim())
+      .map((entry) => {
+        const [parents, message] = entry.trim().split("\0");
+        return { commit: { message }, parents: parents.split(" ").map((sha) => ({ sha })) };
+      });
+    return answer({ total_commits: commits.length, commits });
+  };
+}
+
 function release(main, version, subject) {
   fs.writeFileSync(path.join(main, "package.json"), JSON.stringify({ name: "openstream", version }));
   git(main, "add", "-A");
@@ -43,6 +65,7 @@ function setup(t, extra = {}) {
   git(dir, "clone", "-q", main, source);
   let dismissed = null;
   const states = [];
+  const asked = [];
   const options = {
     buildInfo: { source, sha: git(source, "rev-parse", "HEAD"), path: `${process.env.PATH}:/recorded/at/build` },
     currentVersion: "0.0.1",
@@ -52,10 +75,12 @@ function setup(t, extra = {}) {
     setDismissed: (v) => { dismissed = v; },
     onChange: (state) => states.push(state),
     repoUrl: main,
+    apiUrl: "https://api.test",
+    fetch: githubApi(main, asked),
     env: ENV,
     ...extra,
   };
-  return { dir, main, source, states, options, updater: createUpdater(options) };
+  return { dir, main, source, states, asked, options, updater: createUpdater(options) };
 }
 
 async function settled(updater) {
@@ -68,7 +93,7 @@ test("a commit without a version rise is not offered; a higher version is, with 
   release(main, "0.0.1", "fix: no release yet");
   await updater.check();
   assert.deepEqual(updater.state(), { phase: "idle" });
-  release(main, "0.0.2", "chore: release 0.0.2");
+  release(main, "0.0.2", "chore: release 0.0.2\n\nA body that is not part of the subject.");
   await updater.check();
   assert.deepEqual(updater.state(), {
     phase: "available",
@@ -78,11 +103,32 @@ test("a commit without a version rise is not offered; a higher version is, with 
   });
 });
 
-test("an unreachable repository says nothing", async (t) => {
-  const { states, updater } = setup(t, { repoUrl: "/no/such/repository" });
+// Source: the approved plan's check - unauthenticated GitHub API, nothing run in
+// the source folder, silent when offline or rate-limited.
+test("the check asks GitHub only: it works without the source folder", async (t) => {
+  const { main, source, asked, options, updater } = setup(t);
+  release(main, "0.0.2", "chore: release 0.0.2");
+  fs.rmSync(source, { recursive: true });
   await updater.check();
-  assert.deepEqual(states, []);
+  assert.equal(updater.state().version, "0.0.2");
+  assert.deepEqual(asked, [
+    "application/vnd.github.raw+json https://api.test/contents/package.json?ref=main",
+    `application/vnd.github+json https://api.test/compare/${options.buildInfo.sha}...main`,
+  ]);
+  await updater.update();
+  assert.match(updater.state().reason, /no longer where you built it/);
 });
+
+for (const [name, fetch] of [
+  ["offline", async () => { throw new TypeError("fetch failed"); }],
+  ["rate-limited", async () => ({ ok: false, status: 403 })],
+]) {
+  test(`an ${name} check says nothing`.replace("an rate", "a rate"), async (t) => {
+    const { states, updater } = setup(t, { fetch });
+    await updater.check();
+    assert.deepEqual(states, []);
+  });
+}
 
 test("Later hides that version, across a restart, until a higher one", async (t) => {
   const { main, options, updater } = setup(t);
@@ -141,11 +187,11 @@ for (const [name, spoil, reason] of [
   });
 }
 
-test("a build without build info, or whose source folder is gone, never checks", async (t) => {
-  const { dir } = setup(t);
-  assert.equal(readBuildInfo(dir), null);
-  fs.writeFileSync(path.join(dir, "build-info.json"), JSON.stringify({ source: path.join(dir, "moved") }));
-  assert.equal(readBuildInfo(dir), null);
+test("a build without build info never checks", async (t) => {
+  const { dir, asked, options } = setup(t);
+  const updater = createUpdater({ ...options, buildInfo: readBuildInfo(dir) });
+  await updater.check();
+  assert.deepEqual(asked, []);
 });
 
 // Rule: an update is offered only for a version higher than the installed one,

@@ -1,14 +1,17 @@
 // The update prompt for builds made by install.sh: is main's version higher than
 // this build's, and if so, pull the source folder and rebuild from it.
+// The background check asks GitHub only and never touches the source folder: in
+// Documents, Desktop or Downloads, macOS would ask for folder access mid-work.
 // Nothing here may open or focus the window (AGENTS.md, issue #208).
 const fs = require("fs");
 const path = require("path");
 const { execFile, spawn } = require("child_process");
 
-// The one place updates come from. Fetched by URL, not by remote name: a clone's
+// The one place updates come from. Pulled by URL, not by remote name: a clone's
 // "origin" or "upstream" can point anywhere.
 const REPO_URL = "https://github.com/Zazai840/openstream.git";
-// A ref of our own, so a check moves no branch and overwrites no FETCH_HEAD.
+const API_URL = "https://api.github.com/repos/Zazai840/openstream";
+// A ref of our own, so an update overwrites no FETCH_HEAD.
 const REF = "refs/openstream/update";
 const SHOWN_CHANGES = 5;
 
@@ -26,12 +29,11 @@ function isNewer(candidate, current) {
   return first !== -1 && a[first] > b[first];
 }
 
-// install.sh writes this into the bundle. Dev runs and DMG builds have none, and
-// a moved source folder cannot be rebuilt: both mean no update check.
+// install.sh writes this into the bundle. Dev runs and DMG builds have none,
+// which means no update check.
 function readBuildInfo(resourcesPath) {
   try {
-    const info = JSON.parse(fs.readFileSync(path.join(resourcesPath, "build-info.json"), "utf8"));
-    return fs.existsSync(path.join(info.source, ".git")) ? info : null;
+    return JSON.parse(fs.readFileSync(path.join(resourcesPath, "build-info.json"), "utf8"));
   } catch {
     return null;
   }
@@ -48,6 +50,8 @@ function createUpdater({
   setDismissed,
   onChange = () => {},
   repoUrl = REPO_URL,
+  apiUrl = API_URL,
+  fetch = globalThis.fetch,
   env = process.env,
 }) {
   let state = { phase: "idle" };
@@ -78,23 +82,42 @@ function createUpdater({
     });
   }
 
-  const fetchMain = () => git("fetch", "--quiet", "--no-tags", repoUrl, `+refs/heads/main:${REF}`);
+  async function ask(resource, accept) {
+    const response = await fetch(`${apiUrl}/${resource}`, {
+      headers: { Accept: accept },
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
+    return response.json();
+  }
+
+  // Commit subjects since this build, newest first. A build from a commit that
+  // GitHub does not have still gets the prompt, without the list.
+  async function changesSinceBuild() {
+    try {
+      const { commits } = await ask(`compare/${buildInfo.sha}...main`, "application/vnd.github+json");
+      return commits
+        .filter((entry) => entry.parents.length < 2)
+        .map((entry) => entry.commit.message.split("\n")[0])
+        .reverse();
+    } catch {
+      return [];
+    }
+  }
 
   async function check() {
     if (!buildInfo || checking || state.phase === "updating") return;
     checking = true;
     try {
-      await fetchMain();
-      const { version } = JSON.parse(await git("show", `${REF}:package.json`));
-      const subjects = await git("log", "--no-merges", "--format=%s", `${buildInfo.sha}..${REF}`)
-        .then((out) => out.split("\n").filter(Boolean))
-        .catch(() => []);
+      const { version } = await ask("contents/package.json?ref=main", "application/vnd.github.raw+json");
+      const offered = isNewer(version, currentVersion) && version !== getDismissed();
+      const subjects = offered ? await changesSinceBuild() : [];
       // A press of Update, or a failure waiting to be read, outranks a check.
       if (state.phase === "updating" || state.phase === "failed") return;
-      if (!isNewer(version, currentVersion) || version === getDismissed()) set({ phase: "idle" });
+      if (!offered) set({ phase: "idle" });
       else set({ phase: "available", version, total: subjects.length, changes: subjects.slice(0, SHOWN_CHANGES) });
     } catch {
-      // Offline or unreachable: say nothing and try again next time.
+      // Offline or rate-limited: say nothing and try again next time.
     } finally {
       checking = false;
     }
@@ -124,6 +147,9 @@ function createUpdater({
     set({ phase: "updating", version, step: 0, steps: 4, label: "" });
     const fail = (reason, hasLog) => set({ phase: "failed", version, ...(hasLog ? lastStep() : { step: 0 }), reason, hasLog });
 
+    if (!fs.existsSync(path.join(buildInfo.source, ".git"))) {
+      return fail("The source folder is no longer where you built it.", false);
+    }
     try {
       const branch = await git("rev-parse", "--abbrev-ref", "HEAD");
       if (branch !== "main") return fail(`The source folder is on the branch ${branch}, not main.`, false);
@@ -131,7 +157,7 @@ function createUpdater({
       if (await git("status", "--porcelain", "--untracked-files=no")) {
         return fail("The source folder has local changes.", false);
       }
-      await fetchMain();
+      await git("fetch", "--quiet", "--no-tags", repoUrl, `+refs/heads/main:${REF}`);
       await git("merge", "--ff-only", "--quiet", REF);
     } catch {
       return fail("The source folder could not be brought up to date with main.", false);
