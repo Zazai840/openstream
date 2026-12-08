@@ -192,7 +192,7 @@ function finishRecording({ applySwitch = true } = {}) {
 
 window.capture.onStart(() => {
   if (!audioContext) {
-    window.capture.sendError("Microphone capture is not ready");
+    window.capture.sendError("Microphone capture is not ready", true);
     return;
   }
   // A new press inside the previous recording's tail: deliver that one now

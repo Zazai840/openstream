@@ -447,6 +447,16 @@ test("#321: an invalid setTermCorrections call leaves the previous value untouch
   assert.deepEqual(store.get().termCorrections, [{ heard: "Nabeel", write: "Nabil" }]);
 });
 
+// The user's ruling: off until the person says yes, asked once.
+test("countFailedPresses starts unanswered, keeps the answer and rejects non-booleans", () => {
+  const filePath = tempFilePath();
+  const store = createSettingsStore({ filePath });
+  assert.equal(store.get().countFailedPresses, null);
+  store.setCountFailedPresses(false);
+  assert.equal(createSettingsStore({ filePath }).get().countFailedPresses, false);
+  assert.throws(() => store.setCountFailedPresses("yes"), /boolean/);
+});
+
 test("detectCalls defaults to true, round-trips and rejects non-booleans (OPEN-43 part 2)", () => {
   const store = createSettingsStore({ filePath: tempFilePath() });
   assert.equal(store.get().detectCalls, true);

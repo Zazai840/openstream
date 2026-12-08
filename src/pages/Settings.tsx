@@ -7,6 +7,7 @@ import Toggle from "../components/Toggle";
 import SettingRow from "../components/SettingRow";
 import PageFrame from "../components/PageFrame";
 import type { SettingsGroup } from "../nav";
+import { CounterSetting } from "../FailureCounter";
 import type { Diagnostics, OverlayPosition } from "../openstreamBridge";
 
 function CopyTranscriptSection() {
@@ -502,7 +503,7 @@ function PostProcessSection() {
   );
 }
 
-// #138: local-only crash log, no telemetry service - see crashLogStore.js.
+// #138: local-only crash log, never sent - see crashLogStore.js.
 function formatDiagnosticsText(diagnostics: Diagnostics): string {
   const lines = [
     `OpenStream ${diagnostics.appVersion}`,
@@ -647,6 +648,7 @@ export default function Settings({ group }: { group: SettingsGroup | null }) {
       <SettingsGroupSection id="app" title="App">
         <StartupSection />
         <PostProcessSection />
+        <CounterSetting />
         <DiagnosticsSection />
       </SettingsGroupSection>
     </PageFrame>

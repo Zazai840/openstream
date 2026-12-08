@@ -97,6 +97,7 @@ contextBridge.exposeInMainWorld("openstream", {
     setCopyTranscript: (enabled) => ipcRenderer.invoke("settings:set-copy-transcript", enabled),
     setIdleUnloadMinutes: (minutes) => ipcRenderer.invoke("settings:set-idle-unload-minutes", minutes),
     setPauseMediaWhileRecording: (enabled) => ipcRenderer.invoke("settings:set-pause-media", enabled),
+    setCountFailedPresses: (enabled) => ipcRenderer.invoke("settings:set-count-failed-presses", enabled),
     setSoundCues: (enabled) => ipcRenderer.invoke("settings:set-sound-cues", enabled),
     setDetectCalls: (enabled) => ipcRenderer.invoke("settings:set-detect-calls", enabled),
     setOverlayPosition: (position) => ipcRenderer.invoke("settings:set-overlay-position", position),

@@ -1,6 +1,6 @@
 # openstream
 
-A local-first voice dictation app for macOS. The user holds a key, speaks, and the spoken words are placed into whatever application is frontmost. Nothing leaves the machine.
+A local-first voice dictation app for macOS. The user holds a key, speaks, and the spoken words are placed into whatever application is frontmost. Voice and text never leave the machine.
 
 ## Language
 
@@ -33,6 +33,10 @@ _Avoid_: Failed dictation, lost text
 **Recording history** (#136):
 A local, persistent log of recent dictations - delivered and held alike - kept so a mis-delivery or a misheard word is recoverable without redictating. Distinct from a Held result: a Held result is one live entry in the overlay that disappears on copy or dismiss; history is a running log a delivered dictation joins too, bounded by a retention policy (#264) rather than curated - a configurable count cap and time window, both user-adjustable in Settings, whichever is hit first.
 _Avoid_: Transcript log, clipboard history
+
+**Failure count** (ADR-0006):
+One fixed code word sent when a push-to-talk press ends without text at the cursor, so the maintainer knows how often that happens and roughly why. Off until the person says yes. It carries nothing about the person, and nothing is sent for a Dictation, which succeeded.
+_Avoid_: Analytics, error report, crash report
 
 ### Calls
 

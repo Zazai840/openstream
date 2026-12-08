@@ -20,6 +20,8 @@ export type StoredSettings = {
   pauseMediaWhileRecording: boolean;
   soundCues: boolean;
   detectCalls: boolean;
+  /** null until the person has been asked. */
+  countFailedPresses: boolean | null;
   overlayPosition: OverlayPosition;
   /** #252: "auto", "en", or another supported language code. */
   inputLanguage: string;
@@ -219,6 +221,7 @@ declare global {
         setPauseMediaWhileRecording(enabled: boolean): Promise<StoredSettings>;
         setSoundCues(enabled: boolean): Promise<StoredSettings>;
         setDetectCalls(enabled: boolean): Promise<StoredSettings>;
+        setCountFailedPresses(enabled: boolean): Promise<StoredSettings>;
         setOverlayPosition(position: OverlayPosition): Promise<StoredSettings>;
         setInputLanguage(language: string): Promise<StoredSettings>;
         setTranscriptionModel(id: string): Promise<StoredSettings>;

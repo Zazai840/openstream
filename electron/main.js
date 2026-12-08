@@ -9,6 +9,7 @@ const {
   ipcMain,
   nativeImage,
   nativeTheme,
+  net,
   screen,
   session,
   shell,
@@ -42,6 +43,7 @@ const { createPermissionProbe } = require("./permissionProbe");
 const { createPermissionWatcher } = require("./permissionWatcher");
 const { createDockController } = require("./dockController");
 const { createSettingsStore } = require("./settingsStore");
+const { createFailureCounter } = require("./failureCounter");
 const { createRecordingHistoryStore } = require("./recordingHistoryStore");
 const { createPostProcessHook } = require("./postProcessHook");
 const { createCrashLogStore } = require("./crashLogStore");
@@ -249,6 +251,12 @@ const vocabulary = createVocabularyCache();
 // #256: short sounds at the edges of a dictation. Each call is gated on the
 // setting at its call site and is a no-op otherwise.
 const soundCues = createSoundCues();
+
+const failureCounter = createFailureCounter({
+  isEnabled: () => settingsStore?.get().countFailedPresses,
+  fetch: (url, options) => net.fetch(url, options),
+  onDiagnostic: (message) => console.log(`[failure-counter] ${message}`),
+});
 
 // #136: the frontmost app for the dictation currently being processed, so a
 // history entry can say where the text was headed. Read via the
@@ -479,7 +487,7 @@ function createApplicationMenu() {
     applicationVersion: app.getVersion(),
     // #288: "Beta release" sits on the copyright line, right under the
     // version - the version metadata itself is left untouched.
-    copyright: "Beta release. Local-first voice dictation. MIT (app) / Apache-2.0 (models). No telemetry.",
+    copyright: "Beta release. Local-first voice dictation. MIT (app) / Apache-2.0 (models). Telemetry: only an opt-in count of failed dictations.",
   });
 
   const template = [
@@ -807,7 +815,7 @@ async function handleCompletedRecording(wavBuffer, timing) {
   const recordStartBundleId = press.frontmostRead ? await press.frontmostRead : null;
 
   try {
-    return await transcribeAndPrint(wavBuffer, timing, recordStartBundleId);
+    return await transcribeAndPrint(wavBuffer, timing, recordStartBundleId, press);
   } finally {
     // #257: dictation is done - restart the idle countdown from now, not
     // from when the key went down.
@@ -841,16 +849,18 @@ function maybeCopyTranscript(text) {
   }
 }
 
-async function transcribeAndPrint(wavBuffer, timing, recordStartBundleId) {
+async function transcribeAndPrint(wavBuffer, timing, recordStartBundleId, press) {
   lastDictationBundleId = null;
   let result;
   try {
     result = await dictationIntake.complete(wavBuffer, recordStartBundleId);
   } catch (error) {
     console.error("[dictation] unexpected intake failure:", error);
+    failureCounter.count("app-error", press);
     setUserVisibleState("idle");
     return;
   }
+  failureCounter.countResult(result, press);
 
   // #227: one greppable line per dictation, so a single failed attempt on a
   // real Mac names the stage that failed without piecing the diagnostics
@@ -954,6 +964,8 @@ const pushToTalkCoordinator = createPushToTalkCoordinator({
     captureWin.webContents.send("stop-recording", { ...timing, pressId: currentPressId });
   },
   cancelCapture() {
+    const press = recordingPresses.get(currentPressId);
+    if (press) failureCounter.count("cancelled", press);
     recordingPresses.delete(currentPressId);
     disarmCancelShortcut();
     void mediaPause.resumeAfterRecording();
@@ -1218,9 +1230,13 @@ ipcMain.on("dismiss-held-result", (event) => {
   heldResultController.dismiss();
 });
 
-ipcMain.on("recording-error", (event, message) => {
+ipcMain.on("recording-error", (event, message, duringPress) => {
   if (!isCaptureSender(event)) return;
   console.error("[dictation] capture failed:", message);
+  // The microphone can also fail with no key held (startup, a device
+  // switch), which is not a press.
+  const press = recordingPresses.get(currentPressId);
+  if (duringPress === true && press) failureCounter.count("mic-error", press);
   setUserVisibleState("idle");
 });
 
@@ -1470,6 +1486,10 @@ ipcMain.handle("settings:set-idle-unload-minutes", (event, minutes) => {
 ipcMain.handle("settings:set-pause-media", (event, enabled) => {
   // #265: validated in the store, same as the other toggles.
   return settingsStore.setPauseMediaWhileRecording(enabled);
+});
+
+ipcMain.handle("settings:set-count-failed-presses", (event, enabled) => {
+  return settingsStore.setCountFailedPresses(enabled);
 });
 
 ipcMain.handle("settings:set-sound-cues", (event, enabled) => {
