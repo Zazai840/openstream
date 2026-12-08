@@ -160,6 +160,7 @@ function createCallCoordinator({
     overlayFree,
     detectionDisabled,
     isShowingPill: () => state !== "idle",
+    isRecording: () => state === "recording",
   };
 }
 

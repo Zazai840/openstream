@@ -79,6 +79,18 @@ contextBridge.exposeInMainWorld("openstream", {
     copyDiagnostics: (text) => ipcRenderer.invoke("app:copy-diagnostics", text),
     clearCrashLog: () => ipcRenderer.invoke("app:clear-crash-log"),
   },
+  update: {
+    get: () => ipcRenderer.invoke("update:get"),
+    start: () => ipcRenderer.invoke("update:start"),
+    later: () => ipcRenderer.invoke("update:later"),
+    copyCommand: () => ipcRenderer.invoke("update:copy-command"),
+    showLog: () => ipcRenderer.invoke("update:show-log"),
+    onChange: (callback) => {
+      const listener = (_event, state) => callback(state);
+      ipcRenderer.on("update-changed", listener);
+      return () => ipcRenderer.removeListener("update-changed", listener);
+    },
+  },
   settings: {
     get: () => ipcRenderer.invoke("settings:get"),
     setShortcut: (shortcut) => ipcRenderer.invoke("settings:set-shortcut", shortcut),

@@ -61,6 +61,8 @@ const DEFAULT_SETTINGS = {
   // ADR-0006: send one code word when a press ends without text. null means
   // the person has not been asked yet; nothing is sent unless it is true.
   countFailedPresses: null,
+  // The update the person pressed Later on; the prompt returns for a higher one.
+  dismissedUpdateVersion: null,
 };
 
 // #257: a whole number of minutes, 0 (off) to a day. A day is already well
@@ -361,6 +363,13 @@ function createSettingsStore({ filePath }) {
     return commit({ ...load(), countFailedPresses: enabled });
   }
 
+  function setDismissedUpdateVersion(version) {
+    if (typeof version !== "string") {
+      throw new Error("dismissedUpdateVersion must be a string");
+    }
+    return commit({ ...load(), dismissedUpdateVersion: version });
+  }
+
   function setSoundCues(enabled) {
     if (typeof enabled !== "boolean") {
       throw new Error("soundCues must be a boolean");
@@ -433,6 +442,7 @@ function createSettingsStore({ filePath }) {
     setSoundCues,
     setDetectCalls,
     setCountFailedPresses,
+    setDismissedUpdateVersion,
     setOverlayPosition,
     setInputLanguage,
     setTranscriptionModel,

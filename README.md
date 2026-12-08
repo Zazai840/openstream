@@ -44,7 +44,7 @@ cd openstream && ./install.sh
 
 You need Apple Silicon, macOS 14 or newer, Node 22.12+ and the Xcode command line tools; the script checks all of these first and says what is missing (`./install.sh --check` only does that). The first run compiles three Swift helpers, so it takes a few minutes. The models are not part of the build: the app downloads the transcription model you choose (about 220 MB to 2 GB; the default is about 470 MB) and the rewrite model (about 1 GB) the first time you open it, and a small names-boost model (about 100 MB) the first time you dictate with names to recognise.
 
-To update, pull and run `./install.sh` again. For development, `npm install && npm start` runs it straight from the checkout instead.
+The installed app checks this repository's `main` at launch and every six hours, with `git fetch` in the folder you built it from. When the version in `package.json` there is higher than yours, the menu bar and the window offer **Update and reopen**, which pulls and rebuilds in that folder. To update by hand, pull and run `./install.sh` again. To release a new version, run `npm version patch --no-git-tag-version`, commit and merge. For development, `npm install && npm start` runs it straight from the checkout instead.
 
 ## Permissions
 

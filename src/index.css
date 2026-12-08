@@ -250,6 +250,23 @@ button { font: inherit; }
 .ask { padding: var(--space-5) var(--space-8) 0; }
 .ask > .card { max-width: 640px; margin: 0 auto; }
 
+/* --- the update prompt, in the same slot --- */
+.update > .card { animation: update-in 160ms var(--ease); }
+@keyframes update-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .update > .card { animation: none; } }
+.update--failed .setting-item__name { color: var(--err); }
+.update .progress { margin-bottom: var(--space-2); }
+.update__changes {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: var(--space-2) 0 0;
+  border-top: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
 /* --- building blocks --- */
 
 .card {
