@@ -133,7 +133,7 @@ export function ShortcutRow({
     <SettingRow title="Push-to-talk shortcut" desc="Hold this key anywhere to dictate.">
       <div className="setting-item__control">
         {shortcut ? <KeyCaps hotkey={shortcut} /> : <span className="hint">Loading…</span>}
-        <button type="button" className="btn" onClick={onChange} disabled={recording || pending}>
+        <button type="button" className="btn btn--primary" onClick={onChange} disabled={recording || pending}>
           {buttonLabel}
         </button>
       </div>

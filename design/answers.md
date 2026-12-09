@@ -295,3 +295,35 @@ shown:
 picked: 2 ink blue: light #2B4C8C, dark #9DB4E8
 refines: A18 accent
 where: card design-interview-round-5b
+
+## A33 · build · 2026-12-09
+asked: Motion, and the keycap and code font (settled from the code, not asked)
+picked: the overlay's spring, press 0.97 over 140 ms, nothing over 300 ms; SF Pro keycaps, mono for paths only
+where: plan OPEN-105
+
+## A34 · build · 2026-12-09
+asked: Home's moment of delight
+shown:
+- A Wave
+- B Keycap
+- C Today: your words today in large New York, with your last dictations stacked behind
+picked: C Today
+where: card OPEN-105
+
+## A35 · build · 2026-12-09
+asked: Field borders
+shown:
+- raise to 3:1: #8E8E96 light, #6A6A75 dark
+- keep #D6D6DC, which is 1.45:1
+picked: raise to 3:1
+refines: A24 input border
+where: card OPEN-105
+
+## A36 · build · 2026-12-09
+asked: Voice
+shown:
+- 1 Plain
+- 2 Warm: second person, full sentences
+- 3 Editorial
+picked: 2 Warm
+where: card OPEN-105

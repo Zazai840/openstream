@@ -61,7 +61,7 @@ export default function Calls() {
   return (
     <PageFrame
       title="Calls"
-      lede="Calls you chose to transcribe: who said what, and a summary. Kept on this Mac only; the call audio is deleted once the transcript is saved."
+      lede="Calls you chose to transcribe: who said what, and a summary. They stay on this Mac, and the call audio is deleted once your transcript is saved."
     >
       {calls === null ? (
         <p className="hint">Loading…</p>
@@ -70,8 +70,8 @@ export default function Calls() {
           <div className="empty">
             <PhoneIcon />
             <span>
-              Nothing yet. When a call app uses your microphone, OpenStream asks whether to transcribe it. Turn this off
-              under Settings → Detect calls.
+              Nothing here yet. When a call app uses your microphone, OpenStream asks if you’d like it transcribed. You can
+              turn this off under Settings → Detect calls.
             </span>
           </div>
         </div>
