@@ -2,6 +2,8 @@
 
 *Direction for the app, the overlay, the icons, and the landing page.*
 
+> **Direction, December 2026: `DESIGN.md` now holds the app's look**, from a design interview whose answers are in `design/answers.md`. It replaces the Paper theme below as the direction for new UI work. The shipped window and overlay still use Paper until they are rebuilt to `DESIGN.md`.
+>
 > **Update, December 2026: the app window and push-to-talk overlay now use the Paper theme.** This section is current for those two surfaces. Where the rest of this file describes blue glass, vibrancy, the brand blue `#8FC4FF`, glow, or "dark only, no light variant" for the window or overlay, the Paper theme replaces it, except the push-to-talk pill's glass (described below). The icon, menu-bar icons, landing page and installer art still use blue glass until a later recolouring change.
 
 ## Paper theme (window and overlay)

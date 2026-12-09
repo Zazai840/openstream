@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home preview, round 5</title>
+<style>
+/* Every value here comes from design/answers.md; the id is beside it.
+   Anything unanswered is drawn as a grey placeholder labelled "open". */
+:root {
+  color-scheme: light dark;
+  --bg: #F2F2F4; --surface: #FFFFFF; --text: #1D1D21; --muted: #5C5C66;      /* A18 */
+  --accent: #2B4C8C; --on-accent: #FFFFFF;                                     /* A32, A18 */
+  --ok: #1F7340; --warn: #8A5300; --danger: #B42318;                           /* A18 */
+  --input-line: #D6D6DC;                                                       /* A24 */
+  --open: #C9C9CF; --open-text: #55555E;
+  --shadow: 0 1px 2px rgba(0,0,0,0.08), 0 8px 24px rgba(0,0,0,0.10);          /* A23 */
+  --r-card: 22px; --r-key: 12px; --r-button: 999px;                            /* A21 */
+  --row: 60px;                                                                 /* A22 */
+  --s1: 8px; --s2: 16px; --s3: 24px; --s4: 32px; --s5: 48px; --s6: 64px;       /* A22 */
+  --font-head: ui-serif, "New York", Georgia, serif;                           /* A16 */
+  --font-body: -apple-system, "SF Pro Text", system-ui, sans-serif;           /* A17 */
+  --h1: 28px; --body: 15px;                                                    /* A20 */
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131316; --surface: #1E1E23; --text: #ECECF1; --muted: #A3A3AE;
+    --accent: #9DB4E8; --on-accent: #16112E;
+    --ok: #6FD49A; --warn: #F2B851; --danger: #FF8A80;
+    --input-line: var(--open); --open: #3A3A42; --open-text: #B4B4BE;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #131316; --surface: #1E1E23; --text: #ECECF1; --muted: #A3A3AE;
+  --accent: #9DB4E8; --on-accent: #16112E;
+  --ok: #6FD49A; --warn: #F2B851; --danger: #FF8A80;
+  --input-line: var(--open); --open: #3A3A42; --open-text: #B4B4BE;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #8E8E96; font: var(--body)/1.5 var(--font-body); color: var(--text); }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; background: #2A2A30; color: #EEE; font-size: 13px; align-items: center; }
+.bar button { font: inherit; background: #3C3C44; color: #EEE; border: 0; border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+.bar button[aria-pressed="true"] { background: #EEE; color: #222; }
+.bar .sep { width: 1px; height: 20px; background: #555; margin: 0 4px; }
+.stage { padding: 24px 16px; display: flex; justify-content: center; overflow-x: auto; }
+.window { width: 820px; height: 640px; flex: none; display: flex; background: var(--bg); border-radius: 12px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,0.35); }
+.window[data-width="560"] { width: 560px; }
+.side { width: 176px; flex: none; padding: var(--s4) var(--s2); }
+.window[data-width="560"] .side { width: 148px; }
+.side .brand { font: 600 18px var(--font-head); margin: var(--s3) 0 var(--s2) var(--s1); }
+.side .item { height: 36px; display: flex; align-items: center; padding: 0 var(--s1); border-radius: var(--r-key); color: var(--muted); }
+.side .item.on { color: var(--text); background: var(--surface); box-shadow: var(--shadow); font-weight: 600; }
+main { flex: 1; padding: var(--s4); overflow: auto; }
+.window[data-width="560"] main { padding: var(--s3); }
+h1 { font: 600 var(--h1)/1.15 var(--font-head); margin: var(--s2) 0 var(--s1); }
+.lede { color: var(--muted); margin: 0 0 var(--s3); }
+.card { background: var(--surface); border-radius: var(--r-card); box-shadow: var(--shadow); padding: var(--s3); margin-bottom: var(--s3); }
+.label { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: var(--muted); margin-bottom: var(--s2); }
+.key { display: inline-block; font: 500 20px ui-monospace, "SF Mono", Menlo, monospace; padding: var(--s1) var(--s2); border-radius: var(--r-key); background: var(--bg); }
+.link { display: inline-block; margin-top: var(--s2); color: var(--accent); font-weight: 600; }
+.row { height: var(--row); display: flex; align-items: center; justify-content: space-between; }
+.state-ok { color: var(--ok); font-weight: 600; } .state-wait { color: var(--warn); font-weight: 600; }
+.btn { display: inline-block; background: var(--accent); color: var(--on-accent); font-weight: 600; border-radius: var(--r-button); padding: 10px 22px; }
+.open { border: 2px dashed var(--open); border-radius: var(--r-card); color: var(--open-text); display: flex; align-items: center; justify-content: center; font-size: 13px; text-align: center; padding: var(--s2); }
+.loud { height: 100%; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow); color: var(--text); display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: var(--s5); position: relative; }
+.loud h1 { color: var(--danger); }                                           /* A27 */
+.wave { display: flex; gap: 6px; align-items: center; height: 60px; }
+.wave i { width: 6px; border-radius: 3px; background: var(--open); }
+.notes { max-width: 820px; margin: 0 auto 32px; padding: 0 16px; color: #F4F4F6; font-size: 13px; }
+.notes pre { background: #2A2A30; padding: 12px; border-radius: 8px; overflow-x: auto; }
+</style>
+</head>
+<body>
+<div class="bar" role="toolbar" aria-label="Preview controls">
+  <span>State</span>
+  <button data-state="ready" aria-pressed="true">Ready</button>
+  <button data-state="recording">Recording</button>
+  <button data-state="transcribing">Transcribing</button>
+  <button data-state="missing">Permission missing</button>
+  <button data-state="failed">Model failed</button>
+  <span class="sep"></span>
+  <button data-theme-set="light">Light</button>
+  <button data-theme-set="dark">Dark</button>
+  <span class="sep"></span>
+  <button data-width-set="560">560 px</button>
+  <button data-width-set="820" aria-pressed="true">820 px</button>
+</div>
+<div class="stage">
+  <div class="window" id="win" data-width="820">
+    <nav class="side" aria-label="Sections">
+      <div class="brand">OpenStream</div>
+      <div class="item on">Home</div><div class="item">History</div><div class="item">Calls</div><div class="item">Files</div><div class="item">Settings</div>
+    </nav>
+    <main id="main"></main>
+  </div>
+</div>
+<div class="notes">
+  <details>
+    <summary>Staged settings for the build</summary>
+    <pre id="staged"></pre>
+  </details>
+</div>
+<script>
+const views = {
+  ready: `
+    <h1>OpenStream is listening</h1>
+    <p class="lede">Hold the key anywhere and speak. Your words land at the cursor.</p>
+    <section class="card"><div class="label">HOLD TO TALK</div><span class="key">Option</span><br><span class="link">Change shortcut</span></section>
+    <section class="card"><div class="label">SYSTEM</div>
+      <div class="row"><span>Everything is ready</span><span class="state-ok">All set</span></div></section>
+    <div class="open" style="height:96px">open: the small moment of delight when everything works (A9)</div>`,
+  recording: `
+    <h1>Listening…</h1><p class="lede">Release the key to transcribe.</p>
+    <section class="card"><div class="label">HOLD TO TALK</div><div class="wave">${Array.from({length: 14}, (_, i) => `<i style="height:${12 + ((i * 37) % 44)}px"></i>`).join("")}</div>
+    <div style="font-size:12px;color:var(--open-text)">open: motion (A12 asks for playful motion)</div></section>`,
+  transcribing: `
+    <h1>Transcribing…</h1><p class="lede">Placing your words at the cursor.</p>
+    <section class="card"><div class="label">HOLD TO TALK</div><span class="key">Option</span></section>`,
+  missing: `
+    <div class="loud">
+      <h1 style="margin-top:0">Microphone is off</h1>
+      <p class="lede" style="color:inherit">Dictation won't work until it's allowed.</p>
+      <span class="btn">Allow</span></div>`,
+  failed: `
+    <div class="loud">
+      <h1 style="margin-top:0">The model keeps stopping</h1>
+      <p class="lede" style="color:inherit">Dictation won't work until it's back.</p>
+      <span class="btn">Restart</span></div>`,
+};
+const main = document.getElementById("main");
+const win = document.getElementById("win");
+function press(attr, value) {
+  document.querySelectorAll(`[${attr}]`).forEach((b) => b.setAttribute("aria-pressed", String(b.getAttribute(attr) === value)));
+}
+document.querySelectorAll("[data-state]").forEach((b) => b.onclick = () => { main.innerHTML = views[b.dataset.state]; press("data-state", b.dataset.state); });
+document.querySelectorAll("[data-theme-set]").forEach((b) => b.onclick = () => { document.documentElement.dataset.theme = b.dataset.themeSet; press("data-theme-set", b.dataset.themeSet); });
+document.querySelectorAll("[data-width-set]").forEach((b) => b.onclick = () => { win.dataset.width = b.dataset.widthSet; press("data-width-set", b.dataset.widthSet); });
+const q = new URLSearchParams(location.search);
+if (q.get("theme")) { document.documentElement.dataset.theme = q.get("theme"); press("data-theme-set", q.get("theme")); }
+if (q.get("width")) { win.dataset.width = q.get("width"); press("data-width-set", q.get("width")); }
+main.innerHTML = views[q.get("state") || "ready"];
+press("data-state", q.get("state") || "ready");
+document.getElementById("staged").textContent = JSON.stringify({
+  appearance: "follows the Mac, light and dark (A15)",
+  colors: {
+    light: { background: "#F2F2F4", surface: "#FFFFFF", text: "#1D1D21", muted: "#5C5C66", accent: "#2B4C8C", onAccent: "#FFFFFF", success: "#1F7340", warning: "#8A5300", danger: "#B42318" },
+    dark: { background: "#131316", surface: "#1E1E23", text: "#ECECF1", muted: "#A3A3AE", accent: "#9DB4E8", onAccent: "#16112E", success: "#6FD49A", warning: "#F2B851", danger: "#FF8A80" },
+    accentCovers: "one action per screen (A19)", accentSource: "A32 refines A18",
+  },
+  type: { heading: 'ui-serif, "New York", Georgia, serif · 28px (A16, A20)', body: '-apple-system, "SF Pro Text", system-ui, sans-serif · 15px (A17, A20)' },
+  shape: { card: "22px", keycap: "12px", button: "999px (A21)" },
+  density: { row: "60px", spacing: [8, 16, 24, 32, 48, 64], source: "A22" },
+  separation: "surface + shadow 0 1px 2px rgba(0,0,0,0.08), 0 8px 24px rgba(0,0,0,0.10), no line (A23)",
+  controls: "solid accent button; input on surface with 1px #D6D6DC border in light (A24)",
+  navigation: "sidebar (A25)",
+  problemState: "the whole screen is the problem, nothing else until fixed (A8); a raised surface panel with the heading in danger (A27)",
+  open: ["moment of delight (A9)", "motion", "copy and voice (A28)", "keycap and code font", "dark input border", "icons and imagery", "references (A4)"],
+}, null, 2);
+</script>
+</body>
+</html>
