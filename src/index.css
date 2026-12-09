@@ -214,6 +214,9 @@ button { font: inherit; }
 @media (max-width: 600px) {
   .sidebar { flex-basis: 148px; padding-inline: var(--xs); }
   .page { padding: var(--md); }
+  /* The actions drop under the text instead of squeezing it. */
+  .history-row { flex-wrap: wrap; }
+  .history-row .row-label { flex-basis: 240px; }
 }
 
 /* A one-off question above whichever page is open, in the page's column. */
@@ -549,10 +552,10 @@ select.field option { color: initial; }
   text-overflow: ellipsis;
   transition: transform 260ms var(--spring);
 }
-.today__stack div:nth-child(1) { top: 0; opacity: 0.6; transform: rotate(3deg) translateX(12px); }
+.today__stack div:nth-child(1) { top: 0; opacity: 0.6; transform: rotate(3deg); }
 .today__stack div:nth-child(2) { top: 48px; opacity: 0.85; transform: rotate(-1.5deg); }
 .today__stack div:nth-child(3) { top: 96px; color: var(--fg); transform: rotate(1deg) translateX(-8px); }
-.today__stack:hover div:nth-child(1) { transform: rotate(5deg) translate(24px, -8px); }
+.today__stack:hover div:nth-child(1) { transform: rotate(5deg) translate(8px, -8px); }
 .today__stack:hover div:nth-child(3) { transform: rotate(-1deg) translate(-8px, 8px); }
 
 /* A problem is the whole screen: one raised panel, a danger heading, one
@@ -827,8 +830,6 @@ select.field option { color: initial; }
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.history-row { flex-wrap: wrap; }
-.history-row .row-label { flex-basis: 240px; }
 .history-row__held { color: var(--warn); }
 
 /* Remove stays reachable by keyboard (opacity, not display) but only shows
