@@ -607,7 +607,7 @@ export default function Settings({ group }: { group: SettingsGroup | null }) {
   }, [group]);
 
   return (
-    <PageFrame title="Settings" lede="How OpenStream listens, writes and remembers.">
+    <PageFrame title="Settings" lede="Choose how OpenStream listens, writes and remembers.">
       <SettingsGroupSection id="dictation" title="Dictation">
         <HotkeySettings />
         <DictationEngineSections />

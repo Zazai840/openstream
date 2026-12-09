@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import type { AppHealth, GrantState, ModelHealth, StoredSettings } from "../openstreamBridge";
+import type { AppHealth, GrantState, ModelHealth, RecordingHistoryEntry, StoredSettings } from "../openstreamBridge";
+import { todaySummary } from "../history/wordsToday";
 import type { Navigate } from "../nav";
 import KeyCaps from "../components/KeyCaps";
-import Mark from "../components/Mark";
 import PageFrame from "../components/PageFrame";
 import StatusPill, { type PillTone } from "../components/StatusPill";
 import {
@@ -66,9 +66,16 @@ export default function Home({ navigate }: { navigate: Navigate }) {
   const [health, setHealth] = useState<AppHealth | null>(null);
   const [expanded, setExpanded] = useState(loadExpanded);
   const [activity, setActivity] = useState<Activity>("idle");
+  const [entries, setEntries] = useState<RecordingHistoryEntry[]>([]);
 
   useEffect(() => {
     window.openstream.settings.get().then(setSettings);
+  }, []);
+
+  // Today's count comes from History, so it stays empty when History keeps nothing.
+  useEffect(() => {
+    window.openstream.recordingHistory.get().then(setEntries);
+    return window.openstream.onRecordingHistory(setEntries);
   }, []);
 
   useEffect(() => window.openstream.onDictationState((state) => setActivity(state as Activity)), []);
@@ -140,8 +147,8 @@ export default function Home({ navigate }: { navigate: Navigate }) {
       ]
     : [];
 
-  const modelFailed =
-    health && (health.transcriptionModel === "failed" || health.rewriteModel === "failed");
+  const transcriptionFailed = health?.transcriptionModel === "failed";
+  const modelFailed = health && (transcriptionFailed || health.rewriteModel === "failed");
   const modelsAsleep =
     health && health.transcriptionModel === "asleep" && health.rewriteModel === "asleep";
   const permissionsNeedAttention =
@@ -152,21 +159,62 @@ export default function Home({ navigate }: { navigate: Navigate }) {
     health.transcriptionModel === "ready" &&
     health.rewriteModel === "ready";
 
-  const attention = permissionsNeedAttention || modelFailed;
+  // A problem is the whole screen: one panel, one button, nothing else.
+  if (health && permissionsNeedAttention) {
+    const missing = health.permissions.accessibility !== "granted" ? "Accessibility" : "Input Monitoring";
+    return (
+      <ProblemPanel
+        title="OpenStream can’t type for you yet"
+        text={`Turn on ${missing} so your words reach the cursor.`}
+        action="Turn it on"
+        onAction={() => navigate("permissions")}
+      />
+    );
+  }
+  if (modelFailed) {
+    return (
+      <ProblemPanel
+        title={transcriptionFailed ? "The speech model stopped" : "The text polish model stopped"}
+        text={
+          transcriptionFailed
+            ? "Restart it and you’re back to dictating."
+            : "Restart it to get your paragraph breaks back."
+        }
+        action="Restart"
+        onAction={restartFailedModels}
+      />
+    );
+  }
+
+  const today = todaySummary(entries, Date.now());
 
   const holdPanel = (
     <section className="card hold" aria-labelledby="hold-label">
-      <div className="card-label" id="hold-label">
-        Hold to talk
-      </div>
+      {settings ? <KeyCaps hotkey={settings.hotkey} large pressed={activity === "recording"} /> : <span className="hint">Loading…</span>}
       <div className="hold__body">
-        {settings ? <KeyCaps hotkey={settings.hotkey} large /> : <span className="hint">Loading…</span>}
+        <div className="card-label" id="hold-label">
+          Hold to talk
+        </div>
         <p className="hold__hint">
           Press <kbd className="keycap">esc</kbd> to cancel a recording.
         </p>
-        <button type="button" className="linkbtn" onClick={() => navigate("settings", "dictation")}>
+        <button type="button" className="btn btn--primary" onClick={() => navigate("settings", "dictation")}>
           Change shortcut
         </button>
+      </div>
+    </section>
+  );
+
+  const todayBlock = today.words > 0 && (
+    <section className="today" aria-label="Today">
+      <div>
+        <div className="today__num">{today.words.toLocaleString()}</div>
+        <div className="today__label">{today.words === 1 ? "word" : "words"} you’ve dictated today</div>
+      </div>
+      <div className="today__stack" aria-hidden="true">
+        {today.latest.map((text, index) => (
+          <div key={index}>{text}</div>
+        ))}
       </div>
     </section>
   );
@@ -174,25 +222,7 @@ export default function Home({ navigate }: { navigate: Navigate }) {
   const systemCard = (
     <div className="card">
       <div className="card-label">System</div>
-      {permissionsNeedAttention ? (
-        <div className="row">
-          <span className="row-label" style={{ color: "var(--err)" }}>
-            A required permission is missing — push-to-talk won{"’"}t work.
-          </span>
-          <button type="button" className="btn btn--primary" onClick={() => navigate("permissions")}>
-            Fix
-          </button>
-        </div>
-      ) : modelFailed ? (
-        <div className="row">
-          <span className="row-label" style={{ color: "var(--err)" }}>
-            A model server keeps stopping — dictation won{"’"}t work until it{"’"}s back.
-          </span>
-          <button type="button" className="btn btn--primary" onClick={restartFailedModels}>
-            Restart
-          </button>
-        </div>
-      ) : modelsAsleep ? (
+      {modelsAsleep ? (
         <div className="row">
           <span className="row-label">
             Models asleep to save memory<small>The next dictation wakes them, after a short pause.</small>
@@ -236,40 +266,50 @@ export default function Home({ navigate }: { navigate: Navigate }) {
 
   return (
     <PageFrame
-      lead={
-        <Mark
-          tile
-          state={permissionsNeedAttention ? "attention" : activity === "recording" ? "recording" : "idle"}
-        />
-      }
       title={
         activity === "recording"
           ? "Listening…"
           : activity === "transcribing"
-            ? "Transcribing…"
-            : permissionsNeedAttention
-              ? "OpenStream needs a moment"
-              : "OpenStream is listening"
+            ? "Writing your words…"
+            : ready
+              ? "You’re all set"
+              : "Getting ready…"
       }
       lede={
         activity === "recording"
-          ? "Release the key to transcribe."
+          ? "Let go when you’re done."
           : activity === "transcribing"
-            ? "Placing your words at the cursor."
-            : "Hold the key anywhere and speak — your words land at the cursor."
+            ? "They’ll land at your cursor in a moment."
+            : "Hold the key in any app and talk. Your words appear where you type."
       }
     >
-      {attention ? (
-        <>
-          {systemCard}
-          {holdPanel}
-        </>
-      ) : (
-        <>
-          {holdPanel}
-          {systemCard}
-        </>
-      )}
+      {todayBlock}
+      {holdPanel}
+      {systemCard}
     </PageFrame>
+  );
+}
+
+function ProblemPanel({
+  title,
+  text,
+  action,
+  onAction,
+}: {
+  title: string;
+  text: string;
+  action: string;
+  onAction: () => void;
+}) {
+  return (
+    <main className="page page--problem">
+      <section className="problem" role="alert">
+        <h1>{title}</h1>
+        <p>{text}</p>
+        <button type="button" className="btn btn--primary" onClick={onAction}>
+          {action}
+        </button>
+      </section>
+    </main>
   );
 }

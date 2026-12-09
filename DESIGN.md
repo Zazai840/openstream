@@ -10,9 +10,10 @@ colors:
   success: "#1F7340"
   warning: "#8A5300"
   danger: "#B42318"
-  input-border: "#D6D6DC"
+  input-border: "#8E8E96"
   primary-dark: "#9DB4E8"
   on-primary-dark: "#16112E"
+  input-border-dark: "#6A6A75"
   neutral-dark: "#131316"
   on-neutral-dark: "#ECECF1"
   surface-dark: "#1E1E23"
@@ -101,7 +102,7 @@ components:
 
 ## Components
 - button-primary is solid: filled with the accent, on-accent text, weight 600. [A24]
-- input sits on the surface with a 1px {colors.input-border} border. [A24]
+- input sits on the surface with a 1px {colors.input-border} border, {colors.input-border-dark} in dark: 3:1 against the surface, as WCAG 1.4.11 asks. [A24, A35]
 - card is a raised surface with {rounded.card} corners and the {elevation.layer} shadow. [A21, A23]
 - keycap has {rounded.keycap} corners. [A21]
 - problem-panel is a raised surface whose heading is in the danger colour. [A27]
@@ -113,10 +114,11 @@ components:
 - The wording drawn in the interview's preview is not the product's voice. [A28]
 
 ## Open
-- Motion
-- The form of the moment of delight
-- Copy and voice
-- Icons and imagery
-- Keycap and code font
-- Input border in dark
+- Icons and imagery (the sidebar has none; status rows keep the monoline set)
 - Reference apps
+
+## Settled in the build
+- Motion: the overlay's spring (response 0.14 s, damping 0.62), as a cubic-bezier on the window; press 0.97 over 140 ms; nothing over 300 ms; Reduce Motion cuts every spring. [A33]
+- The moment of delight is Today: the day's word count large in New York, the last dictations stacked behind, counted from local History. Nothing shows when History is empty. [A34]
+- Voice is Warm: second person, full sentences. [A36]
+- Keycap font is SF Pro; JetBrains Mono stays for paths and scripts only. [A33]

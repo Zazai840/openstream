@@ -2,7 +2,7 @@
 
 *Direction for the app, the overlay, the icons, and the landing page.*
 
-> **Direction, December 2026: `DESIGN.md` now holds the app's look**, from a design interview whose answers are in `design/answers.md`. It replaces the Paper theme below as the direction for new UI work. The shipped window and overlay still use Paper until they are rebuilt to `DESIGN.md`.
+> **Direction, December 2026: `DESIGN.md` now holds the app's look**, from a design interview whose answers are in `design/answers.md`. It replaces the Paper theme below as the direction for new UI work. The desktop window now uses `DESIGN.md` (all six screens, `src/index.css`); the push-to-talk overlay still uses Paper until it is rebuilt.
 >
 > **Update, December 2026: the app window and push-to-talk overlay now use the Paper theme.** This section is current for those two surfaces. Where the rest of this file describes blue glass, vibrancy, the brand blue `#8FC4FF`, glow, or "dark only, no light variant" for the window or overlay, the Paper theme replaces it, except the push-to-talk pill's glass (described below). The icon, menu-bar icons, landing page and installer art still use blue glass until a later recolouring change.
 
@@ -104,7 +104,7 @@ Cards and panels also carry `backdrop-filter: blur(8px) saturate(1.7)` plus `--r
 ~ openstream █
 ```
 
-The **mark** in the app is a small glass tile (32px, `--screen` fill, `--rim`, one tight `--glow` halo) with the stream glyph in `--acc` (`upstream #352`) — the old glowing ring suited the frosted look, not the clear one. The app icon still carries the full two-line stream; the Home hero and the menu-bar icon, at ~18px, carry a single wave, since two lines tangle into a blob that small. `src/components/Mark.tsx`, `assets/icon.svg` and `scripts/build-icons.sh` hold the three, kept in step.
+The **mark** in the app is a small glass tile (32px, `--screen` fill, `--rim`, one tight `--glow` halo) with the stream glyph in `--acc` (`upstream #352`) — the old glowing ring suited the frosted look, not the clear one. The app icon still carries the full two-line stream; the Home hero and the menu-bar icon, at ~18px, carry a single wave, since two lines tangle into a blob that small. `assets/icon.svg` and `scripts/build-icons.sh` hold the app icon and the menu-bar icon, kept in step; the window no longer shows the mark.
 
 ### Window layout
 

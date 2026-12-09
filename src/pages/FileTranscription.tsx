@@ -91,7 +91,7 @@ export default function FileTranscription() {
       }}
       onDrop={handleDrop}
     >
-      <PageFrame title="Files" lede="Turn a meeting recording, voice memo or lecture into text, one file at a time.">
+      <PageFrame title="Files" lede="Turn a meeting recording, voice memo or lecture into text. Drop in one file or several.">
         {jobs.length === 0 ? (
           <div className={`drop-zone${dragging ? " drop-zone--active" : ""}`}>
             <FileIcon className="drop-zone__icon" />

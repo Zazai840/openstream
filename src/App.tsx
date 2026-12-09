@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentType } from "react";
+import { useEffect, useState } from "react";
 import { coercePage, TAB_PAGES, type Page, type Navigate, type SettingsGroup, type TabPage } from "./nav";
 import Home from "./pages/Home";
 import History from "./pages/History";
@@ -8,7 +8,6 @@ import Settings from "./pages/Settings";
 import Permissions from "./pages/Permissions";
 import { CounterQuestion } from "./FailureCounter";
 import UpdateBanner from "./UpdateBanner";
-import { FileIcon, HomeIcon, PhoneIcon, SettingsIcon, ClockIcon } from "./components/Icons";
 
 const TAB_LABELS: Record<TabPage, string> = {
   home: "Home",
@@ -16,14 +15,6 @@ const TAB_LABELS: Record<TabPage, string> = {
   calls: "Calls",
   files: "Files",
   settings: "Settings",
-};
-
-const TAB_ICONS: Record<TabPage, ComponentType<{ className?: string }>> = {
-  home: HomeIcon,
-  history: ClockIcon,
-  calls: PhoneIcon,
-  files: FileIcon,
-  settings: SettingsIcon,
 };
 
 export default function App() {
@@ -61,22 +52,18 @@ export default function App() {
           <span className="tag-beta">Beta</span>
         </div>
         <ul className="sidebar__list">
-          {TAB_PAGES.filter((tabPage) => tabPage !== "calls" || callsSupported).map((tabPage) => {
-            const Icon = TAB_ICONS[tabPage];
-            return (
-              <li key={tabPage}>
-                <button
-                  type="button"
-                  className="sidebar__item"
-                  aria-current={page === tabPage ? "page" : undefined}
-                  onClick={() => navigate(tabPage)}
-                >
-                  <Icon className="sidebar__icon" />
-                  {TAB_LABELS[tabPage]}
-                </button>
-              </li>
-            );
-          })}
+          {TAB_PAGES.filter((tabPage) => tabPage !== "calls" || callsSupported).map((tabPage) => (
+            <li key={tabPage}>
+              <button
+                type="button"
+                className="sidebar__item"
+                aria-current={page === tabPage ? "page" : undefined}
+                onClick={() => navigate(tabPage)}
+              >
+                {TAB_LABELS[tabPage]}
+              </button>
+            </li>
+          ))}
         </ul>
       </nav>
       <div className="content">

@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import type { GrantState, PermissionKey, PermissionVerdict, SetupProgress } from "../openstreamBridge";
 import type { StoredHotkey } from "../hotkey/captureHotkey";
 import KeyCaps from "../components/KeyCaps";
-import Mark from "../components/Mark";
 import PageFrame from "../components/PageFrame";
 import StatusPill, { type PillTone } from "../components/StatusPill";
 import { InputMonitorIcon, MicIcon, ShieldIcon } from "../components/Icons";
@@ -128,7 +127,12 @@ function PermissionRow({ permission, state, step }: { permission: PermissionKey;
         <StatusPill tone={p.tone} label={p.label} />
         {!granted && (
           <>
-            <button type="button" className="btn btn--primary" onClick={allow} disabled={asking}>
+            <button
+              type="button"
+              className={step.status === "current" ? "btn btn--primary" : "btn"}
+              onClick={allow}
+              disabled={asking}
+            >
               {asking ? "Waiting for macOS…" : "Allow"}
             </button>
             <button
@@ -174,12 +178,11 @@ export default function Permissions({ onDone }: { onDone: () => void }) {
 
   return (
     <PageFrame
-      lead={<Mark tile state={ready ? "idle" : "attention"} />}
-      title={ready ? "OpenStream is ready" : "Set up OpenStream"}
+      title={ready ? "You’re all set" : "Let’s get you set up"}
       lede={
         ready
-          ? "Try it below, then close this window. OpenStream keeps running in the menu bar."
-          : "OpenStream places text at your cursor and listens for the shortcut. macOS asks you to switch each one on once; this page notices as soon as you do."
+          ? "Try it below, then close this window. OpenStream keeps running in the menu bar for you."
+          : "OpenStream needs your OK to place text at your cursor and hear the shortcut. macOS asks once for each, and this page notices as soon as you say yes."
       }
     >
       <div className="perm-list">
@@ -203,8 +206,8 @@ export default function Permissions({ onDone }: { onDone: () => void }) {
             Try it
           </label>
           <p className="perm-item__why">
-            Click the box, hold {hotkey ? <KeyCaps hotkey={hotkey} /> : "your shortcut"} and say something. Release to
-            place the words.
+            Click the box, hold {hotkey ? <KeyCaps hotkey={hotkey} /> : "your shortcut"} and say something. Let go and
+            your words appear.
           </p>
           <textarea
             id="tryout"

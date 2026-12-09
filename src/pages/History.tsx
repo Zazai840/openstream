@@ -8,9 +8,9 @@ import { groupByDay } from "../history/groupByDay";
 
 function retentionSummary(retentionDays: number, maxEntries: number): string {
   const countPart = `your last ${maxEntries}`;
-  if (retentionDays === 0) return `Kept forever, up to ${countPart}, on this Mac only.`;
+  if (retentionDays === 0) return `You keep ${countPart} forever, and they stay on this Mac.`;
   const timePart = retentionDays === 1 ? "1 day" : `${retentionDays} days`;
-  return `Kept for ${timePart}, up to ${countPart}, on this Mac only.`;
+  return `You keep ${countPart} for ${timePart}, and they stay on this Mac.`;
 }
 
 function formatTime(at: number): string {
@@ -76,7 +76,7 @@ export default function History({ navigate }: { navigate: Navigate }) {
       title="History"
       lede={
         <>
-          {settings ? retentionSummary(settings.historyRetentionDays, settings.historyMaxEntries) : "Your recent dictations."}{" "}
+          {settings ? retentionSummary(settings.historyRetentionDays, settings.historyMaxEntries) : "Your recent dictations, saved on this Mac."}{" "}
           <button type="button" className="linkbtn" onClick={() => navigate("settings", "history")}>
             Change
           </button>
@@ -90,7 +90,7 @@ export default function History({ navigate }: { navigate: Navigate }) {
           <div className="empty">
             <ClockIcon />
             <span>
-              Nothing yet. Hold {settings ? <KeyCaps hotkey={settings.hotkey} /> : "your shortcut"} and speak — your next
+              Nothing here yet. Hold {settings ? <KeyCaps hotkey={settings.hotkey} /> : "your shortcut"} and speak, and your next
               dictation shows up here.
             </span>
           </div>
@@ -116,14 +116,14 @@ export default function History({ navigate }: { navigate: Navigate }) {
                         )}
                       </small>
                     </span>
-                    <button type="button" className="linkbtn" onClick={() => copy(entry)}>
-                      {copiedId === entry.id ? "Copied" : "Copy"}
-                    </button>
                     {entry.original && (
                       <button type="button" className="linkbtn" onClick={() => copy(entry, "original")}>
                         {copiedId === `${entry.id}:original` ? "Copied" : "Copy original"}
                       </button>
                     )}
+                    <button type="button" className="linkbtn linkbtn--acc" onClick={() => copy(entry)}>
+                      {copiedId === entry.id ? "Copied" : "Copy"}
+                    </button>
                     <button
                       type="button"
                       className="linkbtn history-row__remove"
