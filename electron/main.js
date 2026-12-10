@@ -313,12 +313,32 @@ const dictationIntake = createDictationIntake({
   onDiagnostic: recordDictationDiagnostic,
 });
 
+// File and call transcription can start while the models are parked and can
+// outlast the idle timer: wake the helper, keep it loaded for the whole job,
+// and fail the job rather than wait forever on a model that never loads.
+async function withModelsAwake(job) {
+  const release = idleUnloader ? idleUnloader.hold() : () => {};
+  let timer;
+  try {
+    const giveUp = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error("the transcription model is not ready")), 2 * 60 * 1000);
+    });
+    await Promise.race([transcriptionHelper.whenReady(), giveUp]);
+    return await job();
+  } finally {
+    clearTimeout(timer);
+    release();
+  }
+}
+
 // #253: drop-a-file transcription, a second entry point onto the same
 // resident transcription-helper. See fileTranscriptionQueue.js for why a
 // long file job can transiently delay a concurrent live dictation - a
 // known tradeoff, not something worked around here.
 const fileTranscriptionQueue = createFileTranscriptionQueue({
-  transcription,
+  transcription: {
+    transcribeFile: (file, language) => withModelsAwake(() => transcriptionHelper.transcribeFile(file, language)),
+  },
   language: { get: () => (settingsStore ? settingsStore.get().inputLanguage : "en") },
   onChange: (jobs) => {
     if (win && !win.isDestroyed()) win.webContents.send("file-transcription:queue", jobs);
@@ -781,24 +801,13 @@ function startCallPipeline() {
   callPipeline = createCallPipeline({
     store: callStore,
     transcribeCall: ({ micPath, callPath }) =>
-      transcriptionHelper.transcribeCall({ micPath, callPath, language: settingsStore.get().inputLanguage }),
-    transcribeFile: (file) => transcriptionHelper.transcribeFile(file, settingsStore.get().inputLanguage),
+      withModelsAwake(() =>
+        transcriptionHelper.transcribeCall({ micPath, callPath, language: settingsStore.get().inputLanguage }),
+      ),
+    transcribeFile: (file) =>
+      withModelsAwake(() => transcriptionHelper.transcribeFile(file, settingsStore.get().inputLanguage)),
     summarise: (turns, { onProgress }) =>
       summaryModelServer.run((complete) => summariseCall({ turns, complete }), { onProgress }),
-    // An idle-unloaded helper is restarted first; a model that never loads
-    // must fail the call rather than leave it transcribing forever.
-    prepare: async () => {
-      idleUnloader?.noteActivity();
-      let timer;
-      const giveUp = new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error("the transcription model is not ready")), 2 * 60 * 1000);
-      });
-      try {
-        await Promise.race([transcriptionHelper.whenReady(), giveUp]);
-      } finally {
-        clearTimeout(timer);
-      }
-    },
     onChange: sendCalls,
   });
   callPipeline.recover();

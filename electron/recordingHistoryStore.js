@@ -134,6 +134,10 @@ function createRecordingHistoryStore({
     return () => listeners.delete(listener);
   }
 
+  // Apply the age limit now: otherwise expired entries stay on disk until
+  // History is opened or a dictation is recorded.
+  list();
+
   return { record, remove, clear, list, onChange };
 }
 

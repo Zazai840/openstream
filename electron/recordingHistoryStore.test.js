@@ -242,3 +242,23 @@ test("an entry saved before original existed still loads", () => {
   assert.equal(entry.text, "Old.");
   assert.equal(entry.original, undefined);
 });
+
+// OPEN-111 group E: the age limit is applied when the app launches, not only
+// when History is first read or a dictation is recorded.
+test("creating the store drops entries older than the retention window from disk", () => {
+  const filePath = tempFilePath();
+  const now = 100 * DAY_MS;
+  fs.writeFileSync(
+    filePath,
+    JSON.stringify([
+      { id: "new", text: "recent", at: now - 1 * DAY_MS },
+      { id: "old", text: "stale", at: now - 40 * DAY_MS },
+    ]),
+  );
+  createRecordingHistoryStore({
+    filePath,
+    now: () => now,
+    getRetentionPolicy: () => ({ maxEntries: 50, retentionDays: 30 }),
+  });
+  assert.deepEqual(JSON.parse(fs.readFileSync(filePath, "utf8")).map((entry) => entry.id), ["new"]);
+});

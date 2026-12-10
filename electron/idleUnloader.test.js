@@ -113,3 +113,37 @@ test("stop() clears any pending countdown", () => {
 test("needs both callbacks", () => {
   assert.throws(() => createIdleUnloader({ onUnload: () => {} }), /onUnload and onReload/);
 });
+
+// OPEN-111 group E: a long file or call transcription outlasts the idle timer
+// armed at the last dictation; the helper must not be stopped under it.
+test("a hold keeps the servers loaded past the idle timeout and re-arms on release", () => {
+  const { unloader, timers, events } = make();
+  unloader.noteActivity();
+  const release = unloader.hold();
+  timers.fire();
+  assert.deepEqual(events, []);
+  assert.equal(unloader.isUnloaded(), false);
+  release();
+  assert.equal(timers.armed, true);
+  timers.fire();
+  assert.deepEqual(events, ["unload"]);
+});
+
+test("a hold reloads servers that were already parked", () => {
+  const { unloader, timers, events } = make();
+  unloader.noteActivity();
+  timers.fire();
+  unloader.hold();
+  assert.deepEqual(events, ["unload", "reload"]);
+  assert.equal(timers.armed, false);
+});
+
+test("a release called twice does not free another holder", () => {
+  const { unloader, timers, events } = make();
+  const first = unloader.hold();
+  unloader.hold();
+  first();
+  first();
+  assert.equal(timers.armed, false);
+  assert.deepEqual(events, []);
+});
