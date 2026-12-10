@@ -10,7 +10,6 @@ function createCallPipeline({
   transcribeCall, // ({ micPath, callPath }) => { turns }
   transcribeFile, // (path) => text, for a call with no call-app track
   summarise, // (turns, { onProgress }) => summary
-  prepare = async () => {}, // wakes the transcription helper before it is used
   onChange = () => {},
 }) {
   let queue = Promise.resolve();
@@ -25,7 +24,6 @@ function createCallPipeline({
   }
 
   async function transcribe(call) {
-    await prepare();
     if (call.appPath) {
       return (await transcribeCall({ micPath: call.micPath, callPath: call.appPath })).turns;
     }

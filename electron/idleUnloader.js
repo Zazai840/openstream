@@ -21,6 +21,7 @@ function createIdleUnloader({
   let currentIdleMs = idleMs;
   let timer = null;
   let unloaded = false;
+  let holds = 0;
 
   function disarm() {
     if (timer !== null) {
@@ -32,7 +33,7 @@ function createIdleUnloader({
   function arm() {
     disarm();
     // 0 (or anything not positive) means the feature is off - stay resident.
-    if (!(currentIdleMs > 0) || unloaded) return;
+    if (!(currentIdleMs > 0) || unloaded || holds > 0) return;
     timer = setTimer(() => {
       timer = null;
       unloaded = true;
@@ -49,6 +50,21 @@ function createIdleUnloader({
         onReload();
       }
       arm();
+    },
+    // Long work that needs the servers (a file or call transcription) holds
+    // them loaded: the countdown was armed at the last dictation and would
+    // otherwise stop the helper mid-job. Returns an idempotent release.
+    hold() {
+      this.noteActivity();
+      holds += 1;
+      disarm();
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true;
+        holds -= 1;
+        arm();
+      };
     },
     // The idle-timeout setting changed (minutes, or 0 for off).
     setIdleMs(ms) {
