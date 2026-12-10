@@ -42,6 +42,7 @@ const { createSystemAudioProbe } = require("./systemAudioProbe");
 const { createPermissionProbe } = require("./permissionProbe");
 const { createPermissionWatcher } = require("./permissionWatcher");
 const { createDockController } = require("./dockController");
+const { createModelStatusReflector, surfaceForMissingModels } = require("./windowFocusRule");
 const { createSettingsStore } = require("./settingsStore");
 const { createFailureCounter } = require("./failureCounter");
 const { createRecordingHistoryStore } = require("./recordingHistoryStore");
@@ -1037,14 +1038,12 @@ function updateTrayForPermissions(verdict) {
 // #254: a model server entering / leaving its crash-looped state. Update the
 // tray, and push a health refresh to the window so the System panel reacts
 // immediately rather than on its next poll.
-function reflectModelStatus(role, status) {
-  if (status === "failed") failedModels.add(role);
-  else failedModels.delete(role);
-  console.error(`[${role} model] status: ${status}`);
-  if (tray) setTrayState(trayState);
-  if (win && !win.isDestroyed()) win.webContents.send("health-changed");
-  if (status === "failed") openWindowTo("home");
-}
+const reflectModelStatus = createModelStatusReflector({
+  failedModels,
+  refreshTray: () => { if (tray) setTrayState(trayState); },
+  notifyWindow: (channel) => { if (win && !win.isDestroyed()) win.webContents.send(channel); },
+  log: (line) => console.error(line),
+});
 
 // Positioned fresh on every show, not once at creation, so it follows
 // whichever display the user is actually on - #116. Bottom-centre by
@@ -1922,7 +1921,8 @@ app.whenReady().then(() => {
   retryModelDownload = bringUpModels;
 
   if (modelsMissing()) {
-    openWindowTo("permissions");
+    const surface = surfaceForMissingModels({ launchedAtLogin });
+    if (surface) openWindowTo(surface);
     void bringUpModels();
     checkPermissionsAndSurface();
   } else {
