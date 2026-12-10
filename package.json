@@ -61,7 +61,8 @@
       "package.json"
     ],
     "extraResources": [
-      { "from": "resources/bin", "to": "resources/bin" }
+      { "from": "resources/bin", "to": "resources/bin" },
+      { "from": "THIRD_PARTY_NOTICES.md", "to": "THIRD_PARTY_NOTICES.md" }
     ],
     "mac": {
       "category": "public.app-category.productivity",

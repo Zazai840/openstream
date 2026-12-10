@@ -100,4 +100,6 @@ Not a coder? There's no company behind OpenStream and no marketing budget. If it
 
 [MIT](LICENSE)
 
+The models OpenStream downloads keep their own licences (Parakeet is CC-BY-4.0, Qwen3 is Apache-2.0), and FluidAudio and JetBrains Mono are bundled under theirs. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md); it also ships inside the app.
+
 OpenStream began as a fork of [Nabzx/openstream](https://github.com/Nabzx/openstream).
