@@ -1,18 +1,12 @@
 name: Native
 
 # The slow check: compiles the Swift helpers, runs their Swift tests and the
-# real rewrite-model tests, all of which need a Mac. On a pull request it runs
-# only when native code (or what builds it) changes; on main it always runs,
-# so a JS change that breaks native code still shows up after merge.
+# real rewrite-model tests, all of which need a Mac. It runs on every pull
+# request and on every push to main, so a change that breaks native code shows
+# up before merge, not only when the native sources themselves change.
 on:
   pull_request:
     branches: [main]
-    paths:
-      - "native/**"
-      - "scripts/**"
-      - "package.json"
-      - "package-lock.json"
-      - ".github/workflows/native.yml"
   push:
     branches: [main]
 
