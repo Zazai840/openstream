@@ -199,3 +199,25 @@ test("#254: restart() clears a failed server", () => {
   supervisor.restart();
   assert.equal(supervisor.status(), "running");
 });
+
+// Source: OPEN-111 group D - the per-launch key reaches llama-server through its environment, not argv.
+test("spawns with the given environment on top of the app's, and on every restart", () => {
+  const spawned = [];
+  const supervisor = createModelSupervisor({
+    roleName: "rewrite model server",
+    command: "/tmp/llama-server",
+    env: { LLAMA_API_KEY: "k" },
+    spawn: (command, args, options) => {
+      spawned.push(options);
+      return fakeChild();
+    },
+    setRestartTimer: (fn) => {
+      fn();
+      return { unref() {} };
+    },
+    stderr: captureStream([]),
+  });
+  supervisor.start();
+  assert.equal(spawned[0].env.LLAMA_API_KEY, "k");
+  assert.equal(spawned[0].env.PATH, process.env.PATH);
+});

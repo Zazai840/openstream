@@ -12,12 +12,16 @@ async function chatCompletion({
   // Injectable so a test can drive the abort itself, no real clock.
   timeoutSignal = (ms) => AbortSignal.timeout(ms),
   fetchImpl = fetch,
+  apiKey,
   extraBody = {},
   server = "rewrite model server",
 }) {
   const response = await fetchImpl(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+    },
     signal: timeoutSignal(timeoutMs),
     body: JSON.stringify({
       messages,
