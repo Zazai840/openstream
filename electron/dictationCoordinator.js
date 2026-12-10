@@ -274,11 +274,16 @@ function createDictationIntake(options) {
     // A failure or timeout never blocks delivery: it falls back to the text
     // as it stood before the hook ran, logged but not surfaced to the user.
     try {
-      const hooked = await postProcess.run(finishedText);
+      let hooked = await postProcess.run(finishedText);
       if (typeof hooked !== "string") {
         throw new Error("post-process hook adapter returned a non-string result");
       }
       emitDiagnostic("postProcess.applied", hooked !== finishedText);
+      // The hook runs after break placement, so its newlines have not been
+      // through the break check; apply the same rule here.
+      if (!breakSafe || focusContext.isOneLineField) {
+        hooked = hooked.replace(/\s*\n\s*/g, " ").trim();
+      }
       // The original is the text from before the model edit. If the user's
       // script then changed the text (a redaction filter, say), keeping the
       // original would bypass the script on disk and on the clipboard.

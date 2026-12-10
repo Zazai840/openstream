@@ -7,8 +7,8 @@ line break actually landing (or not) in the chosen app.
 ## Steps
 
 1. Open **Settings → Break-safe applications**. The defaults show with
-   friendly names (TextEdit, Notes, Obsidian, VS Code, Bear, iA Writer,
-   Ulysses, Scrivener, Pages, Word, Xcode, Sublime Text, Zed, Notion - the
+   friendly names (TextEdit, Notes, Obsidian, Bear, iA Writer,
+   Ulysses, Scrivener, Pages, Word, Xcode, Sublime Text, Notion - the
    list widened in #307) and their bundle id underneath.
 2. **Add application…** → pick an app from `/Applications` (say iA Writer).
    It appears in the list with its name; no bundle id typing.
