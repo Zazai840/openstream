@@ -49,7 +49,7 @@ function channelsIn(source, pattern) {
 }
 
 const mainSource = fs.readFileSync(path.join(__dirname, "main.js"), "utf8");
-const handled = channelsIn(mainSource, /ipcMain\.handle\("([^"]+)"/g);
+const handled = channelsIn(mainSource, /handleFromWindow\("([^"]+)"/g);
 const listened = channelsIn(mainSource, /ipcMain\.on\("([^"]+)"/g);
 const pushed = channelsIn(mainSource, /webContents\.send\("([^"]+)"/g);
 // The settings shortcut capture replies on the sender, not a window.
@@ -58,11 +58,11 @@ const replied = channelsIn(mainSource, /sender\.send\("([^"]+)"/g);
 const wires = PRELOADS.map(wireOf);
 const union = (key) => new Set(wires.flatMap((wire) => [...wire[key]]));
 
-test("every channel a bridge invokes has an ipcMain.handle in main.js", () => {
+test("every channel a bridge invokes has a handleFromWindow in main.js", () => {
   assert.deepEqual([...union("invoke")].filter((c) => !handled.has(c)), []);
 });
 
-test("every ipcMain.handle in main.js is reachable from a bridge", () => {
+test("every handleFromWindow in main.js is reachable from a bridge", () => {
   assert.deepEqual([...handled].filter((c) => !union("invoke").has(c)), []);
 });
 
@@ -75,4 +75,8 @@ test("every channel a bridge subscribes to is pushed by main.js, and vice versa"
   const sent = new Set([...pushed, ...replied]);
   assert.deepEqual([...union("on")].filter((c) => !sent.has(c)), []);
   assert.deepEqual([...sent].filter((c) => !union("on").has(c)), []);
+});
+
+test("main.js registers every invoke handler through the sender check", () => {
+  assert.equal(mainSource.match(/ipcMain\.handle\(/g)?.length, 1, "only handleFromWindow itself may call ipcMain.handle");
 });
