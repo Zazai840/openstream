@@ -60,6 +60,12 @@ macOS makes you allow three things, once: Microphone, Input Monitoring and Acces
 - **Model supervisor.** One component starts, restarts and releases the model processes. After several fast crashes in a row it reports the model as failed instead of going silent.
 - **Latency.** The target is under one second from the end of speech to the text at the cursor. In the on-device verification pass, warm dictations took 150 to 260 ms; the first dictation after launch is slower.
 
+## Calls
+
+OpenStream can notice that a call has started in apps such as Zoom, Meet or Teams. This detection is on by default and can be switched off in Settings. It only shows a prompt: nothing is recorded until you press **Transcribe**, and **Not now** dismisses it.
+
+When you do press it, OpenStream records the call's audio and your microphone on your Mac, transcribes it locally and keeps the transcript in your call list. Recording laws differ from place to place, and many require the other people to know. The prompt reminds you to tell the others first; getting their consent is up to you.
+
 ## Status
 
 Beta, `v1.0.0` tagged. The on-device verification pass is done. The known rough edges are proper nouns on short clips, a slower first dictation right after launch, and spoken numbers that come out as words. The full list and what's next are on the [issues page](https://github.com/Zazai840/openstream/issues); questions and ideas go in [Discussions](https://github.com/Zazai840/openstream/discussions).
