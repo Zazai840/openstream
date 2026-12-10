@@ -1,9 +1,10 @@
 # Pre-launch verification pass — results
 
+> **A record, not a current setup.** This is the pass on `v1.0.0`. Since then the rewrite model is Qwen3 1.7B ([ADR-0005](../adr/0005-word-checked-light-edit.md)), its server uses a random loopback port with a per-launch key, and long dictations also pay for the light edit, so the latency figures below are for short dictations. The current figures are in the README.
+
 Issue `upstream #228`. The manual checks CI cannot
 drive, run against a clean pull of `main` shortly before the `v1.0.0` tag. The individual
-procedures live in the other files in this folder ([voice-edit](voice-edit-manual-check.md),
-[hotkey-transcribe](hotkey-transcribe-manual-check.md),
+procedures live in the other files in this folder (the voice-edit matrix has no procedure file here; its results are below) ([hotkey-transcribe](hotkey-transcribe-manual-check.md),
 [settings-hotkey-remap](settings-hotkey-remap-manual-check.md),
 [ide-terminal](ide-terminal-dictation-227.md),
 [break-safe apps](break-safe-apps-settings-19.md)); this file records what the pass found.

@@ -1,8 +1,15 @@
 ---
-status: accepted
+status: accepted, partially superseded
 ---
 
 # No one-model dictation engine
+
+> **Partially superseded.** The two-stage shape and the rejection of a one-model engine still stand.
+> Parts of the consequences below no longer hold:
+> - "No model rewrites dictated words", and the rewrite model's role limited to break indices:
+>   [ADR-0005](0005-word-checked-light-edit.md) lets it make a word-checked light edit on dictations
+>   of 12 words or more.
+> - The transcription model is Parakeet, not `whisper base.en` ([ADR-0003](0003-parakeet-for-transcription.md)).
 
 The `upstream #176` map asked whether a single
 local speech model could be OpenStream's whole ordinary-dictation engine — one model
