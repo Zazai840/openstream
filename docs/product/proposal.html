@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenStream proposal record</title>
+<style>
+:root{--primary:#2B4C8C;--on-primary:#fff;--neutral:#F2F2F4;--fg:#1D1D21;--surface:#fff;--muted:#5C5C66;--ok:#1F7340;--warn:#8A5300;--danger:#B42318;--border:#8E8E96;--layer:0 1px 2px rgba(0,0,0,.08),0 8px 24px rgba(0,0,0,.10)}
+@media (prefers-color-scheme:dark){:root{--primary:#9DB4E8;--on-primary:#16112E;--neutral:#131316;--fg:#ECECF1;--surface:#1E1E23;--muted:#A3A3AE;--ok:#6FD49A;--warn:#F2B851;--danger:#FF8A80;--border:#6A6A75}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--neutral);color:var(--fg);font:15px/1.5 -apple-system,"SF Pro Text",system-ui,sans-serif}
+main{max-width:860px;margin:0 auto;padding:48px 16px 64px}
+h1,h2{font-family:ui-serif,"New York",Georgia,serif;font-weight:600;font-size:28px;line-height:1.2;margin:0 0 16px}
+h2{margin-top:0}
+h3{font-size:15px;margin:24px 0 8px}
+section{background:var(--surface);border-radius:22px;box-shadow:var(--layer);padding:32px;margin:0 0 24px}
+p{margin:0 0 16px}
+.muted{color:var(--muted)}
+code{font:13px ui-monospace,"JetBrains Mono",monospace}
+table{border-collapse:collapse;width:100%;margin:8px 0 16px}
+th,td{text-align:left;vertical-align:top;padding:8px 8px 8px 0;border-bottom:1px solid color-mix(in srgb,var(--muted) 25%,transparent)}
+th{font-weight:600}
+a{color:var(--primary)}
+.k{display:inline-block;border-radius:999px;padding:0 8px;font-size:12px;font-weight:600;border:1px solid currentColor;white-space:nowrap}
+.k.fact{color:var(--ok)}.k.inf{color:var(--primary)}.k.ass{color:var(--warn)}.k.op{color:var(--muted)}
+.k.refuted{color:var(--danger)}.k.weak{color:var(--warn)}.k.untested{color:var(--muted)}
+svg .lab{font:12.5px -apple-system,system-ui,sans-serif;fill:var(--fg)}
+svg .on{fill:var(--muted)}svg .on.me{fill:var(--primary)}
+svg .off{fill:none;stroke:var(--muted);stroke-width:1.5}
+svg .box{fill:var(--neutral)}svg .acc{fill:var(--primary)}svg .txt-on{fill:var(--on-primary);font:12px system-ui,sans-serif}
+.screens{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.screens figure{margin:0}
+figcaption{font-size:13px;color:var(--muted)}
+.jobs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.jobs div{background:var(--neutral);border-radius:22px;padding:16px}
+@media (max-width:600px){section{padding:24px 16px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>OpenStream proposal record</h1>
+<p class="muted">The product-engineering process (<a href="https://github.com/phuryn/product-engineering">github.com/phuryn/product-engineering</a>: its README, <code>start-here</code> and <code>propose</code>) run again on OpenStream v1.1.0 after the 6 December 2026 Show HN. Written 10 December 2026. Nothing from that repository was installed or run; the page follows its stages by hand.</p>
+<p>Claim kinds: <span class="k fact">fact</span> read from a source, <span class="k inf">inference</span> drawn from facts, <span class="k ass">assumption</span> not yet tested, <span class="k op">opinion</span> a maintainer judgment.</p>
+</header>
+
+<section id="route">
+<h2>Where the process sends us</h2>
+<p>OpenStream is in use at v1.1.0 and has new evidence from the launch, so <code>start-here</code> routes to <code>propose</code>, run again. The open call-recording bug follows the process's bug route and is not part of this proposal.</p>
+<p>Launch figures (visitors, stars, issues, cloners, post score) are kept out of git, in the maintainer's local launch folder. This page links them as evidence and never copies them; its verdicts say only which side of the launch plan's own rule the figures fall on.</p>
+</section>
+
+<section id="research">
+<h2>Research</h2>
+<table>
+<tr><th>Claim</th><th>Kind</th><th>Source</th></tr>
+<tr><td>OpenStream is a local-first dictation menu-bar app for Apple Silicon, macOS 14 or newer, installed by building from source.</td><td><span class="k fact">fact</span></td><td><a href="../../README.md">README.md</a>, Install</td></tr>
+<tr><td>It checks a paragraph break against the frontmost app before typing it, so a break cannot send a half-typed command.</td><td><span class="k fact">fact</span></td><td><a href="../../README.md">README.md</a>, Why and What it does</td></tr>
+<tr><td>OpenSuperWhisper is a native Swift app with a signed DMG and Homebrew install, an 11 MB download at the time of the August read, and no cleanup layer; users file bugs for missing spaces between sentences.</td><td><span class="k fact">fact</span></td><td><a href="../competitive/opensuperwhisper.md">docs/competitive/opensuperwhisper.md</a> (August 2026)</td></tr>
+<tr><td>Wispr Flow needs a subscription and an account and sends audio to its servers.</td><td><span class="k fact">fact</span></td><td><a href="../../README.md">README.md</a>, Why</td></tr>
+<tr><td>Handy, VoiceInk and OpenSuperWhisper are good local alternatives.</td><td><span class="k fact">fact</span></td><td>Prepared replies in the local launch record (<code>~/openstream-launch/show-hn.md</code>)</td></tr>
+<tr><td>The Hacker News post on 6 December scored below the launch plan's "wrong angle" line, and outside visitors, stars and issues stayed far below the day-7 targets.</td><td><span class="k fact">fact</span></td><td>Local evidence: <code>~/openstream-launch/data/</code> (daily fork traffic), <code>~/openstream-launch/README.md</code> (the rule), Hacker News item 50782828 read from its public API on 10 December 2026</td></tr>
+<tr><td>Clone counts overstate outside interest: the team's own CI clones the fork on each pull request pushed during the window.</td><td><span class="k inf">inference</span></td><td>Local fork traffic record against the fork's pull request list (#26 to #33)</td></tr>
+<tr><td>The post's angle, free local Mac dictation, did not pull visitors.</td><td><span class="k inf">inference</span></td><td>The two rows above; the day-7 score is due about 14 December</td></tr>
+<tr><td>macOS Dictation is free, easy to install and signed, and has no cleanup or break-safety layer.</td><td><span class="k ass">assumption</span></td><td>No source in the project's record; confirm before relying on it</td></tr>
+<tr><td>Developers who dictate prompts to coding agents feel the cost of a stray line break most.</td><td><span class="k ass">assumption</span></td><td>None yet; the coding-agent post was drafted and never posted</td></tr>
+<tr><td>Fresh Reddit, Hacker News and X comment research was not run for this rerun.</td><td><span class="k fact">fact</span></td><td>The value curve uses the project's August record instead</td></tr>
+</table>
+</section>
+
+<section id="alternatives">
+<h2>Alternatives and the value curve</h2>
+<p>Five ways to dictate on a Mac, against six qualities. Filled means it has the quality, a ring means it lacks it, <code>?</code> means no source in the project's record.</p>
+<figure style="margin:0">
+<svg viewBox="0 0 750 260" width="100%" role="img" aria-label="Value curve: five tools against six qualities. OpenStream has free, on device, cleanup and break-safety; it lacks easy install and a signed app.">
+<text x="236.0" y="22" text-anchor="middle" class="lab">Free</text>
+<text x="328.0" y="22" text-anchor="middle" class="lab">On device</text>
+<text x="420.0" y="22" text-anchor="middle" class="lab">Easy install</text>
+<text x="512.0" y="22" text-anchor="middle" class="lab">Signed app</text>
+<text x="604.0" y="22" text-anchor="middle" class="lab">Text cleanup</text>
+<text x="696.0" y="22" text-anchor="middle" class="lab">Break-safety</text>
+<text x="10" y="64" class="lab" font-weight="600">OpenStream</text>
+<circle cx="236.0" cy="60" r="9" class="on me"/>
+<circle cx="328.0" cy="60" r="9" class="on me"/>
+<circle cx="420.0" cy="60" r="8" class="off"/>
+<circle cx="512.0" cy="60" r="8" class="off"/>
+<circle cx="604.0" cy="60" r="9" class="on me"/>
+<circle cx="696.0" cy="60" r="9" class="on me"/>
+<text x="10" y="104" class="lab">OpenSuperWhisper</text>
+<circle cx="236.0" cy="100" r="9" class="on"/>
+<circle cx="328.0" cy="100" r="9" class="on"/>
+<circle cx="420.0" cy="100" r="9" class="on"/>
+<circle cx="512.0" cy="100" r="9" class="on"/>
+<circle cx="604.0" cy="100" r="8" class="off"/>
+<circle cx="696.0" cy="100" r="8" class="off"/>
+<text x="10" y="144" class="lab">Wispr Flow</text>
+<circle cx="236.0" cy="140" r="8" class="off"/>
+<circle cx="328.0" cy="140" r="8" class="off"/>
+<circle cx="420.0" cy="140" r="9" class="on"/>
+<circle cx="512.0" cy="140" r="9" class="on"/>
+<circle cx="604.0" cy="140" r="9" class="on"/>
+<text x="696.0" y="145" text-anchor="middle" class="lab">?</text>
+<text x="10" y="184" class="lab">Handy</text>
+<circle cx="236.0" cy="180" r="9" class="on"/>
+<circle cx="328.0" cy="180" r="9" class="on"/>
+<text x="420.0" y="185" text-anchor="middle" class="lab">?</text>
+<text x="512.0" y="185" text-anchor="middle" class="lab">?</text>
+<circle cx="604.0" cy="180" r="8" class="off"/>
+<circle cx="696.0" cy="180" r="8" class="off"/>
+<text x="10" y="224" class="lab">macOS Dictation</text>
+<circle cx="236.0" cy="220" r="9" class="on"/>
+<text x="328.0" y="225" text-anchor="middle" class="lab">?</text>
+<circle cx="420.0" cy="220" r="9" class="on"/>
+<circle cx="512.0" cy="220" r="9" class="on"/>
+<circle cx="604.0" cy="220" r="8" class="off"/>
+<circle cx="696.0" cy="220" r="8" class="off"/>
+</svg>
+<figcaption>OpenStream is ahead on text cleanup and break-safety and behind on install and signing. Cells for Handy and Wispr Flow marked <code>?</code> and all macOS Dictation cells are <span class="k ass">assumption</span>; the rest are <span class="k fact">fact</span> from the sources above.</figcaption>
+</figure>
+<p style="margin-top:16px"><span class="k inf">inference</span> Cleanup and break-safety are the only qualities where OpenStream leads, and break-safety is the one no listed alternative has. That is why the lead segment is chosen on it, and why hypothesis H3 decides the direction.</p>
+</section>
+
+<section id="segment">
+<h2>Segment and recommendation</h2>
+<p><strong>Lead segment: developers dictating to coding agents.</strong> The README already leads with break-safety, and the general "free private Mac dictation" angle was the one that just underperformed. <span class="k op">opinion</span></p>
+<p>Value proposition: dictate a long prompt into a terminal without a pause turning into Enter. The words land at your cursor, never leave your Mac, and cost nothing.</p>
+<p>Recommendation: do not build features. Test the break-safety angle with real users first, then decide.</p>
+</section>
+
+<section id="jobs">
+<h2>Jobs map</h2>
+<div class="jobs">
+<div><h3>Dictate at the cursor</h3><p>Hold the key, talk, let go. The text is cleaned and typed in the frontmost app. Break-safety decides whether a line break is allowed there.</p></div>
+<div><h3>Grant three permissions on first launch</h3><p>Microphone, Input Monitoring and Accessibility, each ticked as it is switched on. This is where first-time installs stall; H2 tests it.</p></div>
+<div><h3>Recover a held result</h3><p>When the text cannot be typed it stays in the overlay, and History keeps recent dictations so nothing has to be spoken again.</p></div>
+</div>
+</section>
+
+<section id="screens">
+<h2>Key screens</h2>
+<p class="muted">The window has five sidebar pages and one onboarding view (<code>src/nav.ts</code>), styled by <code>DESIGN.md</code>. These are schematic layouts, not screenshots.</p>
+<div class="screens">
+<figure><svg viewBox="0 0 240 150" width="100%" role="img" aria-label="Schematic of Today: sidebar, then the day's word count large with recent dictations stacked behind"><rect width="240" height="150" rx="12" class="box"/><rect x="0" y="0" width="52" height="150" rx="12" fill="var(--surface)"/><rect x="12" y="20" width="28" height="6" rx="3" class="acc"/><rect x="12" y="38" width="28" height="6" rx="3" class="on"/><rect x="12" y="52" width="28" height="6" rx="3" class="on"/><text x="70" y="60" font-family="ui-serif,Georgia,serif" font-size="30" class="lab">1,204</text><text x="70" y="80" class="lab" font-size="11">words today</text><rect x="70" y="96" width="150" height="14" rx="6" fill="var(--surface)"/><rect x="76" y="112" width="138" height="14" rx="6" fill="var(--surface)"/></svg><figcaption>Home: the day's word count, last dictations stacked behind.</figcaption></figure>
+<figure><svg viewBox="0 0 240 150" width="100%" role="img" aria-label="Schematic of Permissions: three rows, each with an Allow button"><rect width="240" height="150" rx="12" class="box"/><g><rect x="16" y="16" width="208" height="34" rx="10" fill="var(--surface)"/><rect x="16" y="58" width="208" height="34" rx="10" fill="var(--surface)"/><rect x="16" y="100" width="208" height="34" rx="10" fill="var(--surface)"/><rect x="170" y="25" width="46" height="16" rx="8" class="acc"/><rect x="170" y="67" width="46" height="16" rx="8" class="acc"/><rect x="170" y="109" width="46" height="16" rx="8" class="acc"/></g><text x="26" y="37" class="lab" font-size="11">Microphone</text><text x="26" y="79" class="lab" font-size="11">Input Monitoring</text><text x="26" y="121" class="lab" font-size="11">Accessibility</text></svg><figcaption>Permissions: three grants, ticked as they are switched on.</figcaption></figure>
+<figure><svg viewBox="0 0 240 150" width="100%" role="img" aria-label="Schematic of History: a list of 60 pixel rows with a Copy original button"><rect width="240" height="150" rx="12" class="box"/><rect x="16" y="14" width="208" height="38" rx="10" fill="var(--surface)"/><rect x="16" y="58" width="208" height="38" rx="10" fill="var(--surface)"/><rect x="16" y="102" width="208" height="38" rx="10" fill="var(--surface)"/><rect x="28" y="28" width="110" height="6" rx="3" class="on"/><rect x="28" y="72" width="90" height="6" rx="3" class="on"/><rect x="28" y="116" width="120" height="6" rx="3" class="on"/></svg><figcaption>History: recent dictations, text only, recoverable.</figcaption></figure>
+<figure><svg viewBox="0 0 240 150" width="100%" role="img" aria-label="Schematic of Settings: grouped settings including break-safe apps"><rect width="240" height="150" rx="12" class="box"/><rect x="16" y="14" width="208" height="56" rx="14" fill="var(--surface)"/><rect x="16" y="78" width="208" height="58" rx="14" fill="var(--surface)"/><text x="28" y="34" class="lab" font-size="11">Dictation: key, microphone, language</text><text x="28" y="98" class="lab" font-size="11">Text: break-safe apps, corrections</text></svg><figcaption>Settings: the break-safe app list lives here.</figcaption></figure>
+</div>
+<p style="margin-top:16px">Calls and Files are the other two sidebar pages. The recording bug on Calls is tracked separately.</p>
+</section>
+
+<section id="decisions">
+<h2>Decisions</h2>
+<table>
+<tr><th>Question</th><th>Decision</th></tr>
+<tr><td>Which people does OpenStream lead with?</td><td>Developers dictating to coding agents.</td></tr>
+<tr><td>What next on Hacker News?</td><td>One more post with a coding-agent title, linking the repository, once two outside developers have installed it (the launch plan aims at mid-January); then stop posting there.</td></tr>
+<tr><td>Price?</td><td>Free, MIT, no paid tier. Recorded as the maintainer's decision.</td></tr>
+<tr><td>Keep the repository quiet to protect clone counts?</td><td>No. Keep shipping. Judge the launch on visitors and stars only; clone counts are not used as a signal.</td></tr>
+</table>
+<p class="muted">Standing decisions carried over: build from source, no Apple Developer account; changes on the maintainer's fork; launch material stays local and out of git.</p>
+</section>
+
+<section id="hypotheses">
+<h2>Hypotheses</h2>
+<table>
+<tr><th></th><th>Hypothesis</th><th>Status</th><th>Experiment</th></tr>
+<tr><td>H1</td><td>"Free, local Mac dictation" pulls 1,000 visitors in a week.</td><td><span class="k refuted">refuted, pending</span></td><td>Score day 7 (about 14 December) with the existing scorer in the local launch folder.</td></tr>
+<tr><td>H2</td><td>Developers will build from source to get it.</td><td><span class="k untested">untested</span></td><td>Two outside developers install from the README; time clone to first dictation.</td></tr>
+<tr><td>H3</td><td>Break-safety is the hook for coding-agent users.</td><td><span class="k untested">untested, weakest</span></td><td>Post the coding-agent Show HN with a 15-second clip of a break that does not fire a command; compare against H1's rule.</td></tr>
+<tr><td>H4</td><td>Clone counts measure outside interest.</td><td><span class="k weak">weakened</span></td><td>Drop clones as a signal; the team's own CI pushes inflate them.</td></tr>
+<tr><td>H5</td><td>An Electron app is an acceptable download to this segment.</td><td><span class="k untested">untested</span></td><td>Ask the two installers; watch for size or Electron objections in post comments.</td></tr>
+</table>
+<p>Day 14 (about 21 December) updates each status here as supported, weakened or refuted.</p>
+</section>
+
+<section id="gaps">
+<h2>Intended against implemented</h2>
+<p><span class="k fact">fact</span> The landing page's list of network uses leaves out the six-hourly update check to GitHub that <code>electron/updater.js</code> makes; the README names it. Tracked as its own change.</p>
+<h3>Not run in this rerun</h3>
+<ul>
+<li>Installing the process's packs or wiring agent instructions.</li>
+<li>Independent review through wrappers that send code to another agent.</li>
+<li>Product analytics and uptime monitoring, which send data to a service.</li>
+<li>Reading the GoatCounter dashboards, which need the maintainer's sign-in.</li>
+<li>Fresh web research of comments.</li>
+<li>Release audits (security, intended against implemented, tests against docs): not yet run.</li>
+</ul>
+</section>
+
+<section id="evidence">
+<h2>Local evidence</h2>
+<p>Kept on the maintainer's Mac, outside git. Read them there; do not copy their figures into this repository.</p>
+<ul>
+<li><code>~/openstream-launch/README.md</code>: the launch plan and its "wrong angle" rule.</li>
+<li><code>~/openstream-launch/show-hn.md</code>: post drafts and prepared replies.</li>
+<li><code>~/openstream-launch/data/</code>: daily fork traffic captures and the day-1 baseline.</li>
+<li><code>~/openstream-launch/launch.json</code>: the prediction the scorer reads.</li>
+</ul>
+</section>
+</main>
+</body>
+</html>
