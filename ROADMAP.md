@@ -1,5 +1,7 @@
 # Roadmap
 
+> **Current state:** the latest release is `v1.1.0`; the sections after v1.0 say what has shipped since. The Phase 0 to 2 lists are the original plan. Where they name whisper.cpp or a model that has since changed, [ADR-0003](docs/adr/0003-parakeet-for-transcription.md) (Parakeet transcription) and [ADR-0005](docs/adr/0005-word-checked-light-edit.md) (Qwen3 rewrite model) are the current decisions.
+
 Two contributors, working in parallel, shipping something usable at every phase. The strategy: build one thin vertical slice together first so the foundation is shared, then split into two independent tracks that rarely touch the same files, so neither of you blocks the other. Each phase ends in a tagged, runnable build — not just merged code.
 
 Pick who owns which track in Phase 2 based on interest, not this doc — the split is designed to be swappable.
@@ -51,7 +53,7 @@ Owns: audio capture, STT, text delivery, packaging.
 Owns: context awareness, prose cleanup rules, break safety.
 
 - [ ] Accessibility API: native helper detects the frontmost app + focused field type. **No discrete modes** - #45 deleted terminal mode and editor mode, and #44 closed as invalidated on the same finding. What detection feeds is a break-safe allow-list keyed on bundle id, plus a one-line-field modifier from the AX role
-- [ ] One prose rules-cleanup profile applied to every dictation, plus two modifiers (one-line field; break-safe app). Break placement in long dictation is asked of the **rewrite model server**, which answers with sentence numbers and never with text - see #45, #13, #67. **Unresolved ordering conflict:** break placement needs the `llama-server` plumbing listed in Phase 3 below, so either that moves up into Phase 2 or break placement ships in v0.3 and Phase 2 ends with rules-only cleanup
+- [ ] One prose rules-cleanup profile applied to every dictation, plus two modifiers (one-line field; break-safe app). Break placement in long dictation is asked of the **rewrite model server**, which answers with sentence numbers and never with text - see #45, #13, #67. **Resolved:** the `llama-server` plumbing shipped with the break-placement work (see Phase 3), so break placement is live and this track is no longer rules-only
 - [ ] Prompt design + a small eval set to judge rewrite quality before/after changes
 
 **Definition of done:** Track A ships more reliable, faster, easier-to-install dictation. Track B ships visibly smarter output. Tag `v0.2`.
@@ -64,7 +66,7 @@ Same tracks, harder problems — this is where it got genuinely complex.
 
 - ~~**Track A:** codebase vocabulary scanner~~ - **moved to the After-v1.0 backlog.** Built and unit-tested (#16, PR #185), but deprioritised - an MVP needs plain dictation working excellently first. The Settings UI is unhooked, not deleted; the scanning/caching/pipeline wiring stays in place.
 - **Track B:** `llama-server` plumbing - **done** (folded into the break-placement work already shipped in Phase 2).
-- **Track B:** voice-driven editing — **shipped as a deterministic spoken-command transform layer** (#17, PR #225). The `upstream #222` spike measured SmolLM2-1.7B failing to follow a rewrite instruction reliably (returned the selection unchanged 6-7/15, or with an example did the wrong transform), and the commands it *did* handle - case conversions, wraps - are pure string transforms that need no model. So v0.3 ships those deterministically, no rewrite model call; semantic commands ("shorter", "fix grammar") are deferred behind a better model in the rewrite role (#222, → Phase 4).
+- **Track B:** voice-driven editing — **shipped as a deterministic spoken-command transform layer** (#17, PR #225). The `upstream #222` spike (later, SmolLM2 was replaced by Qwen3 1.7B in ADR-0005) measured SmolLM2-1.7B failing to follow a rewrite instruction reliably (returned the selection unchanged 6-7/15, or with an example did the wrong transform), and the commands it *did* handle - case conversions, wraps - are pure string transforms that need no model. So v0.3 ships those deterministically, no rewrite model call; semantic commands ("shorter", "fix grammar") are deferred behind a better model in the rewrite role (#222, → Phase 4).
 - **Track B:** #173 (IDE-terminal app-switch tracking) — **fixed** (#226). The notification observer was on a run loop the helper never pumps; replaced with a direct poll.
 - **Pulled forward from Phase 4:** the desktop app UI — a resizable, navigable window (Home + Settings, toolbar tabs, a design-token layer, an application menu, regular Dock app). Designed on the `upstream #206` map, built in #212/#220.
 
@@ -88,8 +90,8 @@ Same tracks, harder problems — this is where it got genuinely complex.
 - [x] **Track-A pipeline fixes** — Escape-to-cancel (`upstream #134`), the AX-readiness fallback so a slow Chromium tree no longer fails a dictation (`upstream #181`), and the IDE-terminal delivery gaps (`upstream #227`).
 - [x] **Short landing page** (`upstream #21`) — `site/index.html`. The demo GIF is still outstanding.
 - [x] **Model weights leave the bundle** (`upstream #249`) — the rewrite model downloads on first run; Parakeet's CoreML bundles (~470 MB) download on the transcription helper's first run via FluidAudio. A `git clone` install stages the rewrite model in `postinstall`. Full first-run download UX for a packaged app is a v1.1 concern now that v1.0 is source-only.
-- [ ] **Pre-launch manual verification pass** (`upstream #228`) — the checks CI cannot drive, against the near-final build: the voice-edit matrix, IDE-terminal dictation, end-to-end dictation + latency, the shortcut matrix, the break-safe apps setting, plus Parakeet's first-run download and accuracy. This is what stands between here and the tag.
-- [ ] **Demo GIF** — a short screen recording of a real dictation, into the README and the landing page.
+- [x] **Pre-launch manual verification pass** (`upstream #228`; results in [docs/testing/verification-pass-228.md](docs/testing/verification-pass-228.md), with the voice-edit matrix run as part of it) — the checks CI cannot drive, against the near-final build: the voice-edit matrix, IDE-terminal dictation, end-to-end dictation + latency, the shortcut matrix, the break-safe apps setting, plus Parakeet's first-run download and accuracy. This is what stands between here and the tag.
+- [ ] **Demo GIF** — a short screen recording of a real dictation. The README shows it (`assets/demo.gif`); the landing page still shows a drawn demo, not the recording.
 - [ ] **Public launch** (`upstream #22`) — Show HN, r/macapps, etc.
 
 **Deferred:**

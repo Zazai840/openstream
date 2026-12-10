@@ -9,8 +9,9 @@ picker, or a real audio file actually decoding.
 compile-verified only** - it was never executed in the session that wrote it;
 every attempt to run `transcription-helper` there got killed by the sandbox
 within seconds. Run `npm run build:transcription-helper` before testing any
-of this - the checked-in `resources/bin/transcription-helper` predates the
-change.
+of this: it builds the binary from the current source and stages it at
+`resources/bin/transcription-helper` (not checked in, so an older build
+will not have `transcribeFile`).
 
 ## Steps
 

@@ -42,7 +42,7 @@ git clone https://github.com/Zazai840/openstream.git
 cd openstream && ./install.sh
 ```
 
-You need Apple Silicon, macOS 14 or newer, Node 22.12+ and the Xcode command line tools; the script checks all of these first and says what is missing (`./install.sh --check` only does that). The first run compiles three Swift helpers, so it takes a few minutes. The models are not part of the build: the app downloads the transcription model you choose (about 220 MB to 2 GB; the default is about 470 MB) and the rewrite model (about 1 GB) the first time you open it, and a small names-boost model (about 100 MB) the first time you dictate with names to recognise.
+You need Apple Silicon, macOS 14 or newer, Node 22.12+ and the Xcode command line tools; the script checks all of these first and says what is missing (`./install.sh --check` only does that). The first run compiles the four Swift helpers (`native/`), so it takes a few minutes. The models are not part of the build: the app downloads the transcription model you choose (about 220 MB to 2 GB; the default is about 470 MB) and the rewrite model (about 1 GB) the first time you open it, and a small names-boost model (about 100 MB) the first time you dictate with names to recognise.
 
 The installed app asks GitHub about this repository's `main` at launch and every six hours, with no sign-in. When the version in `package.json` there is higher than yours, the menu bar and the window offer **Update and reopen**, which pulls and rebuilds in the folder you built it from; nothing touches that folder until you press it. To update by hand, pull and run `./install.sh` again. To release a new version, run `npm version patch --no-git-tag-version`, commit and merge. For development, `npm install && npm start` runs it straight from the checkout instead.
 
@@ -58,7 +58,16 @@ macOS makes you allow three things, once: Microphone, Input Monitoring and Acces
 - **Rewrite model.** A small local model (Qwen3 1.7B) does two jobs on long dictations. It decides where paragraph breaks go, answering with sentence numbers. And for dictations of 12 words or more it lightly edits the text: punctuation, capitals, run-ons, and words you abandoned or repeated. A word check throws the edit away unless every word is one you said, in your order, with at most one word in six removed; then the rules text is pasted as it was. History keeps the original, with a Copy original button ([ADR-0005](docs/adr/0005-word-checked-light-edit.md)).
 - **Separate processes.** The hotkey and the text injection run as their own Swift helpers, so a stuck Accessibility call cannot take the shortcut down with it.
 - **Model supervisor.** One component starts, restarts and releases the model processes. After several fast crashes in a row it reports the model as failed instead of going silent.
-- **Latency.** The target is under one second from the end of speech to the text at the cursor. In the on-device verification pass, warm dictations took 150 to 260 ms; the first dictation after launch is slower.
+- **Latency.** Measured from key release to the text at the cursor, on an Apple Silicon laptop with the models loaded:
+
+  | Dictation | Typical time |
+  |---|---|
+  | Under 12 words | 150 to 260 ms (no model call) |
+  | 12 to 200 words, light edit | about 0.5 to 0.7 s at about 30 words; 2.0 to 3.7 s at 120 to 190 words |
+  | Paragraph breaks added (4 or more sentences, break-safe app) | adds 0.3 to 1.1 s |
+  | Browser targets (settle before paste) | about 880 ms |
+
+  The one-second target applies to short dictations. Long ones pay for the light edit and break placement, which is the trade in [ADR-0005](docs/adr/0005-word-checked-light-edit.md); dictations over 200 words skip the edit. The first dictation after launch is slower (about 1.3 to 1.8 s).
 
 ## Calls
 
@@ -68,7 +77,7 @@ When you do press it, OpenStream records the call's audio and your microphone on
 
 ## Status
 
-Beta, `v1.0.0` tagged. The on-device verification pass is done. The known rough edges are proper nouns on short clips, a slower first dictation right after launch, and spoken numbers that come out as words. The full list and what's next are on the [issues page](https://github.com/Zazai840/openstream/issues); questions and ideas go in [Discussions](https://github.com/Zazai840/openstream/discussions).
+Beta. The latest release is `v1.1.0`. The on-device verification pass for `v1.0.0` is done. The known rough edges are proper nouns on short clips, a slower first dictation right after launch, and spoken numbers that come out as words. The full list and what's next are on the [issues page](https://github.com/Zazai840/openstream/issues); questions and ideas go in [Discussions](https://github.com/Zazai840/openstream/discussions).
 
 ## Development
 
