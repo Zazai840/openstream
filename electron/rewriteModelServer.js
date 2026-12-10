@@ -2,9 +2,9 @@ const path = require("path");
 const { resourcesRoot } = require("./paths");
 const { resolveModelPath } = require("./modelStore");
 const { createModelSupervisor } = require("./modelSupervisor");
+const { newLocalServerAccess } = require("./localServerAccess");
 
 const HOST = "127.0.0.1";
-const PORT = 8179;
 const CONTEXT_SIZE = 2048;
 const MODEL_FILE = "Qwen3-1.7B-Q4_K_M.gguf";
 
@@ -12,8 +12,9 @@ function createRewriteModelServer(options = {}) {
   const {
     root = resourcesRoot(),
     createSupervisor = createModelSupervisor,
-    port = PORT,
+    access = newLocalServerAccess(),
   } = options;
+  const { port, apiKey } = access;
   // llama-server links its dylibs with an @loader_path rpath (see
   // fetch-llama.sh), so it has to run from inside the directory it was
   // extracted into, not just anywhere on disk.
@@ -28,6 +29,7 @@ function createRewriteModelServer(options = {}) {
     supervisor = createSupervisor({
       roleName: "rewrite model server",
       command: binaryPath,
+      env: { LLAMA_API_KEY: apiKey },
       args: [
         "--model", resolveModelPath(MODEL_FILE, { bundledDir: path.join(root, "models") }),
         "--host", HOST,
@@ -47,6 +49,7 @@ function createRewriteModelServer(options = {}) {
     status: () => (supervisor ? supervisor.status() : "starting"),
     onStatusChange: (listener) => ensureSupervisor().onStatusChange(listener),
     restart: () => ensureSupervisor().restart(),
+    apiKey,
     healthUrl: () => `http://${HOST}:${port}/health`,
     chatCompletionsUrl: () => `http://${HOST}:${port}/v1/chat/completions`,
   };

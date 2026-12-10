@@ -13,6 +13,7 @@ function createModelSupervisor(options) {
     roleName,
     command,
     args = [],
+    env,
     restartDelayMs = DEFAULT_RESTART_DELAY_MS,
     spawn = defaultSpawn,
     setRestartTimer = setTimeout,
@@ -88,7 +89,7 @@ function createModelSupervisor(options) {
     if (child) return;
     stopping = false;
     lastStartAt = now();
-    const spawnedChild = spawn(command, args);
+    const spawnedChild = spawn(command, args, env ? { env: { ...process.env, ...env } } : undefined);
     child = spawnedChild;
 
     if (spawnedChild.stdout) spawnedChild.stdout.on("data", (data) => prefixedWrite(stdout, data));
