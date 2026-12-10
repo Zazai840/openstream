@@ -517,7 +517,7 @@ function createApplicationMenu() {
     applicationVersion: app.getVersion(),
     // #288: "Beta release" sits on the copyright line, right under the
     // version - the version metadata itself is left untouched.
-    copyright: "Beta release. Local-first voice dictation. MIT (app) / Apache-2.0 (models). Telemetry: only an opt-in count of failed dictations.",
+    copyright: "Beta release. Local-first voice dictation. MIT (app). Models keep their own licences (Parakeet CC-BY-4.0, Qwen3 Apache-2.0); see THIRD_PARTY_NOTICES.md in the app's Resources folder. Telemetry: only an opt-in count of failed dictations.",
   });
 
   const template = [
