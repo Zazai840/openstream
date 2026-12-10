@@ -330,8 +330,7 @@ func languageHint(_ object: [String: Any]) -> Language? {
 // mid-sentence, short enough that a dictation waits for one chunk at most.
 let callChunkSamples = 5 * 60 * 16_000
 
-func callWords(path: String, language: Language?) async throws -> [TimedWord] {
-    let samples = try AudioConverter().resampleAudioFile(URL(fileURLWithPath: path))
+func callWords(samples: [Float], language: Language?) async throws -> [TimedWord] {
     var words: [TimedWord] = []
     var offset = 0
     while offset < samples.count {
@@ -353,15 +352,25 @@ func callWords(path: String, language: Language?) async throws -> [TimedWord] {
 func transcribeCall(micPath: String?, callPath: String, language: Language?) async throws
     -> (turns: [[String: Any]], speakers: Int)
 {
-    let callSamples = try AudioConverter().resampleAudioFile(URL(fileURLWithPath: callPath))
-    let diarizer = OfflineDiarizerManager()
-    try await diarizer.prepareModels()
-    let spans = try await diarizer.process(audio: callSamples).segments.map {
-        SpeakerSpan(speaker: $0.speakerId, start: Double($0.startTimeSeconds), end: Double($0.endTimeSeconds))
+    // One decoded track in memory at a time: a 2-hour track is ~460 MB of
+    // Float. The diarizer reads the call file itself (memory-mapped, in
+    // chunks), and the mic and call tracks are each decoded, transcribed and
+    // released before the next.
+    let spans: [SpeakerSpan]
+    do {
+        let diarizer = OfflineDiarizerManager()
+        try await diarizer.prepareModels()
+        spans = try await diarizer.process(URL(fileURLWithPath: callPath)).segments.map {
+            SpeakerSpan(speaker: $0.speakerId, start: Double($0.startTimeSeconds), end: Double($0.endTimeSeconds))
+        }
     }
     var mine: [TimedWord] = []
-    if let micPath { mine = try await callWords(path: micPath, language: language) }
-    let theirs = try await callWords(path: callPath, language: language)
+    if let micPath {
+        let micSamples = try AudioConverter().resampleAudioFile(URL(fileURLWithPath: micPath))
+        mine = try await callWords(samples: micSamples, language: language)
+    }
+    let callSamples = try AudioConverter().resampleAudioFile(URL(fileURLWithPath: callPath))
+    let theirs = try await callWords(samples: callSamples, language: language)
     let turns = CallTurns.build(micWords: mine, callWords: theirs, spans: spans)
     return (turns.map { ["speaker": $0.speaker, "start": $0.start, "end": $0.end, "text": $0.text] },
             CallTurns.speakerLabels(for: spans).count)

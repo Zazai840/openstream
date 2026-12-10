@@ -98,7 +98,12 @@ function httpGetFollowing(url, cb, depth = 0) {
     .on("error", (err) => cb(null, err));
 }
 
-async function downloadTo(url, destPath, sha256, onProgress = () => {}, httpGet = httpGetFollowing) {
+// A model arrives in chunks of a few KiB, and each progress call becomes an
+// IPC message and a re-render, so onProgress is called at most this often
+// (plus once when the last byte lands).
+const PROGRESS_INTERVAL_MS = 100;
+
+async function downloadTo(url, destPath, sha256, onProgress = () => {}, httpGet = httpGetFollowing, now = Date.now) {
   await fsp.mkdir(path.dirname(destPath), { recursive: true });
   const partPath = `${destPath}.part`;
   await fsp.rm(partPath, { force: true });
@@ -110,11 +115,16 @@ async function downloadTo(url, destPath, sha256, onProgress = () => {}, httpGet 
       if (res.statusCode !== 200) return reject(new Error(`download failed: HTTP ${res.statusCode}`));
       const total = Number(res.headers["content-length"]) || 0;
       let received = 0;
+      let lastReport = -Infinity;
       const out = fs.createWriteStream(partPath);
       res.on("data", (chunk) => {
         hash.update(chunk);
         received += chunk.length;
-        onProgress({ received, total });
+        const t = now();
+        if (t - lastReport >= PROGRESS_INTERVAL_MS || received === total) {
+          lastReport = t;
+          onProgress({ received, total });
+        }
       });
       res.on("error", reject);
       out.on("error", reject);

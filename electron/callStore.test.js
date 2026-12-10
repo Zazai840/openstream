@@ -52,3 +52,36 @@ test("an id that climbs out of the calls folder is refused", () => {
   assert.equal(fs.existsSync(outside), true);
   assert.equal(store.get("../x"), null);
 });
+
+// Source: OPEN-111 group I - the calls page is re-sent on every pipeline
+// change, so listing must not re-read transcripts that did not change.
+test("listing twice reads each call.json once, and a change is picked up", () => {
+  const { store, add } = setup();
+  add("a", 1);
+  add("b", 2);
+  const realRead = fs.readFileSync;
+  let reads = 0;
+  fs.readFileSync = (file, ...rest) => {
+    if (String(file).endsWith("call.json")) reads += 1;
+    return realRead(file, ...rest);
+  };
+  try {
+    store.list();
+    store.list();
+    assert.equal(reads, 2);
+    store.patch("a", { status: "ready" });
+    const after = store.list();
+    assert.equal(after.find((c) => c.id === "a").status, "ready");
+    assert.equal(reads, 3, "only the patched call is read again");
+  } finally {
+    fs.readFileSync = realRead;
+  }
+});
+
+test("a removed call leaves the list", () => {
+  const { store, add } = setup();
+  add("a", 1);
+  store.list();
+  store.remove("a");
+  assert.deepEqual(store.list(), []);
+});

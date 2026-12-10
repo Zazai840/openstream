@@ -1,6 +1,7 @@
 // Polls the permission verdict so a grant made in System Settings shows up
 // by itself. Fast while wantsFast(verdict) says someone is waiting on a grant,
-// slow otherwise (still enough to notice a revoke). Calls onChange only when a
+// slow otherwise (still enough to notice a revoke), and stops altogether while
+// isIdle(verdict) says nobody is looking; wake() resumes it. Calls onChange only when a
 // grant's state differs from the previous reading, with the keys that just
 // became granted.
 const FAST_INTERVAL_MS = 1000;
@@ -10,6 +11,7 @@ function createPermissionWatcher({
   check,
   onChange,
   wantsFast = (verdict) => !verdict.ok,
+  isIdle = () => false,
   fastMs = FAST_INTERVAL_MS,
   slowMs = SLOW_INTERVAL_MS,
   setTimer = setTimeout,
@@ -58,6 +60,7 @@ function createPermissionWatcher({
         console.error("[permissions] watch failed:", error);
       }
       if (mine !== generation) return;
+      if (verdict && isIdle(verdict)) return;
       schedule(!verdict || wantsFast(verdict) ? fastMs : slowMs);
     }, delay);
   }
