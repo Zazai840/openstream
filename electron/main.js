@@ -152,31 +152,26 @@ process.on("unhandledRejection", (reason) => {
 });
 
 const isDev = process.env.NODE_ENV === "development";
+const { DEV_POLICY } = require("./contentSecurityPolicy");
+const { isSamePage, isTrustedSender } = require("./windowSecurity");
 
-// Defense-in-depth. The renderer only ever reaches the main process over the
-// contextBridge (preload.js) and makes no network requests of its own, so a
-// packaged build can lock every resource to 'self'. Dev additionally needs
-// Vite's HMR websocket and the inline client it injects.
+function handleFromWindow(channel, listener) {
+  ipcMain.handle(channel, (event, ...args) => {
+    if (!isTrustedSender(event, win)) throw new Error(`blocked ${channel} from an untrusted sender`);
+    return listener(event, ...args);
+  });
+}
+
+// Dev serves the page over http, where a header is the only place for the
+// policy. The packaged page is a file: load and carries its policy as a meta
+// tag in index.html.
 function installContentSecurityPolicy() {
-  const policy = isDev
-    ? "default-src 'self' 'unsafe-inline' 'unsafe-eval' http://localhost:5173 ws://localhost:5173 data:"
-    : [
-        "default-src 'self'",
-        "script-src 'self'",
-        "style-src 'self' 'unsafe-inline'",
-        "img-src 'self' data:",
-        "font-src 'self'",
-        "connect-src 'self'",
-        "media-src 'self'",
-        "object-src 'none'",
-        "base-uri 'none'",
-        "frame-ancestors 'none'",
-      ].join("; ");
+  if (!isDev) return;
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
     callback({
       responseHeaders: {
         ...details.responseHeaders,
-        "Content-Security-Policy": [policy],
+        "Content-Security-Policy": [DEV_POLICY],
       },
     });
   });
@@ -189,8 +184,7 @@ function installContentSecurityPolicy() {
 function hardenWindow(contents) {
   contents.setWindowOpenHandler(() => ({ action: "deny" }));
   contents.on("will-navigate", (event, url) => {
-    const current = contents.getURL();
-    if (current && new URL(url).origin !== new URL(current).origin) {
+    if (!isSamePage(contents.getURL(), url)) {
       event.preventDefault();
       console.error(`[security] blocked navigation to ${url}`);
     }
@@ -1152,13 +1146,13 @@ function startUpdateCheck() {
   setInterval(() => void updater.check(), UPDATE_CHECK_MS);
 }
 
-ipcMain.handle("update:get", () => updater?.state() ?? { phase: "idle" });
-ipcMain.handle("update:start", () => updater?.update());
-ipcMain.handle("update:later", () => updater?.later());
-ipcMain.handle("update:copy-command", () => {
+handleFromWindow("update:get", () => updater?.state() ?? { phase: "idle" });
+handleFromWindow("update:start", () => updater?.update());
+handleFromWindow("update:later", () => updater?.later());
+handleFromWindow("update:copy-command", () => {
   if (updater) clipboard.writeText(updater.command());
 });
-ipcMain.handle("update:show-log", () => {
+handleFromWindow("update:show-log", () => {
   if (updater) void shell.openPath(updater.logPath);
 });
 
@@ -1306,7 +1300,7 @@ ipcMain.on("recording-error", (event, message, duringPress) => {
   setUserVisibleState("idle");
 });
 
-ipcMain.handle("settings:get", () => settingsStore.get());
+handleFromWindow("settings:get", () => settingsStore.get());
 
 // Is an HTTP server answering on this URL at all? Any response - even a
 // 404 - means the process is up and listening; a connection error or
@@ -1325,8 +1319,8 @@ function probeHttp(url, timeoutMs = 800) {
 
 // Just the launch-at-login toggle. The broader startup behaviour (issue
 // #135) - whether the window shows, notifications - is out of scope here.
-ipcMain.handle("app:get-login-item", () => app.getLoginItemSettings().openAtLogin);
-ipcMain.handle("app:set-login-item", (event, enabled) => {
+handleFromWindow("app:get-login-item", () => app.getLoginItemSettings().openAtLogin);
+handleFromWindow("app:set-login-item", (event, enabled) => {
   // openAsHidden: a login launch should start silently in the tray, not
   // throw the window up - it's a background dictation tool (#135).
   app.setLoginItemSettings({ openAtLogin: Boolean(enabled), openAsHidden: Boolean(enabled) });
@@ -1398,11 +1392,11 @@ async function checkPermissions() {
   );
 }
 
-ipcMain.handle("app:check-permissions", checkPermissions);
+handleFromWindow("app:check-permissions", checkPermissions);
 
 // The Allow button of an onboarding step: the one place a macOS prompt is
 // raised. Never at launch.
-ipcMain.handle("app:request-permission", async (event, key) => {
+handleFromWindow("app:request-permission", async (event, key) => {
   if (key === "microphone") {
     const granted = await systemPreferences.askForMediaAccess("microphone");
     // macOS shows its prompt once; after a denial only Settings can flip it.
@@ -1424,9 +1418,9 @@ ipcMain.handle("app:request-permission", async (event, key) => {
 
 // The URL is fixed in package.json, never taken from the renderer, so the
 // renderer cannot ask the app to open an arbitrary address.
-ipcMain.handle("app:open-it-worked", () => shell.openExternal(require("../package.json").itWorkedUrl));
+handleFromWindow("app:open-it-worked", () => shell.openExternal(require("../package.json").itWorkedUrl));
 
-ipcMain.handle("app:open-privacy-settings", (event, key) => {
+handleFromWindow("app:open-privacy-settings", (event, key) => {
   const url = SETTINGS_URLS[key];
   if (url) shell.openExternal(url);
 });
@@ -1439,7 +1433,7 @@ function modelHealth(ready, status) {
   return status === "failed" ? "failed" : "starting";
 }
 
-ipcMain.handle("app:get-health", async () => {
+handleFromWindow("app:get-health", async () => {
   const [transcription, rewrite, permissions] = await Promise.all([
     transcriptionHelper.isReady(),
     probeHttp(rewriteModelServer.healthUrl()),
@@ -1458,7 +1452,7 @@ ipcMain.handle("app:get-health", async () => {
 // #138: raw data for the Settings "Copy diagnostics" action - formatting
 // into pasteable text happens in the renderer (DiagnosticsSection.tsx),
 // same split as History's own retentionSummary().
-ipcMain.handle("app:get-diagnostics", () => ({
+handleFromWindow("app:get-diagnostics", () => ({
   appVersion: app.getVersion(),
   platform: process.platform,
   arch: process.arch,
@@ -1468,15 +1462,15 @@ ipcMain.handle("app:get-diagnostics", () => ({
   crashLog: getCrashLogStore().list(),
 }));
 
-ipcMain.handle("app:copy-diagnostics", (event, text) => {
+handleFromWindow("app:copy-diagnostics", (event, text) => {
   if (typeof text !== "string" || !text) return false;
   clipboard.writeText(text);
   return true;
 });
 
-ipcMain.handle("app:clear-crash-log", () => getCrashLogStore().clear());
+handleFromWindow("app:clear-crash-log", () => getCrashLogStore().clear());
 
-ipcMain.handle("app:restart-model", (event, role) => {
+handleFromWindow("app:restart-model", (event, role) => {
   // #254: the "Restart" affordance on the Home System panel.
   if (role === "transcription") transcriptionHelper.restart();
   else if (role === "rewrite") rewriteModelServer.restart();
@@ -1485,21 +1479,21 @@ ipcMain.handle("app:restart-model", (event, role) => {
   return { ok: true };
 });
 
-ipcMain.handle("settings:start-shortcut-capture", (event) => {
+handleFromWindow("settings:start-shortcut-capture", (event) => {
   if (!win || win.isDestroyed() || event.sender !== win.webContents) return false;
   shortcutCaptureSender = event.sender;
   void fnShortcutCapture.start();
   return true;
 });
 
-ipcMain.handle("settings:stop-shortcut-capture", (event) => {
+handleFromWindow("settings:stop-shortcut-capture", (event) => {
   if (shortcutCaptureSender !== event.sender) return false;
   shortcutCaptureSender = null;
   fnShortcutCapture.stop();
   return true;
 });
 
-ipcMain.handle("settings:set-shortcut", (event, shortcut) => {
+handleFromWindow("settings:set-shortcut", (event, shortcut) => {
   if (!pushToTalkShortcut) {
     return {
       ok: false,
@@ -1510,7 +1504,7 @@ ipcMain.handle("settings:set-shortcut", (event, shortcut) => {
   return pushToTalkShortcut.replace(shortcut);
 });
 
-ipcMain.handle("settings:set-break-safe-apps", (event, apps) => {
+handleFromWindow("settings:set-break-safe-apps", (event, apps) => {
   // Same shape as settings:set-shortcut: setBreakSafeApps validates and
   // throws on anything malformed, so a bad renderer-side edit can't corrupt
   // the deny-by-default allow-list breakSafety.js enforces.
@@ -1519,58 +1513,58 @@ ipcMain.handle("settings:set-break-safe-apps", (event, apps) => {
   return settings;
 });
 
-ipcMain.handle("app:get-setup-progress", () => lastSetupProgress);
-ipcMain.handle("app:retry-model-download", () => {
+handleFromWindow("app:get-setup-progress", () => lastSetupProgress);
+handleFromWindow("app:retry-model-download", () => {
   retryModelDownload();
 });
 
-ipcMain.handle("settings:set-term-corrections", (event, entries) => {
+handleFromWindow("settings:set-term-corrections", (event, entries) => {
   // #321: setTermCorrections validates and throws on anything malformed, the
   // same shape as settings:set-break-safe-apps, so a bad renderer edit can't
   // write a corrupt table that cleanup() would then choke on.
   return settingsStore.setTermCorrections(entries);
 });
 
-ipcMain.handle("settings:reset-break-safe-apps", () => {
+handleFromWindow("settings:reset-break-safe-apps", () => {
   const settings = settingsStore.setBreakSafeApps([...DEFAULT_BREAK_SAFE_BUNDLE_IDS]);
   setBreakSafeApplications(settings.breakSafeApps);
   return settings;
 });
 
-ipcMain.handle("settings:set-copy-transcript", (event, enabled) => {
+handleFromWindow("settings:set-copy-transcript", (event, enabled) => {
   // #255: validated in the store, same as the other setters.
   return settingsStore.setCopyTranscriptToClipboard(enabled);
 });
 
-ipcMain.handle("settings:set-idle-unload-minutes", (event, minutes) => {
+handleFromWindow("settings:set-idle-unload-minutes", (event, minutes) => {
   // #257: the store validates; the unloader re-arms with the new timeout.
   const settings = settingsStore.setIdleUnloadMinutes(minutes);
   if (idleUnloader) idleUnloader.setIdleMs(settings.idleUnloadMinutes * 60_000);
   return settings;
 });
 
-ipcMain.handle("settings:set-pause-media", (event, enabled) => {
+handleFromWindow("settings:set-pause-media", (event, enabled) => {
   // #265: validated in the store, same as the other toggles.
   return settingsStore.setPauseMediaWhileRecording(enabled);
 });
 
-ipcMain.handle("settings:set-count-failed-presses", (event, enabled) => {
+handleFromWindow("settings:set-count-failed-presses", (event, enabled) => {
   return settingsStore.setCountFailedPresses(enabled);
 });
 
-ipcMain.handle("settings:set-sound-cues", (event, enabled) => {
+handleFromWindow("settings:set-sound-cues", (event, enabled) => {
   // #256: validated in the store, same as the other toggles.
   return settingsStore.setSoundCues(enabled);
 });
 
-ipcMain.handle("settings:set-detect-calls", (event, enabled) => {
+handleFromWindow("settings:set-detect-calls", (event, enabled) => {
   const settings = settingsStore.setDetectCalls(enabled);
   callHelper.setDetecting(settings.detectCalls);
   if (!settings.detectCalls) callCoordinator.detectionDisabled();
   return settings;
 });
 
-ipcMain.handle("settings:set-overlay-position", (event, position) => {
+handleFromWindow("settings:set-overlay-position", (event, position) => {
   // #256: the store validates against OVERLAY_POSITIONS.
   const settings = settingsStore.setOverlayPosition(position);
   // Move it now if it happens to be on screen, so the choice is visible
@@ -1579,20 +1573,20 @@ ipcMain.handle("settings:set-overlay-position", (event, position) => {
   return settings;
 });
 
-ipcMain.handle("settings:set-input-language", (event, language) => {
+handleFromWindow("settings:set-input-language", (event, language) => {
   // #252: the store validates against the supported code list.
   return settingsStore.setInputLanguage(language);
 });
 
 // OPEN-6: the five models described for this Mac and the current dictation
 // language, with the recommended one marked, plus the one in use.
-ipcMain.handle("models:catalog", async () => {
+handleFromWindow("models:catalog", async () => {
   const settings = settingsStore.get();
   const advice = await adviseModels(settings.inputLanguage, { systemVersion: process.getSystemVersion() });
   return { ...advice, selectedId: settings.transcriptionModel };
 });
 
-ipcMain.handle("settings:set-transcription-model", (event, id) => {
+handleFromWindow("settings:set-transcription-model", (event, id) => {
   const settings = settingsStore.setTranscriptionModel(id);
   // The helper loads one model per process, so this restarts it; the first
   // dictation on a model not yet downloaded waits for the download.
@@ -1600,30 +1594,30 @@ ipcMain.handle("settings:set-transcription-model", (event, id) => {
   return settings;
 });
 
-ipcMain.handle("settings:set-microphone-device", (event, deviceId) => {
+handleFromWindow("settings:set-microphone-device", (event, deviceId) => {
   // #137: the store validates; pushMicrophoneDevice (subscribed to
   // settingsStore.onChange in createCaptureWindow) picks the change up and
   // tells the capture window.
   return settingsStore.setMicrophoneDeviceId(deviceId);
 });
 
-ipcMain.handle("settings:set-history-retention-days", (event, days) => {
+handleFromWindow("settings:set-history-retention-days", (event, days) => {
   // #264: the store validates; recordingHistoryStore reads this fresh on
   // its next write or read, no extra wiring needed here.
   return settingsStore.setHistoryRetentionDays(days);
 });
 
-ipcMain.handle("settings:set-history-max-entries", (event, count) => {
+handleFromWindow("settings:set-history-max-entries", (event, count) => {
   return settingsStore.setHistoryMaxEntries(count);
 });
 
 // #259: clears the hook when passed null; picking a new script goes through
 // settings:pick-post-process-script instead, which sets it in one round trip.
-ipcMain.handle("settings:set-post-process-script", (event, scriptPath) => {
+handleFromWindow("settings:set-post-process-script", (event, scriptPath) => {
   return settingsStore.setPostProcessScriptPath(scriptPath);
 });
 
-ipcMain.handle("settings:pick-post-process-script", async () => {
+handleFromWindow("settings:pick-post-process-script", async () => {
   if (!win) return null;
   const result = await dialog.showOpenDialog(win, {
     properties: ["openFile"],
@@ -1636,11 +1630,11 @@ ipcMain.handle("settings:pick-post-process-script", async () => {
 // #253: drop-a-file transcription. addFiles is idempotent-safe to call with
 // whatever the renderer resolved from a drop or the file picker below - a
 // non-string/empty entry is silently skipped by the queue, not an error.
-ipcMain.handle("file-transcription:add", (event, filePaths) => {
+handleFromWindow("file-transcription:add", (event, filePaths) => {
   return fileTranscriptionQueue.addFiles(Array.isArray(filePaths) ? filePaths : []);
 });
 
-ipcMain.handle("file-transcription:choose-files", async () => {
+handleFromWindow("file-transcription:choose-files", async () => {
   if (!win) return [];
   const result = await dialog.showOpenDialog(win, {
     properties: ["openFile", "multiSelections"],
@@ -1653,12 +1647,12 @@ ipcMain.handle("file-transcription:choose-files", async () => {
   return fileTranscriptionQueue.addFiles(result.filePaths);
 });
 
-ipcMain.handle("file-transcription:get-queue", () => fileTranscriptionQueue.getJobs());
-ipcMain.handle("file-transcription:retry", (event, id) => fileTranscriptionQueue.retry(id));
-ipcMain.handle("file-transcription:remove", (event, id) => fileTranscriptionQueue.remove(id));
-ipcMain.handle("file-transcription:clear-finished", () => fileTranscriptionQueue.clearFinished());
+handleFromWindow("file-transcription:get-queue", () => fileTranscriptionQueue.getJobs());
+handleFromWindow("file-transcription:retry", (event, id) => fileTranscriptionQueue.retry(id));
+handleFromWindow("file-transcription:remove", (event, id) => fileTranscriptionQueue.remove(id));
+handleFromWindow("file-transcription:clear-finished", () => fileTranscriptionQueue.clearFinished());
 
-ipcMain.handle("file-transcription:copy", (event, id) => {
+handleFromWindow("file-transcription:copy", (event, id) => {
   const job = fileTranscriptionQueue.getJobs().find((candidate) => candidate.id === id);
   if (!job || typeof job.text !== "string") return { ok: false, reason: "no transcript to copy" };
   clipboard.writeText(job.text);
@@ -1668,7 +1662,7 @@ ipcMain.handle("file-transcription:copy", (event, id) => {
 // #253: "save alongside the file" - same directory, same name, .txt
 // extension. An explicit user action (they clicked Save), so a repeat
 // click overwriting its own earlier save is expected, not guarded against.
-ipcMain.handle("file-transcription:save", (event, id) => {
+handleFromWindow("file-transcription:save", (event, id) => {
   const job = fileTranscriptionQueue.getJobs().find((candidate) => candidate.id === id);
   if (!job || typeof job.text !== "string") return { ok: false, reason: "no transcript to save" };
   const outPath = path.join(path.dirname(job.path), `${path.basename(job.path, path.extname(job.path))}.txt`);
@@ -1684,7 +1678,7 @@ ipcMain.handle("file-transcription:save", (event, id) => {
 // hand. Returns { bundleId, name } for the renderer to add, or null if the
 // dialog was cancelled; a bundle with no readable identifier rejects.
 const bundleIdReader = createBundleIdReader();
-ipcMain.handle("settings:pick-break-safe-app", async () => {
+handleFromWindow("settings:pick-break-safe-app", async () => {
   if (!win) return null;
   const result = await dialog.showOpenDialog(win, {
     defaultPath: "/Applications",
@@ -1701,20 +1695,20 @@ ipcMain.handle("settings:pick-break-safe-app", async () => {
 // error) without a second call. A failed scan (bad path, not a git repo)
 // rejects the promise and leaves both the persisted path and the previous
 // cache as they were - see vocabularyCache.js.
-ipcMain.handle("settings:set-vocabulary-path", async (event, projectPath) => {
+handleFromWindow("settings:set-vocabulary-path", async (event, projectPath) => {
   const settings = settingsStore.setVocabularyProjectPath(projectPath);
   await vocabulary.rescan(settings.vocabularyProjectPath);
   return { settings, status: vocabulary.getStatus() };
 });
 
-ipcMain.handle("vocabulary:rescan", async () => {
+handleFromWindow("vocabulary:rescan", async () => {
   await vocabulary.rescan(settingsStore.get().vocabularyProjectPath);
   return vocabulary.getStatus();
 });
 
-ipcMain.handle("vocabulary:get-status", () => vocabulary.getStatus());
+handleFromWindow("vocabulary:get-status", () => vocabulary.getStatus());
 
-ipcMain.handle("vocabulary:choose-folder", async () => {
+handleFromWindow("vocabulary:choose-folder", async () => {
   if (!win) return null;
   const result = await dialog.showOpenDialog(win, { properties: ["openDirectory"] });
   if (result.canceled || result.filePaths.length === 0) return null;
@@ -1725,42 +1719,42 @@ ipcMain.handle("vocabulary:choose-folder", async () => {
 // recordingHistoryStore.js. The renderer gets the initial snapshot via
 // get(), then live updates via the "recording-history:changed" push
 // (wired in the startup block above, next to where the store is created).
-ipcMain.handle("recording-history:get", () => (recordingHistoryStore ? recordingHistoryStore.list() : []));
+handleFromWindow("recording-history:get", () => (recordingHistoryStore ? recordingHistoryStore.list() : []));
 
-ipcMain.handle("recording-history:remove", (event, id) => {
+handleFromWindow("recording-history:remove", (event, id) => {
   if (!recordingHistoryStore) return [];
   return recordingHistoryStore.remove(id);
 });
 
-ipcMain.handle("recording-history:clear", () => {
+handleFromWindow("recording-history:clear", () => {
   if (!recordingHistoryStore) return [];
   return recordingHistoryStore.clear();
 });
 
 // Calls page: the store pushes "calls:changed" with every change; handlers
 // return the fresh list so the page never waits for the push.
-ipcMain.handle("calls:get", () => (callStore ? callViews() : []));
+handleFromWindow("calls:get", () => (callStore ? callViews() : []));
 
-ipcMain.handle("calls:rename-speaker", (event, id, speaker, name) => {
+handleFromWindow("calls:rename-speaker", (event, id, speaker, name) => {
   callStore?.renameSpeaker(id, speaker, name);
   return callStore ? callViews() : [];
 });
 
-ipcMain.handle("calls:remove", (event, id) => {
+handleFromWindow("calls:remove", (event, id) => {
   callStore?.remove(id);
   return callStore ? callViews() : [];
 });
 
-ipcMain.handle("calls:retry", (event, id) => Boolean(callPipeline?.retry(id)));
+handleFromWindow("calls:retry", (event, id) => Boolean(callPipeline?.retry(id)));
 
-ipcMain.handle("calls:copy", (event, id) => {
+handleFromWindow("calls:copy", (event, id) => {
   const call = callStore?.get(id);
   if (!call?.turns) return false;
   clipboard.writeText(markdownOf(viewOf(call)));
   return true;
 });
 
-ipcMain.handle("calls:export", async (event, id) => {
+handleFromWindow("calls:export", async (event, id) => {
   const call = callStore?.get(id);
   if (!call?.turns || !win) return { ok: false };
   const stamp = new Date(call.startedAt).toISOString().slice(0, 16).replace(/[T:]/g, "-");
@@ -1774,9 +1768,9 @@ ipcMain.handle("calls:export", async (event, id) => {
 });
 
 const appNameLookup = createAppNameLookup();
-ipcMain.handle("recording-history:app-names", (event, bundleIds) => appNameLookup.lookup(bundleIds));
+handleFromWindow("recording-history:app-names", (event, bundleIds) => appNameLookup.lookup(bundleIds));
 
-ipcMain.handle("recording-history:copy", (event, text) => {
+handleFromWindow("recording-history:copy", (event, text) => {
   if (typeof text !== "string" || !text) return false;
   clipboard.writeText(text);
   return true;
