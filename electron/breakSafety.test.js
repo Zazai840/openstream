@@ -43,3 +43,9 @@ test("setBreakSafeApplications dedupes", () => {
   setBreakSafeApplications(["com.apple.Terminal", "com.apple.Terminal"]);
   assert.deepEqual(getBreakSafeApplications(), ["com.apple.Terminal"]);
 });
+
+test("IDE hosts are not break-safe by default: their terminal and chat panels share the bundle id (OPEN-111 B)", () => {
+  for (const bundleId of ["com.microsoft.VSCode", "dev.zed.Zed"]) {
+    assert.equal(isBreakSafeApplication(bundleId), false, bundleId);
+  }
+});

@@ -769,6 +769,18 @@ test("#259: a post-process hook's output is what gets delivered", async () => {
   assert.ok(harness.diagnostics.some(([name, value]) => name === "postProcess.applied" && value === true));
 });
 
+test("#259: a hook's line breaks are dropped where breaks are unsafe, kept where they are safe (OPEN-111 B)", async () => {
+  const hook = { run: async () => "one\n\ntwo\nthree" };
+  const terminal = await deliveredText({ transcript: "hello world", bundleId: "com.apple.Terminal", postProcess: hook });
+  assert.deepEqual(terminal.delivered, ["one two three"]);
+
+  const oneLine = await deliveredText({ transcript: "hello world", bundleId: "com.apple.TextEdit", isOneLineField: true, postProcess: hook });
+  assert.deepEqual(oneLine.delivered, ["one two three"]);
+
+  const textEdit = await deliveredText({ transcript: "hello world", bundleId: "com.apple.TextEdit", postProcess: hook });
+  assert.deepEqual(textEdit.delivered, ["one\n\ntwo\nthree"]);
+});
+
 test("#259: a hook that throws falls back to the un-hooked text, delivery still proceeds", async () => {
   const harness = createIntake({
     transcript: "hello world",

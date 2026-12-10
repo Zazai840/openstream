@@ -9,11 +9,13 @@
 // here: terminals, chat apps (Slack, Messages, Discord), and browsers - a
 // newline in those can submit something half-finished, which is the whole
 // point of the allow-list.
+// VS Code and Zed are deliberately absent too: the list is keyed by app, and
+// their built-in terminal and chat panels share the editor's bundle id (and
+// its AX text-area role), so a break can't be told apart there.
 const DEFAULT_BREAK_SAFE_BUNDLE_IDS = [
   "com.apple.TextEdit",
   "com.apple.Notes",
   "md.obsidian",
-  "com.microsoft.VSCode",
   "net.shinyfrog.bear",
   "pro.writer.mac",
   "com.ulyssesapp.mac",
@@ -22,7 +24,6 @@ const DEFAULT_BREAK_SAFE_BUNDLE_IDS = [
   "com.microsoft.Word",
   "com.apple.dt.Xcode",
   "com.sublimetext.4",
-  "dev.zed.Zed",
   "notion.id",
 ];
 
@@ -33,7 +34,6 @@ const DEFAULT_BREAK_SAFE_APP_NAMES = {
   "com.apple.TextEdit": "TextEdit",
   "com.apple.Notes": "Notes",
   "md.obsidian": "Obsidian",
-  "com.microsoft.VSCode": "Visual Studio Code",
   "net.shinyfrog.bear": "Bear",
   "pro.writer.mac": "iA Writer",
   "com.ulyssesapp.mac": "Ulysses",
@@ -42,7 +42,6 @@ const DEFAULT_BREAK_SAFE_APP_NAMES = {
   "com.microsoft.Word": "Microsoft Word",
   "com.apple.dt.Xcode": "Xcode",
   "com.sublimetext.4": "Sublime Text",
-  "dev.zed.Zed": "Zed",
   "notion.id": "Notion",
 };
 
