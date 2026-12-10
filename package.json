@@ -55,6 +55,13 @@
       "buildResources": "assets"
     },
     "electronLanguages": ["en", "en_gb"],
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true
+    },
     "files": [
       "electron/**/*",
       "dist/**/*",
@@ -69,7 +76,9 @@
       "icon": "assets/icon.icns",
       "target": [{ "target": "dmg", "arch": ["arm64"] }],
       "identity": null,
-      "hardenedRuntime": false,
+      "hardenedRuntime": true,
+      "entitlements": "assets/entitlements.mac.plist",
+      "entitlementsInherit": "assets/entitlements.mac.plist",
       "extendInfo": { "LSUIElement": true },
       "gatekeeperAssess": false
     },

@@ -172,6 +172,25 @@ test("sign-app.sh signs nested code before the bundle that contains it", () => {
   }
 });
 
+// Intent: K of the release audit - the hardened runtime is what makes macOS ignore
+// DYLD_* injection and debugger attach, so every signature must carry it and the
+// entitlements the helpers need (JIT for V8, microphone, Electron's own libraries).
+test("sign-app.sh signs every binary with the hardened runtime and the entitlements file", () => {
+  const s = runSign();
+  try {
+    s.run();
+    const signed = s.readLog().filter((l) => l.startsWith("codesign --force"));
+    assert.ok(signed.length >= 3);
+    for (const l of signed) {
+      assert.match(l, /--options runtime/);
+      const file = l.match(/--entitlements (.+?\.plist)/)?.[1];
+      assert.ok(file && fs.existsSync(file), `entitlements file exists: ${l}`);
+    }
+  } finally {
+    s.cleanup();
+  }
+});
+
 test("sign-app.sh fails, rather than leaving an unsigned app, when the keychain cannot be created", () => {
   const s = runSign({ failCreate: true });
   try {

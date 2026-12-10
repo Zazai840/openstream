@@ -17,6 +17,11 @@
 # Accessibility, Input Monitoring and Microphone grants without asking. The
 # login keychain would carry about the same risk, so this is accepted.
 #
+# Every binary is signed with the hardened runtime and assets/entitlements.mac.plist,
+# which makes macOS ignore DYLD_* injection and debugger attach. Library
+# validation is off in the plist because a self-signed build has no team ID, so
+# Electron's own frameworks would otherwise be refused.
+#
 # Usage: sign-app.sh path/to/OpenStream.app
 # Env:   OPENSTREAM_SIGNING_DIR  where the keychain lives
 #        (default ~/Library/Application Support/OpenStream/signing)
@@ -31,6 +36,7 @@ fi
 SIGNING_DIR="${OPENSTREAM_SIGNING_DIR:-$HOME/Library/Application Support/OpenStream/signing}"
 KEYCHAIN="$SIGNING_DIR/openstream-signing.keychain-db"
 CERT_NAME="OpenStream Local Signing"
+ENTITLEMENTS="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/assets/entitlements.mac.plist"
 # The system openssl on purpose: a Homebrew OpenSSL 3 first on PATH writes
 # PKCS12 files with newer encryption that `security import` rejects as a wrong
 # password.
@@ -115,7 +121,8 @@ fi
 security list-keychains -d user -s "${ORIGINAL_KEYCHAINS[@]}" "$KEYCHAIN" >/dev/null
 
 sign() {
-  codesign --force --sign "$HASH" --keychain "$KEYCHAIN" --timestamp=none "$@"
+  codesign --force --sign "$HASH" --keychain "$KEYCHAIN" --timestamp=none \
+    --options runtime --entitlements "$ENTITLEMENTS" "$@"
 }
 
 echo "==> signing $(basename "$APP")"
