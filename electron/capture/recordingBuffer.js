@@ -1,13 +1,12 @@
 // Pure recording state for the hidden capture renderer, kept free of the DOM
-// and Web Audio so node:test can run it. The microphone stays open between
-// dictations, so frames from just before the key press are still available:
-// start() prepends the last LEAD_IN_MS of them, and a stop keeps collecting
-// for TAIL_MS because the final syllable is still in transit when the key is
+// and Web Audio so node:test can run it. The microphone is open only while a
+// dictation is in progress, so nothing exists from before the key press:
+// frames are kept from start() onward, and a stop keeps collecting for
+// TAIL_MS because the final syllable is still in transit when the key is
 // released (Chromium delivers audio in blocks, and the speaker is still
 // finishing the word).
 (function (root) {
   const SAMPLE_RATE = 16000;
-  const LEAD_IN_MS = 300;
   const TAIL_MS = 200;
   const BITS_PER_SAMPLE = 16;
   const CHANNELS = 1;
@@ -20,44 +19,23 @@
     return chunks.reduce((sum, chunk) => sum + chunk.length, 0);
   }
 
-  function createRecordingBuffer({ sampleRate = SAMPLE_RATE, leadInMs = LEAD_IN_MS, tailMs = TAIL_MS } = {}) {
-    const leadInSamples = msToSamples(leadInMs, sampleRate);
+  function createRecordingBuffer({ sampleRate = SAMPLE_RATE, tailMs = TAIL_MS } = {}) {
     const tailSamples = msToSamples(tailMs, sampleRate);
 
-    // "idle" keeps a rolling lead-in, "recording" is between press and
-    // release, "tail" is between release and the last tail sample arriving.
+    // "idle" ignores audio, "recording" is between press and release, "tail"
+    // is between release and the last tail sample arriving.
     let state = "idle";
-    let rolling = [];
-    let rollingLength = 0;
     let recorded = [];
     let tailRemaining = 0;
 
     function push(samples) {
-      if (state === "idle") {
-        rolling.push(samples);
-        rollingLength += samples.length;
-        // Drop whole chunks that lie entirely before the lead-in window;
-        // start() slices the partial one.
-        while (rolling.length > 1 && rollingLength - rolling[0].length >= leadInSamples) {
-          rollingLength -= rolling.shift().length;
-        }
-        return;
-      }
+      if (state === "idle") return;
       recorded.push(samples);
       if (state === "tail") tailRemaining -= samples.length;
     }
 
     function start() {
-      const lead = [];
-      let needed = leadInSamples;
-      for (let index = rolling.length - 1; index >= 0 && needed > 0; index--) {
-        const chunk = rolling[index];
-        lead.unshift(chunk.length > needed ? chunk.slice(chunk.length - needed) : chunk);
-        needed -= chunk.length;
-      }
-      rolling = [];
-      rollingLength = 0;
-      recorded = lead;
+      recorded = [];
       tailRemaining = 0;
       state = "recording";
     }
@@ -143,7 +121,7 @@
     return wav;
   }
 
-  const api = { SAMPLE_RATE, LEAD_IN_MS, TAIL_MS, createRecordingBuffer, encodeWav };
+  const api = { SAMPLE_RATE, TAIL_MS, createRecordingBuffer, encodeWav };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.recordingBuffer = api;
 })(typeof window !== "undefined" ? window : globalThis);
