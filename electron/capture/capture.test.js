@@ -1,5 +1,7 @@
-// Intent: the user's report "there is currently no transcription taking place" -
-// the microphone stream stayed bound to headphones that had disconnected.
+// Intent: the captain's words "I only want it to use my microphone once the
+// hotkey is pressed down" (the microphone is open only while a dictation is in
+// progress), and the earlier report "there is currently no transcription taking
+// place" (a stream stayed bound to headphones that had disconnected).
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -15,7 +17,7 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 // Runs the real capture.js against a fake microphone. Every audio frame
 // carries the number of the device it came from.
 async function launch() {
-  const world = { default: HEADSET, pendingOpens: [], streams: [], nodes: [], recordings: [], errors: 0 };
+  const world = { default: HEADSET, pendingOpens: [], streams: [], nodes: [], recordings: [], errors: 0, live: 0, ready: 0 };
   const handlers = {};
   const on = (name) => (callback) => (handlers[name] = callback);
   let onDeviceChange = () => {};
@@ -38,7 +40,8 @@ async function launch() {
         onStop: on("stop"),
         onCancel: on("cancel"),
         onSetDevice: on("setDevice"),
-        sendReady() {},
+        sendReady: () => world.ready++,
+        sendMicLive: () => world.live++,
         sendSoundLevel() {},
         sendRecording: (wav) => world.recordings.push(new Int16Array(wav, 44)),
         sendError: () => world.errors++,
@@ -81,8 +84,6 @@ async function launch() {
   }
 
   let held = false;
-  // The key can be held with nothing recording: a press that reported an error.
-  let recording = false;
   const events = {
     unplug() {
       if (world.default !== HEADSET) return;
@@ -108,14 +109,11 @@ async function launch() {
     press() {
       if (held) return;
       held = true;
-      const errorsBefore = world.errors;
       handlers.start();
-      recording = world.errors === errorsBefore;
-      hear();
     },
     release() {
       if (!held) return;
-      held = recording = false;
+      held = false;
       handlers.stop();
       hear();
       hear();
@@ -123,9 +121,15 @@ async function launch() {
       tailTimer = null;
       fallback?.();
     },
+    // A release that waits for nothing: the tail's fallback timer never fires.
+    releaseWithoutTimer() {
+      if (!held) return;
+      held = false;
+      handlers.stop();
+    },
     cancel() {
       if (!held) return;
-      held = recording = false;
+      held = false;
       handlers.cancel();
     },
   };
@@ -138,55 +142,135 @@ async function launch() {
 
   handlers.setDevice(null);
   await settle();
-  await run("open");
 
-  // One whole dictation, once every outstanding open has succeeded. Returns the
+  // Lets every outstanding open finish and the tail run out.
+  async function drain() {
+    while (world.pendingOpens.length) await run("open");
+    for (let round = 0; round < 3; round++) {
+      hear();
+      await settle();
+    }
+    const fallback = tailTimer;
+    tailTimer = null;
+    fallback?.();
+    await settle();
+  }
+
+  // One whole dictation from whatever state the events left. Returns the
   // device of the newest audio in the recording, or null if nothing was heard.
   async function dictate() {
     await run("release");
-    while (world.pendingOpens.length) await run("open");
-    for (const name of ["press", "release"]) await run(name);
+    await drain();
+    world.recordings.length = 0;
+    await run("press");
+    await drain();
+    await run("release");
+    await drain();
     const samples = world.recordings.at(-1) ?? [];
     return samples.length ? Math.round((samples.at(-1) / 0x7fff) * 10) : null;
   }
 
   const liveStreams = () => world.streams.filter(({ track }) => !track.stopped).length;
-  const closedStreams = () => world.streams.length - liveStreams();
-  return { world, run, dictate, liveStreams, closedStreams, recording: () => recording };
+  return { world, run, dictate, drain, liveStreams };
 }
 
-test("after the headphones disconnect, the next press records the built-in microphone", async () => {
+test("idle, the microphone is never opened, and the hotkey can arm anyway", async () => {
+  const capture = await launch();
+  await capture.drain();
+  assert.equal(capture.world.streams.length, 0);
+  assert.equal(capture.world.pendingOpens.length, 0);
+  assert.equal(capture.world.ready, 1);
+});
+
+test("a device change or unplug with no key held opens nothing", async () => {
   const capture = await launch();
   await capture.run("unplug");
-  while (capture.world.pendingOpens.length) await capture.run("open");
-  capture.world.recordings.length = 0;
+  await capture.run("plug");
+  await capture.run("end");
+  assert.equal(capture.world.pendingOpens.length, 0);
+  assert.equal(capture.world.streams.length, 0);
+});
+
+test("a press opens the microphone, records from its first frame, and closes it after the tail", async () => {
+  const capture = await launch();
   await capture.run("press");
+  assert.equal(capture.world.pendingOpens.length, 1);
+  assert.equal(capture.world.live, 0, "not live before any audio arrives");
+  await capture.run("open");
+  assert.equal(capture.world.live, 1, "live on the first frame");
+  assert.equal(capture.liveStreams(), 1);
   await capture.run("release");
+  await capture.drain();
   const [samples] = capture.world.recordings;
-  // More than the 300 ms lead-in, all of it from the microphone that is left.
-  assert.ok(samples.length > 4800, `${samples.length} samples`);
+  // Nothing from before the press: the first 100 ms block, then a 200 ms tail.
+  assert.equal(samples.length, 1600 + 3200);
+  assert.equal(capture.liveStreams(), 0);
+});
+
+test("releasing before any sound arrives ends at once with an empty recording, and the late-opening microphone is closed", async () => {
+  const capture = await launch();
+  await capture.run("press");
+  await capture.run("releaseWithoutTimer");
+  assert.equal(capture.world.recordings.length, 1);
+  assert.equal(capture.world.recordings[0].length, 0);
+  await capture.run("open");
+  await capture.drain();
+  assert.equal(capture.world.live, 0, "no start sound for a press already released");
+  assert.equal(capture.world.recordings.length, 1);
+  assert.equal(capture.liveStreams(), 0);
+});
+
+test("cancel closes the microphone and delivers nothing", async () => {
+  const capture = await launch();
+  await capture.run("press");
+  await capture.run("open");
+  await capture.run("cancel");
+  await capture.drain();
+  assert.equal(capture.liveStreams(), 0);
+  assert.equal(capture.world.recordings.length, 0);
+});
+
+test("a microphone that fails to open reports an error and leaves nothing open", async () => {
+  const capture = await launch();
+  await capture.run("press");
+  await capture.run("fail");
+  await capture.drain();
+  assert.equal(capture.world.errors, 1);
+  assert.equal(capture.liveStreams(), 0);
+  assert.equal(capture.world.recordings.length, 0);
+});
+
+test("headphones disconnecting mid-recording reopens the microphone that is left and keeps recording", async () => {
+  const capture = await launch();
+  await capture.run("press");
+  await capture.run("open");
+  await capture.run("unplug");
+  await capture.drain();
+  assert.equal(capture.liveStreams(), 1);
+  await capture.run("release");
+  await capture.drain();
+  const [samples] = capture.world.recordings;
   assert.equal(Math.round((samples.at(-1) / 0x7fff) * 10), BUILT_IN);
+  assert.equal(capture.liveStreams(), 0);
 });
 
 // Every order of these events up to this length, run on the real capture.js.
 const EVENTS = ["unplug", "plug", "end", "open", "fail", "press", "release", "cancel"];
 const LENGTH = Number(process.env.CAPTURE_ORDER_LENGTH ?? 4);
 
-test("in every order of events, one microphone is open, none closes mid-recording, and dictation reaches it", async () => {
+test("in every order of events, at most one microphone is open, none stays open once idle, and dictation reaches the current one", async () => {
   for (let index = 0; index < EVENTS.length ** LENGTH; index++) {
     const order = Array.from({ length: LENGTH }, (_, place) => EVENTS[Math.floor(index / EVENTS.length ** place) % EVENTS.length]);
     const capture = await launch();
     for (const name of order) {
-      const recording = capture.recording();
-      const closed = capture.closedStreams();
       await capture.run(name);
-      if (recording && capture.recording()) assert.equal(capture.closedStreams(), closed, `closed mid-recording after ${order}`);
       assert.ok(capture.liveStreams() <= 1, `two microphones open after ${order}`);
     }
-    // A failed open may cost one press, which reports it and tries again.
+    // A failed open costs that press its recording, with an error reported.
     const errorsBefore = capture.world.errors;
     let heard = await capture.dictate();
     if (capture.world.errors > errorsBefore) heard = await capture.dictate();
     assert.equal(heard, capture.world.default, `wrong or no microphone after ${order}`);
+    assert.equal(capture.liveStreams(), 0, `microphone left open after ${order}`);
   }
 });

@@ -556,10 +556,10 @@ function createApplicationMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
-// #137: capture.js waits for this before it opens the microphone at all -
-// see its onSetDevice comment. Pushed once right after load (the renderer's
-// deterministic start signal), then again on every settings change so a
-// device picked mid-session takes effect without an app restart.
+// #137: the device capture.js opens on the next press - see its onSetDevice
+// comment. Pushed once right after load (the renderer's deterministic start
+// signal), then again on every settings change so a device picked mid-session
+// takes effect without an app restart.
 function pushMicrophoneDevice() {
   if (!captureWin || captureWin.isDestroyed()) return;
   captureWin.webContents.send("set-device", settingsStore ? settingsStore.get().microphoneDeviceId : null);
@@ -978,7 +978,6 @@ const pushToTalkCoordinator = createPushToTalkCoordinator({
     if (settingsStore && settingsStore.get().pauseMediaWhileRecording) {
       void mediaPause.pauseForRecording();
     }
-    if (soundCuesEnabled()) soundCues.recordingStarted();
     console.log("[dictation] recording - release the hotkey to stop, Escape to cancel");
   },
   stopCapture(timing) {
@@ -1233,6 +1232,14 @@ ipcMain.on("capture-ready", (event) => {
   maybeStartHotkey();
 });
 
+// The start sound waits for the microphone to deliver its first frame, so it
+// marks the moment speech is actually being recorded. A cancel before then
+// has already dropped the press.
+ipcMain.on("mic-live", (event) => {
+  if (!isCaptureSender(event)) return;
+  if (recordingPresses.has(currentPressId) && soundCuesEnabled()) soundCues.recordingStarted();
+});
+
 ipcMain.on("recording-complete", (event, arrayBuffer, timing) => {
   if (!isCaptureSender(event)) return;
   void handleCompletedRecording(Buffer.from(arrayBuffer), timing);
@@ -1301,13 +1308,13 @@ ipcMain.on("dismiss-held-result", (event) => {
   heldResultController.dismiss();
 });
 
-ipcMain.on("recording-error", (event, message, duringPress) => {
+ipcMain.on("recording-error", (event, message) => {
   if (!isCaptureSender(event)) return;
   console.error("[dictation] capture failed:", message);
-  // The microphone can also fail with no key held (startup, a device
-  // switch), which is not a press.
+  // The microphone opens only for a press, so every capture error belongs to
+  // the current one.
   const press = recordingPresses.get(currentPressId);
-  if (duringPress === true && press) failureCounter.count("mic-error", press);
+  if (press) failureCounter.count("mic-error", press);
   setUserVisibleState("idle");
 });
 

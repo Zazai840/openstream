@@ -3,7 +3,7 @@
 // transcription helper, and reports word errors and timing.
 //
 //   node scripts/transcription-eval/run.js capture --out DIR [--capture-dir DIR] [--helper PATH] [--set short|long|all]
-//                                              [--lead-in-ms N] [--ready-offset-ms N] [--clips-dir DIR]
+//                                              [--clips-dir DIR]
 //   node scripts/transcription-eval/run.js helper  --out DIR [--helper PATH]
 //   node scripts/transcription-eval/run.js tail    --out DIR
 //
@@ -125,6 +125,17 @@ function paddedFile(clipFile, name) {
   return padded;
 }
 
+// The stand-in microphone starts playing when capture.js opens the stream,
+// which is at the press, so a press at file time T is the file with its first
+// T ms cut off, pressed straight away.
+function fileFromPress(clipFile, name, pressAtFileMs) {
+  const padded = paddedFile(clipFile, name);
+  const trimmed = path.join(outDir, `${name}-from-press.wav`);
+  const result = spawnSync("sox", [padded, trimmed, "trim", String(pressAtFileMs / 1000)]);
+  if (result.status !== 0) throw new Error(`sox failed: ${result.stderr}`);
+  return trimmed;
+}
+
 function runCapture({ fakeAudio, pressAtMs, releaseAtMs, name, second }) {
   const outWav = path.join(outDir, `${name}-capture.wav`);
   const outJson = path.join(outDir, `${name}-capture.json`);
@@ -156,25 +167,6 @@ async function captureMode() {
   const firstBoostedMs = await warmBoost(helper, terms);
   console.log(`first boosted request ${firstBoostedMs} ms`);
 
-  // The fake microphone starts playing when the stream opens, a little
-  // before capture.js reports ready. Press a known time after ready on a
-  // calibration clip, find where that landed in the file, and shift every
-  // later press by the difference. The lead-in is subtracted because the
-  // recording starts that long before the press. `--ready-offset-ms` reuses
-  // an earlier calibration: the contour match cannot find a recording that
-  // call processing has reshaped.
-  const leadInMs = Number(argument("lead-in-ms", "300"));
-  let readyToFileMs = argument("ready-offset-ms", null);
-  if (readyToFileMs === null) {
-    const calibrationClip = path.join(CLIPS_DIR, `${manifest.clips.find((clip) => clip.kind === "short").id}.wav`);
-    const calibrationFile = paddedFile(calibrationClip, "calibration");
-    const calibration = runCapture({ fakeAudio: calibrationFile, pressAtMs: 1000, releaseAtMs: 1800, name: "calibration" });
-    const located = locateRecording(readWav(calibration.outWav), readWav(calibrationFile));
-    readyToFileMs = located.startMs + leadInMs - calibration.pressedAtMs;
-  }
-  readyToFileMs = Number(readyToFileMs);
-  console.log(`file time = ready time + ${readyToFileMs} ms`);
-
   const rows = [];
   for (const clip of clips) {
     const clipFile = path.join(CLIPS_DIR, `${clip.id}.wav`);
@@ -182,15 +174,11 @@ async function captureMode() {
     const speechStart = SILENCE_MS + span.startMs;
     const speechEnd = SILENCE_MS + span.endMs;
     const [pressAt, releaseAt] = clip.kind === "short" ? [speechStart + 120, speechEnd - 120] : [speechStart - 500, speechEnd + 300];
-    const fakeAudio = paddedFile(clipFile, clip.id);
-    const capture = runCapture({
-      fakeAudio,
-      pressAtMs: pressAt - readyToFileMs,
-      releaseAtMs: releaseAt - readyToFileMs,
-      name: clip.id,
-    });
+    const fakeAudio = fileFromPress(clipFile, clip.id, pressAt);
+    const capture = runCapture({ fakeAudio, pressAtMs: 0, releaseAtMs: releaseAt - pressAt, name: clip.id });
     const recorded = fs.readFileSync(capture.outWav);
-    const place = locateRecording(readWav(capture.outWav), readWav(fakeAudio));
+    const found = locateRecording(readWav(capture.outWav), readWav(fakeAudio));
+    const place = { startMs: found.startMs + pressAt, endMs: found.endMs + pressAt };
 
     const timed = async (wav) => {
       const startedAt = Date.now();
@@ -260,17 +248,16 @@ async function tailMode() {
   const clipFile = path.join(CLIPS_DIR, `${clipId}.wav`);
   const manifest = JSON.parse(fs.readFileSync(path.join(CLIPS_DIR, "manifest.json"), "utf8"));
   const reference = manifest.clips.find((clip) => clip.id === clipId).text;
-  const fakeAudio = paddedFile(clipFile, "tail");
   const span = speechSpan(readWav(clipFile));
-  const readyToFileMs = Number(argument("ready-offset-ms", "-12"));
-  const speechEnd = SILENCE_MS + span.endMs;
-  const releaseAt = speechEnd + 50;
+  const pressAt = SILENCE_MS + span.startMs - 300;
+  const fakeAudio = fileFromPress(clipFile, "tail", pressAt);
+  const releaseAt = SILENCE_MS + span.endMs + 50 - pressAt;
   const capture = runCapture({
     fakeAudio,
     name: "tail",
-    pressAtMs: SILENCE_MS + span.startMs - 300 - readyToFileMs,
-    releaseAtMs: releaseAt - readyToFileMs,
-    second: { pressAtMs: releaseAt + 100 - readyToFileMs, releaseAtMs: releaseAt + 700 - readyToFileMs },
+    pressAtMs: 0,
+    releaseAtMs: releaseAt,
+    second: { pressAtMs: releaseAt + 100, releaseAtMs: releaseAt + 700 },
   });
   const helper = startHelper();
   await helper.whenReady();

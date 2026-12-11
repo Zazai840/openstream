@@ -11,7 +11,9 @@ contextBridge.exposeInMainWorld("capture", {
   // pushed once at startup and again on every settings change.
   onSetDevice: (callback) => ipcRenderer.on("set-device", (_event, deviceId) => callback(deviceId)),
   sendReady: () => ipcRenderer.send("capture-ready"),
+  // The microphone is open and frames are arriving: the recording is live.
+  sendMicLive: () => ipcRenderer.send("mic-live"),
   sendRecording: (wavBuffer, timing) => ipcRenderer.send("recording-complete", wavBuffer, timing),
   sendSoundLevel: (level) => ipcRenderer.send("sound-level", level),
-  sendError: (message, duringPress) => ipcRenderer.send("recording-error", message, duringPress),
+  sendError: (message) => ipcRenderer.send("recording-error", message),
 });
