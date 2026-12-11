@@ -40,4 +40,11 @@ final class CallTurnsTests: XCTestCase {
         let turns = CallTurns.build(micWords: [], callWords: [w("hello", 0, 1)], spans: [])
         XCTAssertEqual(turns, [Turn(speaker: "Speaker 1", start: 0, end: 1, text: "hello")])
     }
+
+    // OPEN-133: a call whose app track has no speech still yields the mic
+    // track as "You" (no call words, no spans).
+    func testSilentCallTrackStillGivesMicTurns() {
+        let turns = CallTurns.build(micWords: [w("hello", 0, 1)], callWords: [], spans: [])
+        XCTAssertEqual(turns, [Turn(speaker: "You", start: 0, end: 1, text: "hello")])
+    }
 }

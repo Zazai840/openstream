@@ -142,9 +142,11 @@ protocol SpeechEngine: Sendable {
     // Word timings for one chunk, in seconds from the chunk's start. Only
     // the TDT engine reports token timings.
     func words(samples: [Float], language: Language?) async throws -> [TimedWord]
+    var givesWordTimings: Bool { get }
 }
 
 extension SpeechEngine {
+    var givesWordTimings: Bool { false }
     func words(samples: [Float], language: Language?) async throws -> [TimedWord] {
         throw NSError(domain: "transcription-helper", code: 2,
                       userInfo: [NSLocalizedDescriptionKey: "this model gives no word timings; call transcripts need a Parakeet TDT model"])
@@ -153,6 +155,7 @@ extension SpeechEngine {
 
 // Parakeet TDT (v2, v3, 110M): the engine this helper was built around.
 final class TdtEngine: SpeechEngine {
+    var givesWordTimings: Bool { true }
     private let asr: AsrManager
     init(version: AsrModelVersion) async throws {
         let models = try await AsrModels.downloadAndLoad(version: version)
@@ -330,7 +333,24 @@ func languageHint(_ object: [String: Any]) -> Language? {
 // mid-sentence, short enough that a dictation waits for one chunk at most.
 let callChunkSamples = 5 * 60 * 16_000
 
+// Call transcripts need word timings, which only TDT gives. Whichever model
+// dictation uses, a call falls back to Parakeet v3 (loaded on first use and
+// kept) rather than failing every call.
+actor CallEngine {
+    static let shared = CallEngine()
+    private var fallback: SpeechEngine?
+    func get() async throws -> SpeechEngine {
+        if engine.givesWordTimings { return engine }
+        if let fallback { return fallback }
+        elog("\(modelId) gives no word timings; loading parakeet-v3 for call transcripts")
+        let loaded = try await TdtEngine(version: .v3)
+        fallback = loaded
+        return loaded
+    }
+}
+
 func callWords(samples: [Float], language: Language?) async throws -> [TimedWord] {
+    let callEngine = try await CallEngine.shared.get()
     var words: [TimedWord] = []
     var offset = 0
     while offset < samples.count {
@@ -340,7 +360,7 @@ func callWords(samples: [Float], language: Language?) async throws -> [TimedWord
         // holds speech (and FluidAudio throws under 0.3 s).
         if chunk.count >= AudioShaping.minSpeechSamples {
             let seconds = Double(offset) / 16_000
-            words += try await engine.words(samples: chunk, language: language).map {
+            words += try await callEngine.words(samples: chunk, language: language).map {
                 TimedWord(text: $0.text, start: $0.start + seconds, end: $0.end + seconds)
             }
         }
@@ -360,8 +380,14 @@ func transcribeCall(micPath: String?, callPath: String, language: Language?) asy
     do {
         let diarizer = OfflineDiarizerManager()
         try await diarizer.prepareModels()
-        spans = try await diarizer.process(URL(fileURLWithPath: callPath)).segments.map {
-            SpeakerSpan(speaker: $0.speakerId, start: Double($0.startTimeSeconds), end: Double($0.endTimeSeconds))
+        do {
+            spans = try await diarizer.process(URL(fileURLWithPath: callPath)).segments.map {
+                SpeakerSpan(speaker: $0.speakerId, start: Double($0.startTimeSeconds), end: Double($0.endTimeSeconds))
+            }
+        } catch OfflineDiarizationError.noSpeechDetected {
+            // The other side said nothing (or the tap caught nothing): the
+            // mic track is still a transcript, so this must not fail the call.
+            spans = []
         }
     }
     var mine: [TimedWord] = []
