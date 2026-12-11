@@ -15,11 +15,24 @@ function createCallStore({ dir }) {
     return typeof id === "string" && id !== "" && id !== "." && id !== ".." && !/[\\/]/.test(id);
   }
 
+  // Parsed call.json by id, kept while the file's size and mtime are
+  // unchanged. The calls page is re-sent on every pipeline change, a summary
+  // download included, and a transcript is large: without this each push
+  // re-read and re-parsed every call on disk.
+  const parsed = new Map();
+
   function get(id) {
     if (!validId(id)) return null;
     try {
-      return JSON.parse(fs.readFileSync(jsonPath(id), "utf8"));
+      const file = jsonPath(id);
+      const { size, mtimeMs } = fs.statSync(file);
+      const hit = parsed.get(id);
+      if (hit && hit.size === size && hit.mtimeMs === mtimeMs) return hit.call;
+      const call = JSON.parse(fs.readFileSync(file, "utf8"));
+      parsed.set(id, { size, mtimeMs, call });
+      return call;
     } catch {
+      parsed.delete(id);
       return null;
     }
   }
@@ -43,6 +56,7 @@ function createCallStore({ dir }) {
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(`${target}.tmp`, JSON.stringify(call, null, 2));
     fs.renameSync(`${target}.tmp`, target);
+    parsed.delete(call.id);
     return call;
   }
 
@@ -62,7 +76,9 @@ function createCallStore({ dir }) {
   }
 
   function remove(id) {
-    if (validId(id)) fs.rmSync(path.join(dir, id), { recursive: true, force: true });
+    if (!validId(id)) return;
+    parsed.delete(id);
+    fs.rmSync(path.join(dir, id), { recursive: true, force: true });
   }
 
   // The audio rule: once the transcript is saved the recordings are deleted.

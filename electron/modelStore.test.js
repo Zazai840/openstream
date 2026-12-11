@@ -90,3 +90,22 @@ test("the model list matches what the servers expect", () => {
   const files = MODELS.map((m) => m.file);
   assert.ok(files.includes("Qwen3-1.7B-Q4_K_M.gguf"));
 });
+
+// Source: OPEN-111 group I - progress arrives in chunk-sized steps and each
+// report is an IPC message, so it is throttled; the last byte always reports.
+test("downloadTo throttles progress to one report per interval and always reports the last byte", async () => {
+  const dir = await tmpdir();
+  const chunks = Array.from({ length: 10 }, () => Buffer.alloc(10, 1));
+  const body = Buffer.concat(chunks);
+  const httpGet = (_url, cb) => {
+    const res = Readable.from(chunks);
+    res.statusCode = 200;
+    res.headers = { "content-length": String(body.length) };
+    cb(res);
+  };
+  let clock = 0;
+  const reports = [];
+  await downloadTo("https://x/m.bin", path.join(dir, "m.bin"), sha(body), (p) => reports.push(p.received), httpGet, () => (clock += 30));
+  // 30 ms per chunk, 100 ms interval: chunks 1, 5, 9 (t=30, 150, 270) and the final chunk 10.
+  assert.deepEqual(reports, [10, 50, 90, 100]);
+});

@@ -204,3 +204,31 @@ test("wake while a reading is in flight leaves exactly one loop scheduled once t
   await timers.fire();
   assert.deepEqual(timers.scheduled.map((t) => t.ms), [1000]);
 });
+
+// Source: OPEN-111 group I - with everything granted and nobody looking, the
+// watcher stops reading; wake() reads again at once.
+test("stops polling when isIdle says so, and wake resumes it", async () => {
+  let reads = 0;
+  let idle = true;
+  const timers = fakeTimers();
+  const watcher = createPermissionWatcher({
+    check: async () => {
+      reads += 1;
+      return verdict(true);
+    },
+    onChange: () => {},
+    isIdle: () => idle,
+    setTimer: timers.setTimer,
+    clearTimer: timers.clearTimer,
+  });
+  watcher.start();
+  await timers.fire();
+  assert.equal(reads, 1);
+  assert.equal(timers.scheduled.length, 0, "no further read is scheduled while idle");
+
+  idle = false;
+  watcher.wake();
+  await timers.fire();
+  assert.equal(reads, 2);
+  assert.equal(timers.scheduled.length, 1, "polling carries on once something is looking");
+});

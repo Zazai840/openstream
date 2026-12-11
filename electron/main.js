@@ -1379,6 +1379,11 @@ function wantsFastPermissionPolling(verdict) {
 const permissionWatcher = createPermissionWatcher({
   check: readPermissions,
   wantsFast: wantsFastPermissionPolling,
+  // Every reading costs a helper process (two with System Audio). With the
+  // window closed and nothing missing there is nobody to show a change to, so
+  // the polling stops; opening the window wakes it, and a revoke made
+  // in the meantime shows up then.
+  isIdle: (verdict) => !win && verdict.ok,
   onChange: (verdict, { newlyGranted, first }) => {
     updateTrayForPermissions(verdict);
     if (!first && newlyGranted.includes("accessibility")) accessibilityHelper.restart();
