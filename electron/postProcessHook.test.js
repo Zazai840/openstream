@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { execFileSync, spawn } = require("child_process");
 const { createPostProcessHook, DEFAULT_TIMEOUT_MS } = require("./postProcessHook");
 
 // Real executable scripts, not fakes - the point of this file is to prove
@@ -57,23 +58,34 @@ test("a script that hangs past the timeout is killed and the call rejects", asyn
   assert.ok(Date.now() - started < 2000, "should not wait for the full sleep");
 });
 
-test("a timed-out script's own child processes are killed too, not just its shell", async () => {
-  const pidFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "openstream-hook-pid-")), "pid");
-  const scriptPath = writeScript(`sleep 30 &\necho $! > "${pidFile}"\nwait`);
-  const hook = createPostProcessHook({ getScriptPath: () => scriptPath, timeoutMs: 300 });
-  await assert.rejects(() => hook.run("text"), /timed out/);
-  const childPid = Number(fs.readFileSync(pidFile, "utf8"));
-  let alive = true;
-  for (let i = 0; i < 20 && alive; i++) {
-    try {
-      process.kill(childPid, 0);
-      await new Promise((r) => setTimeout(r, 25));
-    } catch {
-      alive = false;
-    }
+test("a timed-out script's own child processes are killed too, not just its shell", { timeout: 5000 }, async () => {
+  // The hook's timer starts right after spawn, so a fixed timeout can fire
+  // before a loaded machine's shell has even started its grandchild. A FIFO
+  // read inside spawnFn blocks until the script reports the grandchild's pid,
+  // so the timer only starts once there is a grandchild to kill.
+  const fifo = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "openstream-hook-pid-")), "pid");
+  execFileSync("mkfifo", [fifo]);
+  const scriptPath = writeScript(`sleep 30 &\necho $! > "${fifo}"\nwait`);
+  let childPid;
+  let closed;
+  const spawnFn = (...args) => {
+    const child = spawn(...args);
+    // "close" waits for every holder of the stdio pipes, and the backgrounded
+    // sleep inherits stdout/stderr - so it fires only once the grandchild is dead.
+    closed = new Promise((resolve) => child.on("close", resolve));
+    childPid = Number(fs.readFileSync(fifo, "utf8"));
+    return child;
+  };
+  const hook = createPostProcessHook({ getScriptPath: () => scriptPath, timeoutMs: 300, spawnFn });
+  let grandchildDead = false;
+  try {
+    await assert.rejects(() => hook.run("text"), /timed out/);
+    await closed;
+    grandchildDead = true;
+  } finally {
+    // Only on failure: once dead, its pid may already belong to another process.
+    if (!grandchildDead) process.kill(childPid, "SIGKILL");
   }
-  if (alive) process.kill(childPid, "SIGKILL");
-  assert.equal(alive, false, "the grandchild sleep should die with the process group");
 });
 
 test("a script that ignores stdin still resolves from its exit, no EPIPE hang", async () => {
