@@ -121,6 +121,12 @@ async function launch() {
       tailTimer = null;
       fallback?.();
     },
+    // A release that waits for nothing: the tail's fallback timer never fires.
+    releaseWithoutTimer() {
+      if (!held) return;
+      held = false;
+      handlers.stop();
+    },
     cancel() {
       if (!held) return;
       held = false;
@@ -201,14 +207,16 @@ test("a press opens the microphone, records from its first frame, and closes it 
   assert.equal(capture.liveStreams(), 0);
 });
 
-test("releasing before the microphone has opened still records the tail once it does", async () => {
+test("releasing before any sound arrives ends at once with an empty recording, and the late-opening microphone is closed", async () => {
   const capture = await launch();
   await capture.run("press");
-  await capture.run("release");
+  await capture.run("releaseWithoutTimer");
+  assert.equal(capture.world.recordings.length, 1);
+  assert.equal(capture.world.recordings[0].length, 0);
   await capture.run("open");
   await capture.drain();
+  assert.equal(capture.world.live, 0, "no start sound for a press already released");
   assert.equal(capture.world.recordings.length, 1);
-  assert.ok(capture.world.recordings[0].length >= 3200);
   assert.equal(capture.liveStreams(), 0);
 });
 

@@ -1308,13 +1308,13 @@ ipcMain.on("dismiss-held-result", (event) => {
   heldResultController.dismiss();
 });
 
-ipcMain.on("recording-error", (event, message, duringPress) => {
+ipcMain.on("recording-error", (event, message) => {
   if (!isCaptureSender(event)) return;
   console.error("[dictation] capture failed:", message);
-  // The microphone can also fail with no key held (startup, a device
-  // switch), which is not a press.
+  // The microphone opens only for a press, so every capture error belongs to
+  // the current one.
   const press = recordingPresses.get(currentPressId);
-  if (duringPress === true && press) failureCounter.count("mic-error", press);
+  if (press) failureCounter.count("mic-error", press);
   setUserVisibleState("idle");
 });
 

@@ -8,7 +8,8 @@
 // Configuration arrives as JSON in CAPTURE_HARNESS:
 //   { captureDir, fakeAudio, pressAtMs, releaseAtMs, outWav, outJson,
 //     secondPressAtMs?, secondReleaseAtMs? }
-// Times are milliseconds after capture.js reports ready. With the second
+// Times are milliseconds after capture.js reports ready; the stand-in
+// microphone's file starts playing at the press, when capture.js opens it. With the second
 // pair set, a second push-to-talk follows the first, so a press can land
 // inside the first recording's tail; each stop carries a pressId in its
 // timing, as main.js does, and the harness records which arrived with which.
@@ -57,13 +58,15 @@ ipcMain.on("capture-ready", async () => {
     result.error = "no recording arrived";
     finish();
   }, (config.secondReleaseAtMs ?? config.releaseAtMs) + 5000);
-  // Started without awaiting: a slow call on a busy machine would otherwise
-  // push the press and release later.
-  win.webContents
-    .executeJavaScript("activeStream.getAudioTracks()[0].getSettings()")
-    .then((settings) => {
-      result.trackSettings = settings;
-    });
+});
+
+// The stream exists only while recording, so its settings are read once the
+// first frame has arrived. Not awaited: a slow call must not delay the release.
+ipcMain.on("mic-live", () => {
+  if (result.trackSettings) return;
+  win.webContents.executeJavaScript("activeStream.getAudioTracks()[0].getSettings()").then((settings) => {
+    result.trackSettings = settings;
+  });
 });
 
 ipcMain.on("recording-complete", (_event, arrayBuffer, timing) => {

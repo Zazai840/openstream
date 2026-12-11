@@ -104,7 +104,7 @@ function enqueue(step, id) {
     recording.discard();
     resetLevel();
     window.capture.sendSoundLevel(0);
-    window.capture.sendError(String(error), true);
+    window.capture.sendError(String(error));
     return teardownCapture();
   });
 }
@@ -146,9 +146,6 @@ function onBlock(samples) {
     if (!micLiveSent) {
       micLiveSent = true;
       window.capture.sendMicLive();
-      // The tail counts audio frames, so its fallback timer only matters once
-      // frames have flowed; a release before the microphone opened waits here.
-      if (recording.state === "tail") tailTimer = setTimeout(finishRecording, TAIL_FALLBACK_MS);
     }
     levelSumOfSquares += samples.reduce((sum, sample) => sum + sample * sample, 0);
     levelSamples += samples.length;
@@ -192,8 +189,8 @@ window.capture.onStart(() => {
   micLiveSent = false;
   recording.start();
   const id = ++session;
-  // The graph is built from the press; frames count from the first one that
-  // arrives, so nothing is lost to the open, only delayed.
+  // Speech during the ~0.2 s the microphone takes to open is not recorded; the
+  // start sound (mic-live) marks the moment it is.
   enqueue(async () => {
     await teardownCapture();
     await openCapture(id);
@@ -203,8 +200,14 @@ window.capture.onStart(() => {
 window.capture.onStop((timing) => {
   if (recording.state !== "recording") return;
   pendingTiming = timing;
+  // Released before any sound arrived: nothing was recorded, so end now. The
+  // empty take reaches the existing "no audio captured" path.
+  if (!micLiveSent) {
+    finishRecording();
+    return;
+  }
   recording.release();
-  if (micLiveSent) tailTimer = setTimeout(finishRecording, TAIL_FALLBACK_MS);
+  tailTimer = setTimeout(finishRecording, TAIL_FALLBACK_MS);
 });
 
 // #134: stop recording and throw the audio away - no WAV, no
