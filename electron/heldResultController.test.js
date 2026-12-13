@@ -2,7 +2,9 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createHeldResultController } = require("./heldResultController");
 
-test("holding a result shows its complete text without changing the clipboard", () => {
+// Source: OPEN-140's staged Proof dictating overlay - held text that cannot
+// be placed is copied for the person, so the panel only needs "Got it".
+test("holding a result shows its complete text and puts it on the clipboard", () => {
   const shown = [];
   const clipboardWrites = [];
   const controller = createHeldResultController({
@@ -14,24 +16,10 @@ test("holding a result shows its complete text without changing the clipboard", 
   controller.hold("First paragraph.\n\nSecond paragraph.");
 
   assert.deepEqual(shown, ["First paragraph.\n\nSecond paragraph."]);
-  assert.deepEqual(clipboardWrites, []);
+  assert.deepEqual(clipboardWrites, ["First paragraph.\n\nSecond paragraph."]);
 });
 
-test("copying is an explicit action and copies a held result only once per action", () => {
-  const clipboardWrites = [];
-  const controller = createHeldResultController({
-    showHeldResult() {},
-    hideHeldResult() {},
-    writeClipboard: (text) => clipboardWrites.push(text),
-  });
-
-  assert.equal(controller.copy(), false);
-  controller.hold("Complete finished text.");
-  assert.equal(controller.copy(), true);
-  assert.deepEqual(clipboardWrites, ["Complete finished text."]);
-});
-
-test("dismissing a held result prevents stale copies", () => {
+test("dismissing hides the panel once and leaves the clipboard alone", () => {
   let hides = 0;
   const clipboardWrites = [];
   const controller = createHeldResultController({
@@ -40,26 +28,12 @@ test("dismissing a held result prevents stale copies", () => {
     writeClipboard: (text) => clipboardWrites.push(text),
   });
 
+  controller.dismiss();
+  assert.equal(hides, 0);
   controller.hold("Old dictation.");
+  controller.dismiss();
   controller.dismiss();
 
   assert.equal(hides, 1);
-  assert.equal(controller.copy(), false);
-  assert.deepEqual(clipboardWrites, []);
-});
-
-test("copying a held result puts it on the clipboard and closes the panel", () => {
-  let hides = 0;
-  const clipboardWrites = [];
-  const controller = createHeldResultController({
-    showHeldResult() {},
-    hideHeldResult: () => hides++,
-    writeClipboard: (text) => clipboardWrites.push(text),
-  });
-
-  controller.hold("Complete finished text.");
-  assert.equal(controller.copy(), true);
-
-  assert.deepEqual(clipboardWrites, ["Complete finished text."]);
-  assert.equal(hides, 1);
+  assert.deepEqual(clipboardWrites, ["Old dictation."]);
 });

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import HotkeySettings from "../HotkeySettings";
 import ModelSettings from "../ModelSettings";
 import BreakSafeAppsSettings from "../BreakSafeAppsSettings";
@@ -6,9 +6,12 @@ import TermCorrectionsSettings from "../TermCorrectionsSettings";
 import Toggle from "../components/Toggle";
 import SettingRow from "../components/SettingRow";
 import PageFrame from "../components/PageFrame";
-import type { SettingsGroup } from "../nav";
+import { SETTINGS_GROUPS, type SettingsGroup } from "../nav";
+import { formatHotkey } from "../hotkey/keycodeMap";
+import { listMicrophones, type MicrophoneOption } from "../microphones";
+import { SettingsFilter } from "../settingsSearch";
 import { CounterSetting } from "../FailureCounter";
-import type { Diagnostics, OverlayPosition } from "../openstreamBridge";
+import type { Diagnostics, OverlayPosition, StoredSettings } from "../openstreamBridge";
 
 function CopyTranscriptSection() {
   const [enabled, setEnabled] = useState<boolean | null>(null);
@@ -174,8 +177,6 @@ function DictationEngineSections() {
   );
 }
 
-type MicrophoneOption = { deviceId: string; label: string };
-
 function MicrophoneSection() {
   const [selected, setSelected] = useState<string | null>(null);
   const [devices, setDevices] = useState<MicrophoneOption[] | null>(null);
@@ -185,23 +186,8 @@ function MicrophoneSection() {
   }, []);
 
   useEffect(() => {
-    // #137: a device's label is blank until this window has an active or
-    // previously-granted mic permission - request just enough to unlock
-    // labels, then let the stream go immediately. The capture window keeps
-    // its own separate, resident stream; this one only exists for a moment.
-    navigator.mediaDevices
-      .getUserMedia({ audio: true })
-      .then((stream) => {
-        stream.getTracks().forEach((track) => track.stop());
-        return navigator.mediaDevices.enumerateDevices();
-      })
-      .then((infos) =>
-        setDevices(
-          infos
-            .filter((info) => info.kind === "audioinput")
-            .map((info, index) => ({ deviceId: info.deviceId, label: info.label || `Microphone ${index + 1}` })),
-        ),
-      )
+    listMicrophones(navigator.mediaDevices)
+      .then(setDevices)
       .catch(() => setDevices([]));
   }, []);
 
@@ -212,7 +198,7 @@ function MicrophoneSection() {
       title="Microphone"
       desc={
         devices !== null && devices.length === 0
-          ? "No input devices found, or OpenStream doesn’t have microphone access yet."
+          ? "No input devices found."
           : "Which input to record from; System default follows whatever macOS is set to."
       }
     >
@@ -598,23 +584,89 @@ function StartupSection() {
   );
 }
 
+const GROUP_TITLES: Record<SettingsGroup, string> = {
+  dictation: "Dictation",
+  text: "Text",
+  sound: "Sound and overlay",
+  history: "History and memory",
+  app: "App",
+};
+
+const label = (options: { value: string | number; label: string }[], value: string | number) =>
+  options.find((option) => option.value === value)?.label ?? String(value);
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+// What a collapsed group says about its values, in one line.
+export function groupSummary(group: SettingsGroup, settings: StoredSettings): string {
+  const onOff = (on: boolean, name: string) => `${name} ${on ? "on" : "off"}`;
+  switch (group) {
+    case "dictation":
+      return [
+        formatHotkey(settings.hotkey),
+        label(LANGUAGE_OPTIONS, settings.inputLanguage),
+        settings.microphoneDeviceId ? "Chosen microphone" : "System default microphone",
+      ].join(" · ");
+    case "text":
+      return [
+        count(settings.breakSafeApps.length, "app", "apps"),
+        count(settings.termCorrections.length, "term", "terms"),
+        onOff(settings.copyTranscriptToClipboard, "Copy"),
+      ].join(" · ");
+    case "sound":
+      return [
+        onOff(settings.pauseMediaWhileRecording, "Pause music"),
+        onOff(settings.soundCues, "Sound cues"),
+        label(OVERLAY_POSITION_OPTIONS, settings.overlayPosition),
+      ].join(" · ");
+    case "history":
+      return [
+        label(HISTORY_RETENTION_OPTIONS, settings.historyRetentionDays),
+        count(settings.historyMaxEntries, "dictation", "dictations"),
+        label(IDLE_UNLOAD_OPTIONS, settings.idleUnloadMinutes),
+      ].join(" · ");
+    case "app":
+      return [
+        settings.postProcessScriptPath ? "Hook on" : "No hook",
+        settings.countFailedPresses ? "Counting failed presses" : "Not counting failed presses",
+      ].join(" · ");
+  }
+}
+
 export default function Settings({ group }: { group: SettingsGroup | null }) {
-  // A link from another screen (History's Change) opens this page at one
-  // of its groups.
+  // One group open at a time, like System Settings; a link from another
+  // screen opens it at one of its groups.
+  const [open, setOpen] = useState<SettingsGroup | null>(group ?? "dictation");
+  const [query, setQuery] = useState("");
+  const [settings, setSettings] = useState<StoredSettings | null>(null);
+  const [none, setNone] = useState(false);
+  const list = useRef<HTMLDivElement>(null);
+  const searching = query.trim() !== "";
+
   useEffect(() => {
-    if (!group) return;
-    document.getElementById(`settings-${group}`)?.scrollIntoView({ block: "start" });
+    if (group) setOpen(group);
   }, [group]);
 
-  return (
-    <PageFrame title="Settings" lede="Choose how OpenStream listens, writes and remembers.">
-      <SettingsGroupSection id="dictation" title="Dictation">
+  // The summaries read the saved values again whenever a group opens or closes.
+  useEffect(() => {
+    window.openstream.settings.get().then(setSettings);
+  }, [open]);
+
+  // Rows are hidden, not removed, so the empty line is read from the page.
+  useEffect(() => {
+    setNone(searching && !list.current?.querySelector("[data-setting-row]:not([hidden])"));
+  }, [query, searching]);
+
+  const rows: Record<SettingsGroup, ReactNode> = {
+    dictation: (
+      <>
         <HotkeySettings />
         <DictationEngineSections />
         <MicrophoneSection />
-      </SettingsGroupSection>
-
-      <SettingsGroupSection id="text" title="Text">
+      </>
+    ),
+    text: (
+      <>
         <SettingRow
           stacked
           title="Line breaks by app"
@@ -630,36 +682,65 @@ export default function Settings({ group }: { group: SettingsGroup | null }) {
           <TermCorrectionsSettings />
         </SettingRow>
         <CopyTranscriptSection />
-      </SettingsGroupSection>
-
-      <SettingsGroupSection id="sound" title="Sound and overlay">
+      </>
+    ),
+    sound: (
+      <>
         <PauseMediaSection />
         <SoundCuesSection />
         <OverlayPositionSection />
         <DetectCallsSection />
-      </SettingsGroupSection>
-
-      <SettingsGroupSection id="history" title="History and memory">
+      </>
+    ),
+    history: (
+      <>
         <HistoryRetentionDaysSection />
         <HistoryMaxEntriesSection />
         <IdleUnloadSection />
-      </SettingsGroupSection>
-
-      <SettingsGroupSection id="app" title="App">
+      </>
+    ),
+    app: (
+      <>
         <StartupSection />
         <PostProcessSection />
         <CounterSetting />
         <DiagnosticsSection />
-      </SettingsGroupSection>
-    </PageFrame>
-  );
-}
+      </>
+    ),
+  };
 
-function SettingsGroupSection({ id, title, children }: { id: SettingsGroup; title: string; children: ReactNode }) {
   return (
-    <section className="group" id={`settings-${id}`} aria-labelledby={`settings-${id}-title`}>
-      <h2 id={`settings-${id}-title`}>{title}</h2>
-      <div className="card">{children}</div>
-    </section>
+    <PageFrame title="Settings" lede="Choose how OpenStream listens, writes and remembers.">
+      <input
+        className="field find"
+        type="search"
+        placeholder="Find a setting, like microphone or history"
+        aria-label="Find a setting"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+      />
+      <div className="settings-list" ref={list}>
+        {SETTINGS_GROUPS.map((id) => {
+          const expanded = searching || open === id;
+          return (
+            <section className="card acc" id={`settings-${id}`} key={id}>
+              <button
+                type="button"
+                className="acc__head"
+                aria-expanded={expanded}
+                onClick={() => !searching && setOpen(open === id ? null : id)}
+              >
+                <b>{GROUP_TITLES[id]}</b>
+                {!expanded && settings && <span>{groupSummary(id, settings)}</span>}
+              </button>
+              {expanded && (
+                <SettingsFilter.Provider value={{ query, group: GROUP_TITLES[id] }}>{rows[id]}</SettingsFilter.Provider>
+              )}
+            </section>
+          );
+        })}
+      </div>
+      {none && <p className="hint">No setting matches “{query.trim()}”.</p>}
+    </PageFrame>
   );
 }

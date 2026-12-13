@@ -1,9 +1,9 @@
-/* Push-to-talk overlay - Paper colours over glass. The pill and its
+/* Push-to-talk overlay - the window's Graphite and ink-blue tokens (DESIGN.md) over glass. The pill and its
    one-line messages sit on the window's native macOS vibrancy (main.js)
-   under a light sheen (a bright top edge fading to a Paper tint) and a
+   under a light sheen (a bright top edge fading to a surface tint) and a
    half-pixel ring; backdrop-filter cannot blur the desktop through a
    transparent Electron window, so the sheen and ring are all CSS adds. The
-   held-text panel stays solid Paper. Its own file, its own CSP
+   held-text panel is a solid card. Its own file, its own CSP
    (default-src 'self'; style-src 'self'). No entrance animation: the
    overlay appears instantly on every key-down (it is a keyboard-started
    action); only leaving is animated. */
@@ -26,46 +26,45 @@
   font-variant-numeric: tabular-nums;
 
   /* Same colour roles as the window (src/index.css); keep them in step. */
-  --surface: #FBF9F4;
-  --inset: #ECE7DC;
-  --line-hi: #8F8672;
-  --fg: #2B2822;
-  --fg-hi: #1C1913;
-  --muted: #5A5448;
-  --faint: #675F50;
+  --surface: #FFFFFF;
+  --inset: #F2F2F4;
+  --line-hi: #8E8E96;
+  --fg: #1D1D21;
+  --fg-hi: #1D1D21;
+  --muted: #5C5C66;
+  --faint: #5C5C66;
   --acc: #2B4C8C;
   --btn: #2B4C8C;
   --on-btn: #FFFFFF;
   --live: #2B4C8C;
-  --err: #B0301C;
-  --wait: #7F5400;
-  --hover: rgba(28, 25, 19, 0.05);
-  --tint: 251, 249, 244;
+  --err: #B42318;
+  --ok: #1F7340;
+  --hover: rgba(29, 29, 33, 0.06);
+  --tint: 255, 255, 255;
   --rim: 255, 255, 255;
-  /* Paper tint at the bottom of the sheen; a flat 35% was too heavy. */
   --tint-a: 0.14;
-  --r: 10px;
-  --r-sm: 7px;
+  --r: 22px;
+  --r-sm: 999px;
   --ease: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --surface: #211F1C;
-    --inset: #121110;
-    --line-hi: #7C7567;
-    --fg: #E4DFD2;
-    --fg-hi: #F6F2E9;
-    --muted: #B8B1A2;
-    --faint: #A39C8C;
+    --surface: #1E1E23;
+    --inset: #131316;
+    --line-hi: #6A6A75;
+    --fg: #ECECF1;
+    --fg-hi: #ECECF1;
+    --muted: #A3A3AE;
+    --faint: #A3A3AE;
     --acc: #9DB4E8;
     --btn: #9DB4E8;
-    --on-btn: #12182A;
+    --on-btn: #16112E;
     --live: #9DB4E8;
-    --err: #F29682;
-    --wait: #E3B764;
-    --hover: rgba(246, 242, 233, 0.06);
-    --tint: 33, 31, 28;
+    --err: #FF8A80;
+    --ok: #6FD49A;
+    --hover: rgba(236, 236, 241, 0.08);
+    --tint: 30, 30, 35;
   }
 }
 
@@ -91,7 +90,7 @@ body {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: 13px;
+  border-radius: 22px;
   color: var(--fg);
   font-size: 13px;
   /* A sheen from a bright top edge down to the Paper tint, over the
@@ -118,7 +117,6 @@ body {
 /* The held-text panel is solid Paper; main.js turns the vibrancy off for it. */
 body[data-state="held"] .overlay {
   background: var(--surface);
-  border: 1px solid var(--line-hi);
   box-shadow: none;
 }
 
@@ -130,8 +128,7 @@ body[data-state="held"] .overlay {
 @media (prefers-reduced-transparency: reduce) {
   .overlay {
     background: var(--surface);
-    border: 1px solid var(--line-hi);
-    box-shadow: none;
+    box-shadow: inset 0 0 0 1px var(--line-hi);
   }
 }
 
@@ -166,6 +163,7 @@ body[data-state="held"] .overlay {
   align-items: center;
   justify-content: center;
   padding: 0 16px;
+  gap: 10px;
   transition: opacity 180ms ease, filter 180ms ease;
 }
 .layer--word { opacity: 0; filter: blur(2px); }
@@ -183,6 +181,38 @@ body[data-state="edit-message"] .layer--word { opacity: 1; filter: none; }
   font-weight: 600;
   letter-spacing: -0.01em;
 }
+
+.rec-dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--err);
+}
+
+.timer {
+  flex: 0 0 auto;
+  min-width: 30px;
+  color: var(--fg-hi);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.landed {
+  display: none;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  white-space: nowrap;
+  color: var(--fg-hi);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.landed__tick { color: var(--ok); }
+body[data-state="landed"] .landed { display: flex; }
+body[data-state="landed"] .recording { display: none; }
 
 .waveform {
   display: flex;
@@ -248,21 +278,21 @@ body[data-state="recording"] .overlay.is-hovered .cancel:hover { background: var
   display: none;
   flex-direction: column;
   flex: 1;
-  padding: 12px 16px 16px;
+  min-height: 0;
+  padding: 18px 20px 20px;
 }
 
-/* Warning colour, not error red: nothing is lost, the text is right here. */
 .held-result h1 {
   margin: 0 0 4px;
   font-family: var(--font-head);
-  font-size: 15px;
+  font-size: 20px;
   font-weight: 600;
-  color: var(--wait);
+  color: var(--err);
 }
 
 .held-result p {
   margin: 0 0 12px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 
@@ -270,14 +300,12 @@ body[data-state="recording"] .overlay.is-hovered .cancel:hover { background: var
   box-sizing: border-box;
   flex: 1;
   min-height: 56px;
-  max-height: 160px;
   margin: 0;
   overflow: auto;
-  padding: 8px 12px;
-  border-radius: var(--r-sm);
+  padding: 10px 14px;
+  border-radius: 14px;
   color: var(--fg-hi);
   background: var(--inset);
-  border: 1px solid var(--line-hi);
   font: 12px/1.5 var(--font-mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -292,40 +320,30 @@ body[data-state="recording"] .overlay.is-hovered .cancel:hover { background: var
 }
 
 button {
-  height: 28px;
-  padding: 0 13px;
+  height: 32px;
+  padding: 0 16px;
   border-radius: var(--r-sm);
-  color: var(--acc);
+  color: var(--fg);
   background: var(--inset);
-  border: 1px solid var(--line-hi);
+  border: 0;
   font: inherit;
   font-size: 12px;
   cursor: pointer;
 }
-button:hover {
-  background: var(--btn);
-  color: var(--on-btn);
-  border-color: var(--btn);
-}
+button:hover { background: var(--hover); }
 button:active { transform: scale(0.97); }
 @media (prefers-reduced-motion: reduce) { button:active { transform: none; } }
 button.primary {
   color: var(--on-btn);
   background: var(--btn);
-  border-color: var(--btn);
   font-weight: 600;
 }
-button.primary:hover { opacity: 0.88; }
+button.primary:hover { background: var(--btn); opacity: 0.88; }
 button.secondary {
   color: var(--muted);
   background: transparent;
-  border-color: transparent;
 }
-button.secondary:hover {
-  background: transparent;
-  color: var(--fg-hi);
-  border-color: var(--line-hi);
-}
+button.secondary:hover { background: var(--hover); color: var(--fg-hi); }
 
 /* --- state wiring (unchanged behaviour) --- */
 

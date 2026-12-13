@@ -265,25 +265,6 @@ button { font: inherit; }
   min-height: var(--row);
 }
 
-.row--disclosure {
-  width: 100%;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: default;
-}
-.row--disclosure:hover { background: var(--hover); }
-
-.disclosure-chevron {
-  width: 16px;
-  height: 16px;
-  color: var(--muted);
-  transition: transform var(--dur-ui) var(--ease);
-}
-.row--disclosure[aria-expanded="true"] .disclosure-chevron { transform: rotate(180deg); }
-
 .row-icon {
   width: 16px;
   height: 16px;
@@ -335,15 +316,15 @@ button { font: inherit; }
   padding: 0 var(--md);
   border: 0;
   border-radius: var(--r-btn);
-  background: transparent;
-  color: var(--muted);
+  background: var(--neutral);
+  color: var(--fg);
   font-size: 15px;
   cursor: default;
   white-space: nowrap;
   transition: background var(--dur-press) var(--ease), color var(--dur-press) var(--ease), transform var(--dur-press) var(--ease);
 }
 .btn:active:not(:disabled) { transform: scale(0.97); }
-.btn:hover:not(:disabled) { background: var(--hover); color: var(--fg); }
+.btn:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 10%, var(--neutral)); color: var(--fg); }
 .btn:disabled { opacity: 0.4; }
 
 .btn--primary {
@@ -353,7 +334,8 @@ button { font: inherit; }
 }
 .btn--primary:hover:not(:disabled) { background: var(--acc); color: var(--on-acc); opacity: 0.88; }
 
-.btn--ghost { color: var(--muted); }
+.btn--ghost { background: transparent; color: var(--muted); }
+.btn--ghost:hover:not(:disabled) { background: var(--hover); }
 
 .linkbtn {
   border: 0;
@@ -504,60 +486,6 @@ select.field option { color: initial; }
 .pill--err { background: var(--err-tint); color: var(--err); }
 .pill--muted { background: var(--neutral); color: var(--muted); }
 
-/* --- home --- */
-
-.hold {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--lg);
-  padding: var(--md);
-}
-.hold__body { flex: 1 1 200px; display: flex; flex-direction: column; align-items: flex-start; gap: var(--xs); }
-.hold__hint { margin: 0; color: var(--muted); }
-.hold .card-label { padding: 0; }
-.hold__hint .keycap { min-width: 24px; height: 24px; vertical-align: middle; }
-
-/* Today: the day's word count large in New York, the last dictations
-   stacked behind it. Decoration only (aria-hidden); the count is also the
-   readable label. */
-.today {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--md);
-  min-height: 190px;
-}
-.today__num {
-  font-family: var(--font-head);
-  font-size: 76px;
-  font-weight: 600;
-  line-height: 0.95;
-  letter-spacing: -0.02em;
-  transform: rotate(-2deg);
-  transform-origin: left bottom;
-}
-.today__label { margin-top: var(--sm); color: var(--muted); }
-.today__stack { position: relative; flex: 1; height: 170px; min-width: 150px; }
-.today__stack div {
-  position: absolute;
-  left: 0;
-  right: 0;
-  padding: var(--sm);
-  background: var(--surface);
-  border-radius: var(--r-card);
-  box-shadow: var(--layer);
-  color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transition: transform 260ms var(--spring);
-}
-.today__stack div:nth-child(1) { top: 0; opacity: 0.6; transform: rotate(3deg); }
-.today__stack div:nth-child(2) { top: 48px; opacity: 0.85; transform: rotate(-1.5deg); }
-.today__stack div:nth-child(3) { top: 96px; color: var(--fg); transform: rotate(1deg) translateX(-8px); }
-.today__stack:hover div:nth-child(1) { transform: rotate(5deg) translate(8px, -8px); }
-.today__stack:hover div:nth-child(3) { transform: rotate(-1deg) translate(-8px, 8px); }
-
 /* A problem is the whole screen: one raised panel, a danger heading, one
    accent button, nothing else (DESIGN.md problem-panel). */
 .page--problem { display: flex; }
@@ -583,6 +511,7 @@ select.field option { color: initial; }
 }
 .problem p { margin: 0; max-width: 45ch; }
 .problem .btn { margin-top: var(--sm); padding: 0 var(--lg); }
+.problem .pipe { align-self: stretch; margin: var(--sm) 0 0; }
 
 .empty {
   display: flex;
@@ -615,11 +544,6 @@ select.field option { color: initial; }
 
 /* --- model download (onboarding) --- */
 
-.setup-item__meta {
-  color: var(--muted);
-  font-size: 12px;
-}
-
 .progress {
   height: 8px;
   border-radius: var(--r-btn);
@@ -640,66 +564,14 @@ select.field option { color: initial; }
   100% { margin-left: 100%; }
 }
 
-/* --- setup page: one raised card of steps --- */
-
-.perm-list {
-  display: flex;
-  flex-direction: column;
-  background: var(--surface);
-  border-radius: var(--r-card);
-  box-shadow: var(--layer);
-  overflow: hidden;
-}
-
-.perm-item {
-  display: flex;
-  align-items: center;
-  gap: var(--sm);
-  padding: var(--sm) var(--md);
-  min-height: var(--row);
-}
-.perm-item[data-granted="true"] { opacity: 0.6; }
-
-.perm-item__icon {
-  flex: 0 0 32px;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--r-key);
-  display: grid;
-  place-items: center;
-  background: var(--neutral);
-  color: var(--muted);
-}
-.perm-item[data-current="true"] .perm-item__icon { color: var(--fg); }
-.perm-item__icon svg { width: 16px; height: 16px; }
-
-.perm-item__body { flex: 1; min-width: 0; }
-.perm-item__title {
-  display: flex;
-  align-items: center;
-  gap: var(--xs);
-  font-weight: 600;
-}
-.perm-item__why {
-  margin: 0;
-  font-size: 12px;
-  color: var(--muted);
-}
-.perm-item__action {
-  display: flex;
-  align-items: center;
-  gap: var(--xs);
-  flex: 0 0 auto;
-}
 .perm-tryout {
   display: flex;
   flex-direction: column;
-  gap: var(--xs);
+  gap: var(--sm);
   padding: var(--md);
-  background: var(--surface);
-  border-radius: var(--r-card);
-  box-shadow: var(--layer);
 }
+.perm-tryout__row { display: flex; align-items: center; gap: var(--md); }
+.perm-tryout__row .perm-tryout__field { flex: 1; }
 .perm-tryout__field {
   font: inherit;
   color: var(--fg);
@@ -992,3 +864,127 @@ select.field option { color: initial; }
 .calls__turn { padding: var(--xs); border-radius: var(--r-key); }
 .calls__turn--hit { background: var(--hover); }
 .calls__stamp { color: var(--muted); font-family: var(--font-mono); font-size: 12px; margin-right: var(--xs); }
+
+/* --- Home's four checks: one thin line joins them (a departure from "no
+   lines", A23, recorded in design/answers.md) --- */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.pipe {
+  display: flex;
+  list-style: none;
+  margin: var(--sm) 0;
+  padding: 0;
+}
+.pipe__node {
+  position: relative;
+  flex: 1;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+.pipe__node:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 25px;
+  left: 50%;
+  width: 100%;
+  height: 2px;
+  background: color-mix(in srgb, var(--fg) 14%, transparent);
+}
+.pipe__dot {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin: 0 auto var(--xs);
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: var(--layer);
+  color: var(--ok);
+  font-weight: 700;
+  transition: background var(--dur-ui), color var(--dur-ui), transform 260ms var(--spring);
+}
+.pipe__node[data-state="bad"] { color: var(--err); font-weight: 600; }
+.pipe__node[data-state="bad"] .pipe__dot { color: var(--err); }
+.pipe__node[data-state="waiting"] .pipe__dot,
+.pipe__node[data-state="asleep"] .pipe__dot,
+.pipe__node[data-after]:not([data-state="bad"]) .pipe__dot { color: var(--muted); }
+.pipe__node[data-lit] .pipe__dot { background: var(--acc); color: var(--on-acc); transform: scale(1.12); }
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--md);
+  padding: var(--lg);
+}
+.check .perm-tryout__field { flex: 1; }
+
+.today-line { display: flex; align-items: center; gap: var(--sm); }
+.today-line .btn { background: var(--surface); box-shadow: var(--layer); }
+.today-line p { flex: 1; margin: 0; color: var(--muted); }
+.today-line__num { font-family: var(--font-head); font-size: 22px; color: var(--fg); }
+
+/* --- first run: three yeses as numbered rows --- */
+.steps { padding: var(--xs) var(--md); }
+.step { display: flex; align-items: center; gap: var(--sm); min-height: var(--row); }
+.step__body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.step__body small {
+  font-size: 13px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.step__tick {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--neutral);
+  color: var(--muted);
+}
+.step__tick svg { width: 12px; height: 12px; }
+.step__tick--ok { background: var(--ok-tint); color: var(--ok); }
+.step__state { flex: none; font-size: 13px; color: var(--muted); }
+.step__state--ok { color: var(--ok); font-weight: 600; }
+.step__bar { flex: none; width: 120px; height: 4px; border-radius: 2px; background: var(--neutral); overflow: hidden; }
+.step__bar i { display: block; height: 100%; background: var(--fg); transition: width 0.3s var(--ease); }
+.steps__cta { display: flex; align-items: center; gap: var(--sm); flex-wrap: wrap; }
+.steps__hint { margin: calc(var(--xs) * -1) 0 0; }
+.steps--quiet { padding: 0 var(--md); }
+
+/* --- Settings: a search field over five collapsible groups --- */
+.find { flex: none; width: 100%; border-radius: var(--r-btn); padding: 0 var(--md); }
+.settings-list { display: flex; flex-direction: column; gap: var(--sm); }
+.acc__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sm);
+  width: 100%;
+  min-height: var(--row);
+  padding: 0 var(--md);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: default;
+}
+.acc__head b { flex: none; min-width: 150px; font-weight: 600; }
+.acc__head span { flex: 1; min-width: 0; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acc__head:hover { background: var(--hover); }
+.setting-row[hidden] { display: none; }
+/* While searching, a group with no matching row steps out of the way. */
+.acc:not(:has([data-setting-row]:not([hidden]))):has(.acc__head[aria-expanded="true"] ~ *) { display: none; }

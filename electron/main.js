@@ -584,10 +584,13 @@ function createCaptureWindow() {
 // hideHeldResult() below can't drift from createOverlayWindow's initial
 // size the way it did once already (merge artifact: it briefly resized
 // back to the pre-redesign 180x52 instead of this).
-const OVERLAY_RESTING_SIZE = [132, 36];
+const OVERLAY_RESTING_SIZE = [172, 44];
 // A one-line message ("Copied", "Couldn't transcribe that") needs more room
 // than the waveform pill; the longest one is about 50 characters.
-const OVERLAY_MESSAGE_SIZE = [380, 36];
+const OVERLAY_MESSAGE_SIZE = [380, 44];
+// "✓ 12 words in Mail": the longest app names run to about 25 characters.
+const OVERLAY_LANDED_SIZE = [260, 44];
+const LANDED_SHOWN_MS = 1800;
 
 function resizeOverlay([width, height]) {
   if (!overlayWin || overlayWin.isDestroyed()) return;
@@ -856,7 +859,43 @@ function showOverlayMessage(text) {
   positionOverlay();
   overlayWin.webContents.send("voice-edit-message", text);
   overlayWin.showInactive();
-  setTimeout(() => setUserVisibleState("idle"), 2000);
+  scheduleOverlayIdle(2000);
+}
+
+// The timer behind a message or a landed tick. Any newer overlay state
+// cancels it, so a message from the last dictation cannot end the next one.
+let overlayIdleTimer = null;
+function scheduleOverlayIdle(ms) {
+  clearTimeout(overlayIdleTimer);
+  overlayIdleTimer = setTimeout(() => setUserVisibleState("idle"), ms);
+}
+
+// The text went in: say how many words and into which app. This is the idle
+// state plus a short confirmation; it never shows or focuses the window.
+async function showLanded(text, bundleId) {
+  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+  notifyWindowState("idle");
+  dictationActive = false;
+  setTrayState("idle");
+  trackOverlayHover(false);
+  if (!overlayWin || overlayWin.isDestroyed() || callCoordinator.overlayFree()) return;
+  const epoch = ++overlayEpoch;
+  let app = null;
+  if (bundleId) {
+    // A cold Spotlight lookup can take seconds; the tick is worth more on time.
+    const names = await Promise.race([
+      appNameLookup.lookup([bundleId]),
+      new Promise((resolve) => setTimeout(() => resolve({}), 400)),
+    ]);
+    app = names[bundleId] ?? null;
+  }
+  if (epoch !== overlayEpoch || !overlayWin || overlayWin.isDestroyed()) return;
+  overlayFade.cancel();
+  resizeOverlay(OVERLAY_LANDED_SIZE);
+  positionOverlay();
+  overlayWin.webContents.send("dictation-landed", { words, app });
+  overlayWin.showInactive();
+  scheduleOverlayIdle(LANDED_SHOWN_MS);
 }
 
 // #255: when the option is on, every finished dictation also goes on the
@@ -910,7 +949,7 @@ async function transcribeAndPrint(wavBuffer, timing, recordStartBundleId, press)
       const budgetResult = latencyMs < 1000 ? "within" : "over";
       console.log(`[dictation] release-to-insertion: ${latencyMs.toFixed(1)}ms (${budgetResult} 1000ms budget)`);
     }
-    setUserVisibleState("idle");
+    void showLanded(result.text, lastDictationBundleId);
   } else if (result.status === "held") {
     console.log(`[dictation] injection held: ${result.reason}`);
     maybeCopyTranscript(result.text);
@@ -1075,7 +1114,10 @@ function notifyWindowState(rawState) {
   win.webContents.send("dictation-state", state);
 }
 
+let overlayEpoch = 0;
 function setUserVisibleState(state, details) {
+  overlayEpoch++;
+  clearTimeout(overlayIdleTimer);
   notifyWindowState(state);
   dictationActive = state === "recording" || state === "transcribing";
   if (dictationActive || state === "held") callCoordinator.overlayTaken();
@@ -1254,12 +1296,6 @@ ipcMain.on("sound-level", (event, level) => {
 function isOverlaySender(event) {
   return overlayWin && !overlayWin.isDestroyed() && event.sender === overlayWin.webContents;
 }
-
-ipcMain.on("copy-held-result", (event) => {
-  if (!isOverlaySender(event)) return;
-  const priorApp = recordingPresses.get(currentPressId)?.frontmostRead;
-  if (heldResultController.copy()) returnFocusTo(priorApp);
-});
 
 // Clicking a control on the pill makes macOS activate OpenStream even though
 // the pill is not focusable (app.hide() did not hand focus back), so activate

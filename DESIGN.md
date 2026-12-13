@@ -92,20 +92,23 @@ components:
 - Spacing steps are 8, 16, 24, 32, 48 and 64px. [A22]
 - List rows are 60px tall. [A22]
 - Navigation is a sidebar. [A25, A26]
+- Settings groups are accordion cards: collapsed, each shows its values in a 13px summary; one is open at a time; a search opens them all. [A39]
 
 ## Elevation & Depth
-- Things are separated by a surface with the {elevation.layer} shadow, with no lines. [A23]
+- Things are separated by a surface with the {elevation.layer} shadow, with no lines. The one exception is the four-step pipeline on Home, whose steps are joined by thin lines. [A23, A38]
 - Keep the shadows under the layers. [A29]
 
 ## Shapes
 - Cards have 22px corners, keycaps 12px, and buttons are fully round. [A21]
 
 ## Components
+- button-secondary has a neutral fill and no border; ghost buttons are transparent. [A42]
 - button-primary is solid: filled with the accent, on-accent text, weight 600. [A24]
 - input sits on the surface with a 1px {colors.input-border} border, {colors.input-border-dark} in dark: 3:1 against the surface, as WCAG 1.4.11 asks. [A24, A35]
 - card is a raised surface with {rounded.card} corners and the {elevation.layer} shadow. [A21, A23]
 - keycap has {rounded.keycap} corners. [A21]
-- problem-panel is a raised surface whose heading is in the danger colour. [A27]
+- problem-panel is a raised surface whose heading is in the danger colour. On Home the first failing step of the pipeline is the whole screen. [A27, A38]
+- held-text panel in the overlay takes the window's look: a 22px card, a danger heading in New York, a neutral inset for the text, one "Got it" button. The text is already on the clipboard. [A40, A41]
 - nav-sidebar: navigation is a sidebar. [A25, A26]
 
 ## Do's and Don'ts
@@ -119,6 +122,9 @@ components:
 
 ## Settled in the build
 - Motion: the overlay's spring (response 0.14 s, damping 0.62), as a cubic-bezier on the window; press 0.97 over 140 ms; nothing over 300 ms; Reduce Motion cuts every spring. [A33]
-- The moment of delight is Today: the day's word count large in New York, the last dictations stacked behind, counted from local History. Nothing shows when History is empty. [A34]
+- The moment of delight is Today, now one line under the pipeline: words today, and when and where the last dictation landed, counted from local History. Nothing shows when History is empty. [A34, A38]
+- The overlay shows a red dot, bars and m:ss while recording, "Writing…", then a tick and "N words in App". [A41]
+- The microphone opens only while the hotkey is held; Settings lists devices without opening one. [A43]
+- Where a staged version and a recorded answer differ, the staged version wins. [A37]
 - Voice is Warm: second person, full sentences. [A36]
 - Keycap font is SF Pro; JetBrains Mono stays for paths and scripts only. [A33]

@@ -1,20 +1,14 @@
+// The text that could not be placed. It goes on the clipboard the moment the
+// panel appears, so the person only has to paste it; the panel's one button
+// dismisses it.
 function createHeldResultController({ showHeldResult, hideHeldResult, writeClipboard }) {
   let heldText = null;
 
   return {
     hold(text) {
       heldText = text;
+      writeClipboard(text);
       showHeldResult(text);
-    },
-
-    copy() {
-      if (heldText === null) return false;
-      writeClipboard(heldText);
-      // Copy is the last thing the panel is for; leaving it up made it look
-      // like nothing happened.
-      heldText = null;
-      hideHeldResult();
-      return true;
     },
 
     dismiss() {
