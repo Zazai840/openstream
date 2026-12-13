@@ -77,7 +77,7 @@ When you do press it, OpenStream records the call's audio and your microphone on
 
 ## Status
 
-Beta. The latest release is `v1.1.0`. The on-device verification pass for `v1.0.0` is done. The known rough edges are proper nouns on short clips, a slower first dictation right after launch, and spoken numbers that come out as words. The full list and what's next are on the [issues page](https://github.com/Zazai840/openstream/issues); questions and ideas go in [Discussions](https://github.com/Zazai840/openstream/discussions).
+Beta. The latest release is `v1.3.0`. The on-device verification pass for `v1.0.0` is done. The known rough edges are proper nouns on short clips, a slower first dictation right after launch, and spoken numbers that come out as words. The full list and what's next are on the [issues page](https://github.com/Zazai840/openstream/issues); questions and ideas go in [Discussions](https://github.com/Zazai840/openstream/discussions).
 
 ## Development
 

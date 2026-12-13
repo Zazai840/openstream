@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Current state:** the latest release is `v1.1.0`; the sections after v1.0 say what has shipped since. The Phase 0 to 2 lists are the original plan. Where they name whisper.cpp or a model that has since changed, [ADR-0003](docs/adr/0003-parakeet-for-transcription.md) (Parakeet transcription) and [ADR-0005](docs/adr/0005-word-checked-light-edit.md) (Qwen3 rewrite model) are the current decisions.
+> **Current state:** the latest release is `v1.3.0`; the sections after v1.0 say what has shipped since. The Phase 0 to 2 lists are the original plan. Where they name whisper.cpp or a model that has since changed, [ADR-0003](docs/adr/0003-parakeet-for-transcription.md) (Parakeet transcription) and [ADR-0005](docs/adr/0005-word-checked-light-edit.md) (Qwen3 rewrite model) are the current decisions.
 
 Two contributors, working in parallel, shipping something usable at every phase. The strategy: build one thin vertical slice together first so the foundation is shared, then split into two independent tracks that rarely touch the same files, so neither of you blocks the other. Each phase ends in a tagged, runnable build — not just merged code.
 
