@@ -823,10 +823,8 @@ select.field option { color: initial; }
   .linkbtn:active,
   .sidebar__item:active { transform: none; }
   .switch::after { transition: background var(--dur-ui) var(--ease); }
-  .disclosure-chevron { transition: none; }
   .update > .card { animation: none; }
   .keys--lg .keycap,
-  .today__stack div,
   .drop-zone { transition: none; }
   .drop-zone--active { transform: none; }
   .progress__fill--indeterminate { animation: none; width: 100%; opacity: 0.5; }

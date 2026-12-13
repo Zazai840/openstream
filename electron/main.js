@@ -878,7 +878,9 @@ async function showLanded(text, bundleId) {
   dictationActive = false;
   setTrayState("idle");
   trackOverlayHover(false);
-  if (!overlayWin || overlayWin.isDestroyed() || callCoordinator.overlayFree()) return;
+  if (!overlayWin || overlayWin.isDestroyed()) return;
+  // A waiting call prompt gets the overlay back when the idle after the tick
+  // runs; offering it now would be drawn over by the tick.
   const epoch = ++overlayEpoch;
   let app = null;
   if (bundleId) {
@@ -952,7 +954,6 @@ async function transcribeAndPrint(wavBuffer, timing, recordStartBundleId, press)
     void showLanded(result.text, lastDictationBundleId);
   } else if (result.status === "held") {
     console.log(`[dictation] injection held: ${result.reason}`);
-    maybeCopyTranscript(result.text);
     recordingHistoryStore?.record({
       text: result.text,
       original: result.original,
@@ -1130,7 +1131,7 @@ function setUserVisibleState(state, details) {
   setTrayState(state);
   if (!overlayWin || overlayWin.isDestroyed()) return;
 
-  // After the key is released the pill stays up, saying "Transcribing…",
+  // After the key is released the pill stays up, saying "Writing…",
   // until the text lands or the result is held (it never takes focus).
   if (state === "recording" || state === "transcribing") {
     overlayFade.cancel();
@@ -1341,7 +1342,11 @@ ipcMain.on("call-pill-action", (event, action) => {
 
 ipcMain.on("dismiss-held-result", (event) => {
   if (!isOverlaySender(event)) return;
+  // The panel is focusable, so a click on it makes OpenStream frontmost;
+  // the paste it suggests must land where the person was typing.
+  const priorApp = recordingPresses.get(currentPressId)?.frontmostRead;
   heldResultController.dismiss();
+  returnFocusTo(priorApp);
 });
 
 ipcMain.on("recording-error", (event, message) => {

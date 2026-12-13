@@ -333,7 +333,7 @@ asked: Where a kept staged version and a recorded design answer differ, which wi
 shown:
 - the staged version wins, and the builder updates the answers and DESIGN.md
 - the recorded answer wins, and the version is changed to match
-picked: the staged version wins (the card's recommended default; the captain approved the build without answering)
+picked: not answered; the approval's write-in was about tabs. A38-A42 record each departure the approved plan named.
 where: card OPEN-140
 
 ## A38 · build · 2026-12-13

@@ -93,7 +93,7 @@ body {
   border-radius: 22px;
   color: var(--fg);
   font-size: 13px;
-  /* A sheen from a bright top edge down to the Paper tint, over the
+  /* A sheen from a bright top edge down to the surface tint, over the
      material. The edge is a half-pixel ring, not a border, so the glass has
      no box outline; a flat tint over the material read as a grey slab.
      --lvl (0..1, set from the voice level) brightens the ring while you
@@ -114,7 +114,7 @@ body {
   }
 }
 
-/* The held-text panel is solid Paper; main.js turns the vibrancy off for it. */
+/* The held-text panel is a solid card; main.js turns the vibrancy off for it. */
 body[data-state="held"] .overlay {
   background: var(--surface);
   box-shadow: none;
@@ -143,7 +143,7 @@ body[data-state="held"] .overlay {
   .overlay.is-leaving { transform: none; transition-duration: 120ms; }
 }
 
-/* --- recording / transcribing / editing strip (132 x 36 px window) --- */
+/* --- recording / transcribing / editing strip (172 x 44 px window) --- */
 
 .recording {
   position: relative;
@@ -233,7 +233,7 @@ body[data-state="landed"] .recording { display: none; }
   will-change: transform;
 }
 
-/* "Transcribing…" with a light sweep. */
+/* "Writing…" with a light sweep. */
 body[data-state="transcribing"] [data-status] {
   background: linear-gradient(100deg, var(--fg-hi) 0%, var(--fg-hi) 40%, color-mix(in srgb, var(--fg-hi) 35%, transparent) 50%, var(--fg-hi) 60%, var(--fg-hi) 100%);
   background-size: 250% 100%;

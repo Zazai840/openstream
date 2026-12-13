@@ -27,11 +27,11 @@ The panel shown while the user holds the key. It is the surface the app speaks t
 _Avoid_: HUD, popup, indicator
 
 **Held result**:
-The finished text from a completed recording that could not be placed at the cursor. It remains in the Push-to-talk overlay so the user can copy or dismiss it. It is not a Dictation because the text did not land.
+The finished text from a completed recording that could not be placed at the cursor. It remains in the Push-to-talk overlay so the user can dismiss it; the text is already on the clipboard. It is not a Dictation because the text did not land.
 _Avoid_: Failed dictation, lost text
 
 **Recording history** (#136):
-A local, persistent log of recent dictations - delivered and held alike - kept so a mis-delivery or a misheard word is recoverable without redictating. Distinct from a Held result: a Held result is one live entry in the overlay that disappears on copy or dismiss; history is a running log a delivered dictation joins too, bounded by a retention policy (#264) rather than curated - a configurable count cap and time window, both user-adjustable in Settings, whichever is hit first.
+A local, persistent log of recent dictations - delivered and held alike - kept so a mis-delivery or a misheard word is recoverable without redictating. Distinct from a Held result: a Held result is one live entry in the overlay that disappears on dismiss; history is a running log a delivered dictation joins too, bounded by a retention policy (#264) rather than curated - a configurable count cap and time window, both user-adjustable in Settings, whichever is hit first.
 _Avoid_: Transcript log, clipboard history
 
 **Failure count** (ADR-0006):

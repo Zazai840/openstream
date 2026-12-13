@@ -125,6 +125,5 @@ components:
 - The moment of delight is Today, now one line under the pipeline: words today, and when and where the last dictation landed, counted from local History. Nothing shows when History is empty. [A34, A38]
 - The overlay shows a red dot, bars and m:ss while recording, "Writing…", then a tick and "N words in App". [A41]
 - The microphone opens only while the hotkey is held; Settings lists devices without opening one. [A43]
-- Where a staged version and a recorded answer differ, the staged version wins. [A37]
 - Voice is Warm: second person, full sentences. [A36]
 - Keycap font is SF Pro; JetBrains Mono stays for paths and scripts only. [A33]
