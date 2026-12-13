@@ -327,3 +327,64 @@ shown:
 - 3 Editorial
 picked: 2 Warm
 where: card OPEN-105
+
+## A37 · build · 2026-12-13
+asked: Where a kept staged version and a recorded design answer differ, which wins
+shown:
+- the staged version wins, and the builder updates the answers and DESIGN.md
+- the recorded answer wins, and the version is changed to match
+picked: not answered; the approval's write-in was about tabs. A38-A42 record each departure the approved plan named.
+where: card OPEN-140
+
+## A38 · build · 2026-12-13
+asked: Home with its problem screens
+shown:
+- Proof Home: a four-step line (shortcut, microphone, speech, typing) joined by thin lines
+- the first failing step is the whole screen, with one button that fixes it
+- a refused microphone is a problem; "not asked yet" is not
+picked: Proof Home
+refines: A34 Today, A23 no lines
+where: card OPEN-140
+note: Today shrinks from the large number to one line ("N words today · last landed X ago in App"). The four steps are joined by thin lines. The sidebar stays, so A26 and A21 are untouched.
+
+## A39 · build · 2026-12-13
+asked: Settings density
+shown:
+- Proof Settings: groups collapse to a card with a 13px summary of their values, one open at a time, with a search that opens every group
+picked: Proof Settings
+refines: A22 density
+where: card OPEN-140
+
+## A40 · build · 2026-12-13
+asked: Text that cannot be placed
+shown:
+- Proof dictating: the text goes on the clipboard by itself and the panel says so, with one "Got it" button
+picked: copy it for the person
+where: card OPEN-140
+note: New behaviour. Before, the panel offered Copy and left the clipboard alone.
+
+## A41 · build · 2026-12-13
+asked: The dictating overlay
+shown:
+- recording: red dot, bars and a running m:ss time
+- writing: "Writing…"
+- landed: a tick and "N words in App"
+- held: the window's look, with a danger heading in New York
+picked: Proof dictating
+where: card OPEN-140
+
+## A42 · build · 2026-12-13
+asked: Secondary buttons
+shown:
+- a neutral fill, with no border
+picked: fill
+refines: A24 buttons
+where: card OPEN-140
+
+## A43 · build · 2026-12-13
+asked: Microphone
+shown:
+- Settings lists microphones from the device list and never opens one
+- the microphone opens only while the hotkey is held
+picked: never open the microphone to look at it
+where: captain's standing direction

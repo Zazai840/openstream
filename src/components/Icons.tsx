@@ -45,24 +45,6 @@ export const KeyboardIcon = svg(
   </>,
 );
 
-export const ShieldIcon = svg(<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" />);
-
-export const InputMonitorIcon = svg(
-  <>
-    <rect x="3" y="7" width="18" height="10" rx="2" />
-    <path d="M7 11h.01M11 11h.01M15 11h.01" />
-  </>,
-);
-
-export const MicIcon = svg(
-  <>
-    <rect x="9" y="3" width="6" height="12" rx="3" />
-    <path d="M6 11a6 6 0 0 0 12 0M12 17v4" />
-  </>,
-);
-
-export const WaveformIcon = svg(<path d="M4 12h4l2-5 4 10 2-5h4" />);
-
 export const ClockIcon = svg(
   <>
     <circle cx="12" cy="12" r="9" />
@@ -75,8 +57,6 @@ export const PhoneIcon = svg(
 );
 
 export const CheckIcon = svg(<path d="M5 13l4 4L19 7" />, 3);
-
-export const ChevronDownIcon = svg(<path d="M6 9l6 6 6-6" />, 2.5);
 
 export const FileIcon = svg(
   <path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z M14 3v5h5" />

@@ -3,7 +3,8 @@ const recordingStrip = document.querySelector("[data-recording]");
 const status = document.querySelector("[data-status]");
 const bars = Array.from(document.querySelectorAll("[data-bar]"));
 const heldText = document.querySelector("[data-held-text]");
-const copyButton = document.querySelector("[data-copy]");
+const timer = document.querySelector("[data-timer]");
+const landedText = document.querySelector("[data-landed-text]");
 const dismissButton = document.querySelector("[data-dismiss]");
 const cancelButton = document.querySelector("[data-cancel]");
 const { stepSpring } = window.openstreamSpring;
@@ -80,7 +81,22 @@ function setBars(levels) {
   });
 }
 
-const STATUS_TEXT = { recording: "Listening", transcribing: "Transcribing…", editing: "Editing" };
+const STATUS_TEXT = { recording: "Listening", transcribing: "Writing…", editing: "Editing" };
+
+// The running time of a recording, as m:ss.
+const TIMER_TICK_MS = 250;
+let recordingStartedAt = 0;
+let timerInterval = null;
+
+function showElapsed() {
+  const seconds = Math.floor((Date.now() - recordingStartedAt) / 1000);
+  timer.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+function stopTimer() {
+  clearInterval(timerInterval);
+  timerInterval = null;
+}
 
 function stopLeaving() {
   overlay.classList.remove("is-leaving", "is-hovered");
@@ -94,9 +110,13 @@ window.openstreamOverlay.onStateChange((state) => {
   if (state !== "edit-message") {
     status.textContent = STATUS_TEXT[state] ?? "Idle";
   }
+  stopTimer();
   if (state === "recording") {
     levelHistory.fill(IDLE_LEVEL);
     setBars(levelHistory);
+    recordingStartedAt = Date.now();
+    showElapsed();
+    timerInterval = setInterval(showElapsed, TIMER_TICK_MS);
   }
   if (state === "transcribing") {
     levelHistory.fill(IDLE_LEVEL);
@@ -145,15 +165,19 @@ window.openstreamOverlay.onSoundLevel((level) => {
   voiceLevel = Math.max(voiceLevel, speech);
 });
 
-window.openstreamOverlay.onHeldResult((text) => {
+// The text landed: say how much, and where.
+window.openstreamOverlay.onLanded(({ words, app }) => {
   stopLeaving();
-  heldText.textContent = text;
-  copyButton.textContent = "Copy";
-  document.body.dataset.state = "held";
+  stopTimer();
+  landedText.textContent = `${words} ${words === 1 ? "word" : "words"}${app ? ` in ${app}` : ""}`;
+  document.body.dataset.state = "landed";
 });
 
-copyButton.addEventListener("click", () => {
-  window.openstreamOverlay.copyHeldResult();
+window.openstreamOverlay.onHeldResult((text) => {
+  stopLeaving();
+  stopTimer();
+  heldText.textContent = text;
+  document.body.dataset.state = "held";
 });
 
 dismissButton.addEventListener("click", () => {

@@ -584,10 +584,13 @@ function createCaptureWindow() {
 // hideHeldResult() below can't drift from createOverlayWindow's initial
 // size the way it did once already (merge artifact: it briefly resized
 // back to the pre-redesign 180x52 instead of this).
-const OVERLAY_RESTING_SIZE = [132, 36];
+const OVERLAY_RESTING_SIZE = [172, 44];
 // A one-line message ("Copied", "Couldn't transcribe that") needs more room
 // than the waveform pill; the longest one is about 50 characters.
-const OVERLAY_MESSAGE_SIZE = [380, 36];
+const OVERLAY_MESSAGE_SIZE = [380, 44];
+// "✓ 12 words in Mail": the longest app names run to about 25 characters.
+const OVERLAY_LANDED_SIZE = [260, 44];
+const LANDED_SHOWN_MS = 1800;
 
 function resizeOverlay([width, height]) {
   if (!overlayWin || overlayWin.isDestroyed()) return;
@@ -704,6 +707,9 @@ const heldResultController = createHeldResultController({
 // Only the clicks on its buttons reach the window.
 const CALL_PILL_SIZE = [432, 40];
 let heldShowing = false;
+// The landed tick is on screen, or about to be: a call that starts now waits
+// and comes back through overlayFree when the tick's idle runs.
+let landedShowing = false;
 let dictationActive = false;
 // A second press can start while the first is still being transcribed, and the
 // first then reports "idle": this counts what dictationActive alone misses.
@@ -772,7 +778,7 @@ const callCoordinator = createCallCoordinator({
     hide: hideCallPill,
   },
   isDetectionEnabled: () => Boolean(settingsStore && settingsStore.get().detectCalls),
-  isOverlayBusy: () => dictationActive || heldShowing,
+  isOverlayBusy: () => dictationActive || heldShowing || landedShowing,
   newRecordingDir: newCallRecordingDir,
   writeMetadata: (record) =>
     fs.writeFileSync(path.join(path.dirname(record.micPath), "call.json"), JSON.stringify(record, null, 2)),
@@ -856,7 +862,46 @@ function showOverlayMessage(text) {
   positionOverlay();
   overlayWin.webContents.send("voice-edit-message", text);
   overlayWin.showInactive();
-  setTimeout(() => setUserVisibleState("idle"), 2000);
+  scheduleOverlayIdle(2000);
+}
+
+// The timer behind a message or a landed tick. Any newer overlay state
+// cancels it, so a message from the last dictation cannot end the next one.
+let overlayIdleTimer = null;
+function scheduleOverlayIdle(ms) {
+  clearTimeout(overlayIdleTimer);
+  overlayIdleTimer = setTimeout(() => setUserVisibleState("idle"), ms);
+}
+
+// The text went in: say how many words and into which app. This is the idle
+// state plus a short confirmation; it never shows or focuses the window.
+async function showLanded(text, bundleId) {
+  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+  notifyWindowState("idle");
+  dictationActive = false;
+  setTrayState("idle");
+  trackOverlayHover(false);
+  if (!overlayWin || overlayWin.isDestroyed()) return;
+  landedShowing = true;
+  // A waiting call prompt gets the overlay back when the idle after the tick
+  // runs; offering it now would be drawn over by the tick.
+  const epoch = ++overlayEpoch;
+  let app = null;
+  if (bundleId) {
+    // A cold Spotlight lookup can take seconds; the tick is worth more on time.
+    const names = await Promise.race([
+      appNameLookup.lookup([bundleId]),
+      new Promise((resolve) => setTimeout(() => resolve({}), 400)),
+    ]);
+    app = names[bundleId] ?? null;
+  }
+  if (epoch !== overlayEpoch || !overlayWin || overlayWin.isDestroyed()) return;
+  overlayFade.cancel();
+  resizeOverlay(OVERLAY_LANDED_SIZE);
+  positionOverlay();
+  overlayWin.webContents.send("dictation-landed", { words, app });
+  overlayWin.showInactive();
+  scheduleOverlayIdle(LANDED_SHOWN_MS);
 }
 
 // #255: when the option is on, every finished dictation also goes on the
@@ -910,10 +955,9 @@ async function transcribeAndPrint(wavBuffer, timing, recordStartBundleId, press)
       const budgetResult = latencyMs < 1000 ? "within" : "over";
       console.log(`[dictation] release-to-insertion: ${latencyMs.toFixed(1)}ms (${budgetResult} 1000ms budget)`);
     }
-    setUserVisibleState("idle");
+    void showLanded(result.text, lastDictationBundleId);
   } else if (result.status === "held") {
     console.log(`[dictation] injection held: ${result.reason}`);
-    maybeCopyTranscript(result.text);
     recordingHistoryStore?.record({
       text: result.text,
       original: result.original,
@@ -922,7 +966,7 @@ async function transcribeAndPrint(wavBuffer, timing, recordStartBundleId, press)
       reason: result.reason,
     });
     if (soundCuesEnabled()) soundCues.dictationHeld();
-    setUserVisibleState("held", { text: result.text, reason: result.reason });
+    setUserVisibleState("held", { text: result.text, reason: result.reason, startApp: recordStartBundleId });
   } else if (result.status === "failed") {
     console.error(`[dictation] ${result.stage} failed: ${result.reason}`);
     // #254: don't drop to idle in silence - a failed transcription looks
@@ -1075,20 +1119,24 @@ function notifyWindowState(rawState) {
   win.webContents.send("dictation-state", state);
 }
 
+let overlayEpoch = 0;
 function setUserVisibleState(state, details) {
+  overlayEpoch++;
+  landedShowing = false;
+  clearTimeout(overlayIdleTimer);
   notifyWindowState(state);
   dictationActive = state === "recording" || state === "transcribing";
   if (dictationActive || state === "held") callCoordinator.overlayTaken();
   if (state === "held") {
     setTrayState("idle");
-    heldResultController.hold(details.text);
+    heldResultController.hold(details.text, details.startApp);
     return;
   }
 
   setTrayState(state);
   if (!overlayWin || overlayWin.isDestroyed()) return;
 
-  // After the key is released the pill stays up, saying "Transcribing…",
+  // After the key is released the pill stays up, saying "Writing…",
   // until the text lands or the result is held (it never takes focus).
   if (state === "recording" || state === "transcribing") {
     overlayFade.cancel();
@@ -1255,12 +1303,6 @@ function isOverlaySender(event) {
   return overlayWin && !overlayWin.isDestroyed() && event.sender === overlayWin.webContents;
 }
 
-ipcMain.on("copy-held-result", (event) => {
-  if (!isOverlaySender(event)) return;
-  const priorApp = recordingPresses.get(currentPressId)?.frontmostRead;
-  if (heldResultController.copy()) returnFocusTo(priorApp);
-});
-
 // Clicking a control on the pill makes macOS activate OpenStream even though
 // the pill is not focusable (app.hide() did not hand focus back), so activate
 // the app the user was in. NSRunningApplication.activate only raises it:
@@ -1305,7 +1347,9 @@ ipcMain.on("call-pill-action", (event, action) => {
 
 ipcMain.on("dismiss-held-result", (event) => {
   if (!isOverlaySender(event)) return;
-  heldResultController.dismiss();
+  // The panel is focusable, so a click on it makes OpenStream frontmost;
+  // the paste it suggests must land where the person was typing.
+  returnFocusTo(heldResultController.dismiss());
 });
 
 ipcMain.on("recording-error", (event, message) => {

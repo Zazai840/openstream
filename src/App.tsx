@@ -74,7 +74,7 @@ export default function App() {
         {page === "calls" && <Calls />}
         {page === "files" && <FileTranscription />}
         {page === "permissions" && <Permissions onDone={() => navigate("home")} />}
-        {page === "home" && <Home navigate={navigate} />}
+        {page === "home" && <Home />}
       </div>
     </div>
   );

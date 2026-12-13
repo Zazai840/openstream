@@ -10,6 +10,9 @@ contextBridge.exposeInMainWorld("openstreamOverlay", {
   onHeldResult(callback) {
     ipcRenderer.on("held-result", (_event, text) => callback(text));
   },
+  onLanded(callback) {
+    ipcRenderer.on("dictation-landed", (_event, details) => callback(details));
+  },
   onVoiceEditMessage(callback) {
     ipcRenderer.on("voice-edit-message", (_event, text) => callback(text));
   },
@@ -27,9 +30,6 @@ contextBridge.exposeInMainWorld("openstreamOverlay", {
   },
   cancelDictation() {
     ipcRenderer.send("cancel-dictation");
-  },
-  copyHeldResult() {
-    ipcRenderer.send("copy-held-result");
   },
   dismissHeldResult() {
     ipcRenderer.send("dismiss-held-result");

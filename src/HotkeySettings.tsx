@@ -7,7 +7,8 @@ export const SHORTCUT_CAPTURE_PROMPT = "Press Option, Command, Control, Fn, Caps
 export const SHORTCUT_GUIDANCE =
   "F1–F12 require the top row to be in function-key mode. F13–F19 depend on keyboard support. Choose one standalone key: Option, Command, Control, Fn, or Caps Lock. OpenStream cannot reliably detect whether macOS or another app also uses a key. Fn and Caps Lock may not produce a usable event on every keyboard.";
 
-export default function HotkeySettings() {
+// The shortcut and its change flow, shared by Settings and Home's Change key.
+export function useShortcutChange() {
   const [shortcut, setShortcut] = useState<StoredHotkey | null>(null);
   const [recording, setRecording] = useState(false);
   const [shortcutChangePending, setShortcutChangePending] = useState(false);
@@ -97,18 +98,21 @@ export default function HotkeySettings() {
     };
   }, [recording]);
 
-  return (
-    <ShortcutRow
-      shortcut={shortcut}
-      recording={recording}
-      pending={shortcutChangePending}
-      error={error}
-      onChange={() => {
-        setError(null);
-        setRecording(true);
-      }}
-    />
-  );
+  return {
+    shortcut,
+    recording,
+    pending: shortcutChangePending,
+    error,
+    change() {
+      setError(null);
+      setRecording(true);
+    },
+  };
+}
+
+export default function HotkeySettings() {
+  const { shortcut, recording, pending, error, change } = useShortcutChange();
+  return <ShortcutRow shortcut={shortcut} recording={recording} pending={pending} error={error} onChange={change} />;
 }
 
 // The F-key guidance is only useful while picking a key, so it shows only
