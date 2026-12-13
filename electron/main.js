@@ -707,6 +707,12 @@ const heldResultController = createHeldResultController({
 // Only the clicks on its buttons reach the window.
 const CALL_PILL_SIZE = [432, 40];
 let heldShowing = false;
+// The landed tick is on screen, or about to be: a call that starts now waits
+// and comes back through overlayFree when the tick's idle runs.
+let landedShowing = false;
+// Where the person was typing when the held dictation started. The press that
+// recorded it is already gone by the time the panel can show.
+let heldPriorApp = null;
 let dictationActive = false;
 // A second press can start while the first is still being transcribed, and the
 // first then reports "idle": this counts what dictationActive alone misses.
@@ -775,7 +781,7 @@ const callCoordinator = createCallCoordinator({
     hide: hideCallPill,
   },
   isDetectionEnabled: () => Boolean(settingsStore && settingsStore.get().detectCalls),
-  isOverlayBusy: () => dictationActive || heldShowing,
+  isOverlayBusy: () => dictationActive || heldShowing || landedShowing,
   newRecordingDir: newCallRecordingDir,
   writeMetadata: (record) =>
     fs.writeFileSync(path.join(path.dirname(record.micPath), "call.json"), JSON.stringify(record, null, 2)),
@@ -879,6 +885,7 @@ async function showLanded(text, bundleId) {
   setTrayState("idle");
   trackOverlayHover(false);
   if (!overlayWin || overlayWin.isDestroyed()) return;
+  landedShowing = true;
   // A waiting call prompt gets the overlay back when the idle after the tick
   // runs; offering it now would be drawn over by the tick.
   const epoch = ++overlayEpoch;
@@ -962,6 +969,7 @@ async function transcribeAndPrint(wavBuffer, timing, recordStartBundleId, press)
       reason: result.reason,
     });
     if (soundCuesEnabled()) soundCues.dictationHeld();
+    heldPriorApp = recordStartBundleId;
     setUserVisibleState("held", { text: result.text, reason: result.reason });
   } else if (result.status === "failed") {
     console.error(`[dictation] ${result.stage} failed: ${result.reason}`);
@@ -1118,6 +1126,7 @@ function notifyWindowState(rawState) {
 let overlayEpoch = 0;
 function setUserVisibleState(state, details) {
   overlayEpoch++;
+  landedShowing = false;
   clearTimeout(overlayIdleTimer);
   notifyWindowState(state);
   dictationActive = state === "recording" || state === "transcribing";
@@ -1344,7 +1353,8 @@ ipcMain.on("dismiss-held-result", (event) => {
   if (!isOverlaySender(event)) return;
   // The panel is focusable, so a click on it makes OpenStream frontmost;
   // the paste it suggests must land where the person was typing.
-  const priorApp = recordingPresses.get(currentPressId)?.frontmostRead;
+  const priorApp = heldPriorApp;
+  heldPriorApp = null;
   heldResultController.dismiss();
   returnFocusTo(priorApp);
 });
