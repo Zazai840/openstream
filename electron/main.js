@@ -710,9 +710,6 @@ let heldShowing = false;
 // The landed tick is on screen, or about to be: a call that starts now waits
 // and comes back through overlayFree when the tick's idle runs.
 let landedShowing = false;
-// Where the person was typing when the held dictation started. The press that
-// recorded it is already gone by the time the panel can show.
-let heldPriorApp = null;
 let dictationActive = false;
 // A second press can start while the first is still being transcribed, and the
 // first then reports "idle": this counts what dictationActive alone misses.
@@ -969,8 +966,7 @@ async function transcribeAndPrint(wavBuffer, timing, recordStartBundleId, press)
       reason: result.reason,
     });
     if (soundCuesEnabled()) soundCues.dictationHeld();
-    heldPriorApp = recordStartBundleId;
-    setUserVisibleState("held", { text: result.text, reason: result.reason });
+    setUserVisibleState("held", { text: result.text, reason: result.reason, startApp: recordStartBundleId });
   } else if (result.status === "failed") {
     console.error(`[dictation] ${result.stage} failed: ${result.reason}`);
     // #254: don't drop to idle in silence - a failed transcription looks
@@ -1133,7 +1129,7 @@ function setUserVisibleState(state, details) {
   if (dictationActive || state === "held") callCoordinator.overlayTaken();
   if (state === "held") {
     setTrayState("idle");
-    heldResultController.hold(details.text);
+    heldResultController.hold(details.text, details.startApp);
     return;
   }
 
@@ -1353,10 +1349,7 @@ ipcMain.on("dismiss-held-result", (event) => {
   if (!isOverlaySender(event)) return;
   // The panel is focusable, so a click on it makes OpenStream frontmost;
   // the paste it suggests must land where the person was typing.
-  const priorApp = heldPriorApp;
-  heldPriorApp = null;
-  heldResultController.dismiss();
-  returnFocusTo(priorApp);
+  returnFocusTo(heldResultController.dismiss());
 });
 
 ipcMain.on("recording-error", (event, message) => {

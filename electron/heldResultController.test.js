@@ -37,3 +37,18 @@ test("dismissing hides the panel once and leaves the clipboard alone", () => {
   assert.equal(hides, 1);
   assert.deepEqual(clipboardWrites, ["Old dictation."]);
 });
+
+// Source: review of the held panel - clicking Got it makes OpenStream frontmost,
+// so dismiss must hand back the app the dictation started in.
+test("dismissing returns the app the held dictation started in, once", () => {
+  const controller = createHeldResultController({
+    showHeldResult() {},
+    hideHeldResult() {},
+    writeClipboard() {},
+  });
+
+  controller.hold("Text that could not be typed.", "com.apple.Notes");
+
+  assert.equal(controller.dismiss(), "com.apple.Notes");
+  assert.equal(controller.dismiss(), null);
+});
