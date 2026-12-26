@@ -1937,10 +1937,26 @@ app.whenReady().then(() => {
     // that silently does nothing is indistinguishable from a broken hotkey.
     transcriptionHelper.onStatusChange((status) => reflectModelStatus("transcription", status));
   };
+  // llama-server keeps the prompt it last read, so one throwaway edit spares
+  // the first dictation about 0.35 s of reading the fixed instructions.
+  // Refused until the model has loaded, hence the retries.
+  const primeLightEdit = async () => {
+    const deadline = Date.now() + 60_000;
+    while (Date.now() < deadline) {
+      try {
+        await lightEdit.edit("hello");
+        return;
+      } catch {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      }
+    }
+    console.error("[light edit] priming never succeeded, so the first long dictation will be slower");
+  };
   const startRewriteServer = () => {
     rewriteModelReady = true;
     rewriteModelServer.start();
     rewriteModelServer.onStatusChange((status) => reflectModelStatus("rewrite", status));
+    primeLightEdit();
   };
 
   // #257: park the model servers after a long idle, reload on the next
