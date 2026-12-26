@@ -46,9 +46,9 @@ procedures live in the other files in this folder (the voice-edit matrix has no 
 
 ## Root cause worth recording: the frontmost-app tracker
 
-The Notes regression (`upstream #307`) and the cold-start finding are the same underlying issue. Context detection used to take the frontmost app from `RealAppSwitchTracker`, which polls `NSWorkspace.shared.frontmostApplication` — a value that lags and, when the app is launched from a terminal, can freeze at whatever was frontmost at launch (the `upstream #113` / `upstream #173` class of bug). Injection re-resolves the real focused element every time, so the *text* always landed correctly — but the *break-safe verdict* was computed against the wrong app.
+The Notes regression (`upstream #307`) and the cold-start finding are the same underlying issue. Context detection used to take the frontmost app from `RealAppSwitchTracker`, which at the time polled `NSWorkspace.shared.frontmostApplication` — a value that lags and, when the app is launched from a terminal, can freeze at whatever was frontmost at launch (the `upstream #113` / `upstream #173` class of bug). Injection re-resolves the real focused element every time, so the *text* always landed correctly — but the *break-safe verdict* was computed against the wrong app.
 
-The fix (`upstream #318`): read the focused application from the AX system-wide element (`kAXFocusedApplicationAttribute`) instead of the NSWorkspace tracker, so "which app am I typing into" comes from the same source injection uses. The tracker stays only for the `upstream #62` settle guard, which is about timing, not identity. That system-wide read is cold for the first dictation after launch — hence the residual in `upstream #333`.
+The fix (`upstream #318`): read the focused application from the AX system-wide element (`kAXFocusedApplicationAttribute`) instead of the NSWorkspace tracker, so "which app am I typing into" comes from the same source injection uses. The tracker stays for the `upstream #62` settle guard, stopping character-by-character typing on an app switch, and as a fallback if AX cannot report the focused app. It now observes workspace activations on the main run loop while a serial worker handles stdin and injection. The system-wide AX read remains the primary answer for context detection.
 
 ## The cold first dictation, explained
 
