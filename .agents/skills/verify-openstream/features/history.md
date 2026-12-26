@@ -13,5 +13,4 @@ Lists past dictations with the app each went into.
 
 ## Known traps
 
-- The row below it, from the first dictation after launch, names the wrong app: the known fault in [dictation.md](dictation.md).
 - Copy is not pressed: it would replace what the person has on their clipboard.

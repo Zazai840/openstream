@@ -137,45 +137,6 @@ public final class RealFocusResolver: FocusResolving {
         self.log = log
     }
 
-    // #228 verification: for a while after launch the system-wide AX read
-    // returns kAXErrorCannotComplete (-25204) and keeps returning it through
-    // a dictation's whole retry budget, so the first dictation falls back to
-    // the NSWorkspace tracker - the path #318 exists to avoid. The
-    // verification run also showed that an app-scoped read (what the
-    // injection path does) is what actually thaws the channel: a bespoke
-    // system-wide read on its own never succeeded, but the system-wide read
-    // in the second real dictation - right after the first dictation's
-    // injection ran an app-scoped read - was instant.
-    //
-    // So this pokes the frontmost app the way injection does, then tries the
-    // system-wide read, on a background thread that pumps its own run loop
-    // (AX replies can need one). It keeps at it for a minute, which covers
-    // the user switching from the launch terminal to whatever they dictate
-    // into - the frontmost app at second 0 (the terminal) may have a slow
-    // AX tree, so warming only really lands once they're in a real target.
-    public func warmUp() {
-        let start = Date()
-        while Date().timeIntervalSince(start) < 60 {
-            if let app = tracker.currentFrontmostApp() {
-                let appElement = AXUIElementCreateApplication(app.processIdentifier)
-                AXUIElementSetMessagingTimeout(appElement, 2.0)
-                AXUIElementSetAttributeValue(appElement, "AXManualAccessibility" as CFString, kCFBooleanTrue)
-                var focusedRef: CFTypeRef?
-                _ = AXUIElementCopyAttributeValue(appElement, kAXFocusedUIElementAttribute as CFString, &focusedRef)
-            }
-
-            let systemWide = AXUIElementCreateSystemWide()
-            AXUIElementSetMessagingTimeout(systemWide, 2.0)
-            var appRef: CFTypeRef?
-            if AXUIElementCopyAttributeValue(systemWide, kAXFocusedApplicationAttribute as CFString, &appRef) == .success {
-                log("focus resolver warmed up after \(Int(Date().timeIntervalSince(start)))s")
-                return
-            }
-            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
-        }
-        log("focus resolver warm-up never succeeded in 60s - the first dictation may fall back to the tracker")
-    }
-
     // The application that owns the focused UI element, read straight from
     // the system-wide AX element rather than the NSWorkspace tracker.
     //
@@ -193,12 +154,11 @@ public final class RealFocusResolver: FocusResolving {
     // stability, not identity. Falls back to the tracker if the AX read
     // fails.
     //
-    // That read can return kAXErrorCannotComplete (-25204) transiently -
-    // a messaging timeout, most likely right after the transcription model
-    // has had the machine busy. Falling straight back to the tracker there
-    // reintroduces the exact bug this method exists to fix, so retry within
-    // a budget first (the same shape as resolveFocusedElementWithin). The
-    // happy path still returns on the first attempt and costs nothing.
+    // That read answers kAXErrorCannotComplete (-25204) for good in a process
+    // with no window server connection, which main.swift opens at start. For
+    // any passing failure, retry within a budget before trusting the tracker
+    // (the same shape as resolveFocusedElementWithin). The happy path still
+    // returns on the first attempt and costs nothing.
     private func frontmostApp(deadlineMs: Double, budgetMs: Double) -> NSRunningApplication? {
         let start = Date()
         var lastError = AXError.success
@@ -391,9 +351,8 @@ public final class RealClipboardPaster: ClipboardPasting {
     private func synthesizeCmdV() {
         // #368: a `.hidSystemState` source ORs the live hardware modifier
         // flags into the event at post time. When the paste fires within a
-        // few hundred ms of the push-to-talk key release - which it does on
-        // every dictation after the first, once the AX channel is warm -
-        // that key's modifier is still settling, so the paste goes out as
+        // few hundred ms of the push-to-talk key release, that key's
+        // modifier is still settling, so the paste goes out as
         // Cmd+<that modifier>+V and the app ignores it. A `.privateState`
         // source carries exactly the flags we set, nothing else.
         let source = CGEventSource(stateID: .privateState)
