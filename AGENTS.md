@@ -8,6 +8,10 @@ Issues live in this repo's GitHub Issues. See `docs/agents/issue-tracker.md`.
 
 Single-context layout (`CONTEXT.md` + `docs/adr/` at the repo root). See `docs/agents/domain.md`.
 
+### App check list
+
+When a change touches dictation, calls, files, history or term corrections, open the `verify-openstream` skill in `.agents/skills/` and run only that feature's check before asking for a merge.
+
 ## Invariants
 
 ### The desktop window must never be opened or focused from the dictation pipeline
