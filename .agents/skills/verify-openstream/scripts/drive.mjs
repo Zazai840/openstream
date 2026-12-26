@@ -258,20 +258,16 @@ async function dictateInto(id, name) {
 
 async function dictation() {
   const id = "84-121123-0027";
-  // The first dictation after a launch has a known fault of its own, which only a
-  // dictation clears, so it is judged apart from the rest.
-  if (!state().firstDone) {
-    const first = await dictateInto(id, "first-dictation");
-    saveState({ firstDone: true });
-    pass(`first dictation after launch: typed into TextEdit, ${assertHeard(id, first.landed)}, ${first.latency} after release`);
-    if (first.app !== "com.apple.TextEdit") note(`KNOWN FAULT first dictation after launch: filed under ${first.app}, not TextEdit`);
+  // The first dictation after a launch once named the wrong app and was slow while
+  // every later one was right, so a run that starts with it judges both.
+  for (const name of state().dictatedBefore ? ["dictation"] : ["first-dictation", "dictation"]) {
+    const { landed, latency, app } = await dictateInto(id, name);
+    const heard = assertHeard(id, landed);
+    assert.equal(app, "com.apple.TextEdit", `${name} was filed under the wrong app`);
+    assert(parseFloat(latency) < 1000, `${name}: ${latency} from release to text, over one second`);
+    saveState({ dictatedBefore: true, dictated: landed.trim() });
+    pass(`${name}: "${landed.trim()}" typed once into TextEdit, ${heard}, ${latency} after release, microphone closed`);
   }
-  const { landed, latency, app } = await dictateInto(id, "dictation");
-  const heard = assertHeard(id, landed);
-  assert.equal(app, "com.apple.TextEdit", "the dictation was filed under the wrong app");
-  assert(parseFloat(latency) < 1000, `${latency} from release to text, over one second`);
-  saveState({ dictated: landed.trim() });
-  pass(`dictation: "${landed.trim()}" typed once into TextEdit, ${heard}, ${latency} after release, microphone closed`);
 }
 
 async function call(kind) {

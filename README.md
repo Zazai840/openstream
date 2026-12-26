@@ -67,7 +67,7 @@ macOS makes you allow three things, once: Microphone, Input Monitoring and Acces
   | Paragraph breaks added (4 or more sentences, break-safe app) | adds 0.3 to 1.1 s |
   | Browser targets (settle before paste) | about 880 ms |
 
-  The one-second target applies to short dictations. Long ones pay for the light edit and break placement, which is the trade in [ADR-0005](docs/adr/0005-word-checked-light-edit.md); dictations over 200 words skip the edit. The first dictation after launch is slower (about 1.3 to 1.8 s).
+  The one-second target applies to short dictations. Long ones pay for the light edit and break placement, which is the trade in [ADR-0005](docs/adr/0005-word-checked-light-edit.md); dictations over 200 words skip the edit.
 
 ## Calls
 
@@ -77,7 +77,7 @@ When you do press it, OpenStream records the call's audio and your microphone on
 
 ## Status
 
-Beta. The latest release is `v1.3.0`. The on-device verification pass for `v1.0.0` is done. The known rough edges are proper nouns on short clips, a slower first dictation right after launch, and spoken numbers that come out as words. The full list and what's next are on the [issues page](https://github.com/Zazai840/openstream/issues); questions and ideas go in [Discussions](https://github.com/Zazai840/openstream/discussions).
+Beta. The latest release is `v1.3.0`. The on-device verification pass for `v1.0.0` is done. The known rough edges are proper nouns on short clips and spoken numbers that come out as words. The full list and what's next are on the [issues page](https://github.com/Zazai840/openstream/issues); questions and ideas go in [Discussions](https://github.com/Zazai840/openstream/discussions).
 
 ## Development
 

@@ -56,7 +56,7 @@ Dictation and corrections open a TextEdit of their own in front for about ten se
 
 ## Proof
 
-Everything is in `$TMPDIR/openstream-check/proof`: `results.txt` (one line per check), pictures, transcripts and `app.log`. Look at the pictures; a PASS line does not judge how a screen looks. A `KNOWN FAULT` line is an app fault that is already recorded, not a pass.
+Everything is in `$TMPDIR/openstream-check/proof`: `results.txt` (one line per check), pictures, transcripts and `app.log`. Look at the pictures; a PASS line does not judge how a screen looks.
 
 Pictures and `app.log` can name other apps on the computer. Read them before sharing them, and never commit them.
 

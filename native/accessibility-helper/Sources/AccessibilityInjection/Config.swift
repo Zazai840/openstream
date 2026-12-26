@@ -34,9 +34,8 @@ public struct Config {
     public var pasteFirstBundleIds: Set<String>
     // #368: Google Docs re-focuses its hidden editing iframe a beat after
     // key focus returns to the browser. A paste fired inside that beat -
-    // which a warm dictation does, ~150ms after the hotkey release - lands
-    // nowhere. Wait this long before pasting into a pasteFirst app. The
-    // first, cold dictation already clears it via the AX warm-up.
+    // which a dictation does, ~150ms after the hotkey release - lands
+    // nowhere. Wait this long before pasting into a pasteFirst app.
     public var browserPasteSettleMs: Double
 
     public init(

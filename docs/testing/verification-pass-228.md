@@ -36,7 +36,7 @@ procedures live in the other files in this folder (the voice-edit matrix has no 
 
 | Finding | Detail | Tracked |
 |---|---|---|
-| **Cold first dictation** | The first dictation after launch takes ~1.3–1.8 s and its context read falls back to the NSWorkspace tracker, because the system-wide AX read returns `kAXErrorCannotComplete` (-25204) until an app-scoped AX call has thawed the messaging channel. Every dictation after the first is instant and resolves context from AX. Two warm-up attempts shipped (`upstream #329`, `upstream #331`); the residual is `upstream #333`. The failure mode — a stale tracker giving the wrong break-safe verdict — is narrow and did not occur in testing. |
+| **Cold first dictation** | The first dictation after launch takes ~1.3–1.8 s and its context read falls back to the NSWorkspace tracker, because the system-wide AX read returns `kAXErrorCannotComplete` (-25204) until an app-scoped AX call has thawed the messaging channel. Every dictation after the first is instant and resolves context from AX. Two warm-up attempts shipped (`upstream #329`, `upstream #331`); the residual is `upstream #333`. The failure mode — a stale tracker giving the wrong break-safe verdict — is narrow and did not occur in testing. **Fixed since; the cause given here was wrong, see [below](#the-cold-first-dictation-explained).** |
 | **Transcription accuracy on short clips** | Parakeet mishears proper nouns and some words on brief utterances ("world" → "Wald", "Nabil" → "Nabeel"). | `upstream #321` (correction table), `upstream #322` (FluidAudio keyword boosting), `upstream #171` (eval corpus to measure it) |
 | **Spoken numbers spelled out** | "twenty three" produces "twenty three", not "23". The rules engine only converts number words in a currency context today. | `upstream #332` |
 
@@ -49,6 +49,10 @@ procedures live in the other files in this folder (the voice-edit matrix has no 
 The Notes regression (`upstream #307`) and the cold-start finding are the same underlying issue. Context detection used to take the frontmost app from `RealAppSwitchTracker`, which polls `NSWorkspace.shared.frontmostApplication` — a value that lags and, when the app is launched from a terminal, can freeze at whatever was frontmost at launch (the `upstream #113` / `upstream #173` class of bug). Injection re-resolves the real focused element every time, so the *text* always landed correctly — but the *break-safe verdict* was computed against the wrong app.
 
 The fix (`upstream #318`): read the focused application from the AX system-wide element (`kAXFocusedApplicationAttribute`) instead of the NSWorkspace tracker, so "which app am I typing into" comes from the same source injection uses. The tracker stays only for the `upstream #62` settle guard, which is about timing, not identity. That system-wide read is cold for the first dictation after launch — hence the residual in `upstream #333`.
+
+## The cold first dictation, explained
+
+The accessibility helper had no connection to the macOS window server when it started, and the system-wide read of the focused app returns -25204 for as long as a process has none. Neither waiting nor an app-scoped read opens one. The first dictation cleared the fault because its synthetic paste did, which is why both warm-up attempts failed. The helper now connects at start (`NSApplication.shared` in `main.swift`) and the warm-up is gone.
 
 ## Found after the pass: Google Docs (`upstream #368`)
 

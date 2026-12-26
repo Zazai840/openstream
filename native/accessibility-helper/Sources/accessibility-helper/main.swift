@@ -60,6 +60,11 @@ if arguments.count >= 2 {
     }
 }
 
+// Connects this process to the window server. Without that connection the
+// system-wide AX read of the focused app always fails with -25204, and the
+// first dictation is filed under whichever app was in front before.
+_ = NSApplication.shared
+
 let tracker = RealAppSwitchTracker()
 
 // NSWorkspace notifications need a pumping run loop to arrive, and the main
@@ -72,11 +77,6 @@ Thread {
 
 let config = Config()
 let focusResolver = RealFocusResolver(tracker: tracker, log: eprint)
-
-// Prime the AX messaging channel so the first dictation doesn't spend its
-// whole retry budget timing out (#228). Off-thread - it must not hold up
-// the `ready` line below.
-Thread { focusResolver.warmUp() }.start()
 let engine = InjectionEngine(
     config: config,
     focusResolver: focusResolver,
