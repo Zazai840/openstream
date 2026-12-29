@@ -2,12 +2,11 @@ name: Native
 
 # The slow check: compiles the Swift helpers, runs their Swift tests and the
 # real rewrite-model tests, all of which need a Mac. It runs on every pull
-# request and on every push to main. The plan job skips it only when it can
-# prove the skip: a pull request whose changes are all markdown or docs images,
-# or a main push whose exact tree a passed pull request run tested, while main
-# already holds that run's speech library cache. Any error in the plan job
-# decides to run the full check, so a skip is never a guess. A skipped job
-# still reads green for a required status check.
+# request and on every push to main. The plan job skips it for one case only:
+# a pull request whose changes are all markdown or docs images. Pushes to main
+# always run it, so main keeps its own speech library cache and checks every
+# merged tree. Any error in the plan job runs the full check, so a skip is
+# never a guess. A skipped job still reads green for a required status check.
 on:
   pull_request:
     branches: [main]
@@ -27,7 +26,6 @@ jobs:
       run: ${{ steps.decide.outputs.run }}
     permissions:
       contents: read
-      actions: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,18 +33,14 @@ jobs:
 
       - id: decide
         env:
-          GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          REPO: ${{ github.repository }}
-          SPEECH_KEY_PREFIX: speech-library-${{ hashFiles('native/transcription-helper/Package.resolved') }}-swift-
         run: |
-          # Each check returns 0 only for a proven skip. Errors return 1 (run the
-          # full check), so they are never inside an `if` that hides them.
+          # Returns 0 only when every changed file is markdown or a doc image.
+          # Anything else, including a script moved into docs/ and a file renamed
+          # out of code (both sides of a rename are listed), keeps the full check.
+          # Any error returns 1, which runs the full check.
           pr_is_docs_only() {
-            # Only markdown and doc images skip. Anything else, including a
-            # script moved into docs/ and a file renamed out of code (both sides
-            # of a rename are listed), keeps the full check.
             git diff -z --name-only --no-renames "$BASE_SHA" HEAD > "$RUNNER_TEMP/changed" || return 1
             local file
             while IFS= read -r -d '' file; do
@@ -58,37 +52,10 @@ jobs:
             return 0
           }
 
-          main_can_skip() {
-            # A main push skips only when a passed pull request native job tested
-            # this exact tree (its artifact records the tree it checked out), and
-            # main already holds that run's full cache key. A cache written on a
-            # pull request is not visible to main, so main must have saved its own.
-            local tree run_ids id dir tested_tree cache_key main_keys
-            local key_re='^speech-library-[0-9a-f]{64}-swift-[0-9a-f]{16}$'
-            tree="$(git rev-parse 'HEAD^{tree}')" || return 1
-            run_ids="$(gh run list --repo "$REPO" --workflow native.yml --event pull_request --status success --limit 30 --json databaseId --jq '.[].databaseId')" || return 1
-            for id in $run_ids; do
-              dir="$RUNNER_TEMP/tested-$id"
-              mkdir -p "$dir" || return 1
-              # A run with no artifact skipped its native job or failed it.
-              gh run download "$id" --repo "$REPO" --name tested-tree --dir "$dir" >/dev/null 2>&1 || continue
-              tested_tree="$(sed -n 's/^tree=//p' "$dir/tested.txt")" || return 1
-              cache_key="$(sed -n 's/^cache=//p' "$dir/tested.txt")" || return 1
-              [ "$tested_tree" = "$tree" ] || continue
-              # Reject a missing or malformed key before it reaches the lookup,
-              # where an empty key would list every cache.
-              [[ $cache_key =~ $key_re ]] || continue
-              [[ $cache_key == "$SPEECH_KEY_PREFIX"* ]] || continue
-              main_keys="$(gh cache list --repo "$REPO" --ref refs/heads/main --key "$cache_key" --json key --jq '.[].key')" || return 1
-              printf '%s\n' "$main_keys" | grep -Fxq "$cache_key" && return 0
-            done
-            return 1
-          }
-
-          if [ "$EVENT" = pull_request ]; then
-            if pr_is_docs_only; then run=false; else run=true; fi
+          if [ "$EVENT" = pull_request ] && pr_is_docs_only; then
+            run=false
           else
-            if main_can_skip; then run=false; else run=true; fi
+            run=true
           fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
 
@@ -135,17 +102,3 @@ jobs:
       # compiles the whole package, FluidAudio and the helper included, but
       # only the audio shaping is tested.
       - run: swift test --package-path native/transcription-helper
-
-      # The tree and cache key this run tested, for main's skip decision. Reuse
-      # is optional, so a failure here does not fail a run whose tests passed.
-      - name: Record the tested tree
-        continue-on-error: true
-        run: |
-          printf 'tree=%s\ncache=%s\n' "$(git rev-parse 'HEAD^{tree}')" "${{ steps.key.outputs.value }}" > "$RUNNER_TEMP/tested.txt"
-      - name: Upload the tested tree
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: tested-tree
-          path: ${{ runner.temp }}/tested.txt
-          overwrite: true
