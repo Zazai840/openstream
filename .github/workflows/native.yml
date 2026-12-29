@@ -2,8 +2,11 @@ name: Native
 
 # The slow check: compiles the Swift helpers, runs their Swift tests and the
 # real rewrite-model tests, all of which need a Mac. It runs on every pull
-# request and on every push to main, so a change that breaks native code shows
-# up before merge, not only when the native sources themselves change.
+# request and on every push to main. The plan job skips it for one case only:
+# a pull request whose changes are all markdown or docs images. Pushes to main
+# always run it, so main keeps its own speech library cache and checks every
+# merged tree. Any error in the plan job runs the full check, so a skip is
+# never a guess. A skipped job still reads green for a required status check.
 on:
   pull_request:
     branches: [main]
@@ -17,10 +20,65 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # Returns 0 only when every changed file is markdown or a doc image.
+          # Anything else, including a script moved into docs/ and a file renamed
+          # out of code (both sides of a rename are listed), keeps the full check.
+          # Any error returns 1, which runs the full check.
+          pr_is_docs_only() {
+            git diff -z --name-only --no-renames "$BASE_SHA" HEAD > "$RUNNER_TEMP/changed" || return 1
+            local file
+            while IFS= read -r -d '' file; do
+              case "$file" in
+                *.md|docs/*.html|docs/*.svg|docs/*.png|docs/*.jpg|docs/*.gif) ;;
+                *) return 1 ;;
+              esac
+            done < "$RUNNER_TEMP/changed"
+            return 0
+          }
+
+          if [ "$EVENT" = pull_request ] && pr_is_docs_only; then
+            run=false
+          else
+            run=true
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
   native:
+    needs: plan
+    # Runs unless this run was superseded (cancelled) or the plan job succeeded
+    # and decided to skip. A failed plan job runs the full check.
+    if: ${{ !cancelled() && !(needs.plan.result == 'success' && needs.plan.outputs.run == 'false') }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+
+      # The speech library (FluidAudio and the helper's build) is the slow part
+      # of npm ci: postinstall runs swift build in native/transcription-helper.
+      # The key pairs the resolved dependencies with the Swift toolchain, so a
+      # new pin or a new compiler starts clean. It is restored before npm ci so
+      # the postinstall build is incremental.
+      - id: key
+        run: echo "value=speech-library-${{ hashFiles('native/transcription-helper/Package.resolved') }}-swift-$(swift --version | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: native/transcription-helper/.build
+          key: ${{ steps.key.outputs.value }}
 
       - uses: actions/setup-node@v4
         with:
