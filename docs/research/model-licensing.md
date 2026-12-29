@@ -4,7 +4,7 @@ Research note resolving issue `upstream #25`.
 
 - Researched: 2026-08-22. Every source below was accessed on that date.
 - Scope: whisper.cpp binary + ggml whisper weights, and Llama 3.2 3B/1B Instruct GGUF.
-- Status: research only. No decision is made here, and `LICENSE`, `README.md` and `ROADMAP.md` were deliberately not touched.
+- Status: historical research only. It covers whisper.cpp and Llama 3.2 candidates, not the current model choices. See the current model list in [How OpenStream works](../guide/how-it-works.md) and the shipped notices in [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md). The quoted license text below is source material, not current product guidance. The original research made no decision and deliberately left `LICENSE`, `README.md`, and `ROADMAP.md` unchanged.
 
 ## Direct answer
 
@@ -143,11 +143,11 @@ No, not in the OSI sense.
 
 > A free, fully local, zero-setup voice dictation app for macOS - built specifically for developers.
 
-(The original uses an em dash where a plain dash appears above; this file follows the repo's plain-dash convention.)
+(The source sentence used an em dash. This historical quote uses a plain hyphen to match the repository's style.)
 
 and, under "License":
 
-> [MIT](LICENSE)
+> [MIT](../../LICENSE)
 
 So the README makes no explicit open source claim about the shipped package. "Free" as used there reads as free-of-charge, which stays true regardless of the Llama terms. The residual accuracy problem is narrower but real: a `## License` section that says only "MIT", in a README that in the same document commits to shipping Llama 3.2 3B, invites a reader to conclude the whole delivered package is MIT. It is not. Nothing in the README currently discloses that a bundled component carries Meta's community licence plus an acceptable use policy.
 

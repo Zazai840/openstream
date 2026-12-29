@@ -1,138 +1,69 @@
 # Roadmap
 
-> **Current state:** the latest release is `v1.3.0`; the sections after v1.0 say what has shipped since. The Phase 0 to 2 lists are the original plan. Where they name whisper.cpp or a model that has since changed, [ADR-0003](docs/adr/0003-parakeet-for-transcription.md) (Parakeet transcription) and [ADR-0005](docs/adr/0005-word-checked-light-edit.md) (Qwen3 rewrite model) are the current decisions.
-
-Two contributors, working in parallel, shipping something usable at every phase. The strategy: build one thin vertical slice together first so the foundation is shared, then split into two independent tracks that rarely touch the same files, so neither of you blocks the other. Each phase ends in a tagged, runnable build — not just merged code.
-
-Pick who owns which track in Phase 2 based on interest, not this doc — the split is designed to be swappable.
+The full plan and its historical progress notes are in the [roadmap guide](docs/guide/roadmap.md). This page keeps the original section headings for existing links.
 
 ## Ground rules
 
-- Every PR is reviewed by the other person before merge — no self-merges. This is what "human devs held accountable" means in practice.
-- Every phase ends with a tagged build (`v0.1`, `v0.2`, ...) that actually runs, even if narrow. Don't let a phase balloon past its goal.
-- If a track's task is blocked or boring, swap — don't stall.
+See the [full roadmap](docs/guide/roadmap.md).
 
----
+<a id="phase-0--bootstrap-both-together-target-2-3-days"></a>
+## Phase 0: Bootstrap (both, together, target: 2-3 days)
 
-## Phase 0 — Bootstrap (both, together, target: 2-3 days)
+See the [full roadmap](docs/guide/roadmap.md).
 
-Get to "clone and build" for both of you before splitting up.
+<a id="phase-1--v01-it-types-both-split-trivially-target-1-week"></a>
+## Phase 1: v0.1 - "It types" (both, split trivially, target: ~1 week)
 
-- [ ] Electron + React + TypeScript (Vite) scaffold, menu bar tray app shell (no functionality yet)
-- [ ] whisper.cpp integrated: build script **compiles whisper.cpp from source at a pinned tag** and fetches `ggml-base.en.bin` from a **pinned Hugging Face revision**, SHA-256 verified (no prebuilt macOS arm64 binary is published - see #30), **resident `whisper-server` started at app launch and supervised for the life of the app** (not a per-dictation subprocess - see #29), one hardcoded hotkey triggers record → transcribe → print to console
-- [ ] GitHub Actions workflow: build check on every PR
-- [ ] Branch protection on `main`: PRs required, one review required
+See the [full roadmap](docs/guide/roadmap.md).
 
-**Definition of done:** both of you can `git clone`, `npm install`, hit a hotkey, and see transcribed text in the console.
+<a id="phase-2--v02-split-into-two-tracks-target-2-3-weeks"></a>
+## Phase 2: v0.2 - Split into two tracks (target: 2-3 weeks)
 
----
+See the [full roadmap](docs/guide/roadmap.md).
 
-## Phase 1 — v0.1: "It types" (both, split trivially, target: ~1 week)
+<a id="track-a--input--delivery"></a>
+### Track A: Input & Delivery
 
-- [ ] Global push-to-talk hotkey handling via native macOS helper binary (**Person A**)
-- [ ] Text injection at cursor via native Accessibility API helper (**Person B**)
-- [ ] Menu bar tray icon states: idle / recording / transcribing (either)
-- [ ] Push-to-talk overlay shows a **live sound level** while the key is held - **added by #31.** Provisional text is never shown and never injected; the level is the only in-dictation feedback, because the user is looking at the target app rather than reading
-- [ ] Audio capture feeds the transcription model server **in parts during speech**, not one file at key release - **added by #31**, so the latency budget pays for the final part only. Assumption under test in #76; if it fails, whole-recording capture is the fallback. Also a new requirement on #33
+See the [full roadmap](docs/guide/roadmap.md).
 
-**Definition of done:** a DMG that lets anyone dictate plain text into any app. No context-awareness yet, no LLM cleanup yet — but it's a real, usable, shippable tool. Tag `v0.1`.
+<a id="track-b--intelligence"></a>
+### Track B: Intelligence
 
----
+See the [full roadmap](docs/guide/roadmap.md).
 
-## Phase 2 — v0.2: Split into two tracks (target: 2-3 weeks)
+<a id="phase-3--v03-deepen--done-tagged-v03"></a>
+## Phase 3: v0.3, Deepen (done, tagged `v0.3`)
 
-### Track A — Input & Delivery
-Owns: audio capture, STT, text delivery, packaging.
+See the [full roadmap](docs/guide/roadmap.md).
 
-- [ ] Harden the build-time compile + model fetch: cached artifacts, re-verification on rebuild, loud failure messages. **No first-launch download and no progress UI** - #30 moved model acquisition entirely into the build
-- [ ] ~~Support multiple whisper.cpp model sizes; settings toggle for speed vs. accuracy~~ - **removed by #30.** One model, `ggml-base.en.bin`. The setting existed so low-RAM Macs could dodge the 2 GB LLM, and that LLM left the dictation path in #24; `small.en` is ~3x the work and would put long dictations past the sub-1s budget
-- [ ] Harden text injection across app types — this breaks in Electron apps, terminals, and some Java/Swing apps; needs real cross-app testing
-- [ ] Decide the injection mechanism itself, its guard against a stale target, and what the user sees when injection fails (`upstream #62`). The hardening item above assumes a mechanism that has never been chosen
+<a id="phase-4--v10-polish--launch-both-target-1-2-weeks"></a>
+## Phase 4: v1.0 - Polish & launch (both, target: 1-2 weeks)
 
-### Track B — Intelligence
-Owns: context awareness, prose cleanup rules, break safety.
-
-- [ ] Accessibility API: native helper detects the frontmost app + focused field type. **No discrete modes** - #45 deleted terminal mode and editor mode, and #44 closed as invalidated on the same finding. What detection feeds is a break-safe allow-list keyed on bundle id, plus a one-line-field modifier from the AX role
-- [ ] One prose rules-cleanup profile applied to every dictation, plus two modifiers (one-line field; break-safe app). Break placement in long dictation is asked of the **rewrite model server**, which answers with sentence numbers and never with text - see #45, #13, #67. **Resolved:** the `llama-server` plumbing shipped with the break-placement work (see Phase 3), so break placement is live and this track is no longer rules-only
-- [ ] Prompt design + a small eval set to judge rewrite quality before/after changes
-
-**Definition of done:** Track A ships more reliable, faster, easier-to-install dictation. Track B ships visibly smarter output. Tag `v0.2`.
-
----
-
-## Phase 3 — v0.3: Deepen — **done, tagged `v0.3`**
-
-Same tracks, harder problems — this is where it got genuinely complex.
-
-- ~~**Track A:** codebase vocabulary scanner~~ - **moved to the After-v1.0 backlog.** Built and unit-tested (#16, PR #185), but deprioritised - an MVP needs plain dictation working excellently first. The Settings UI is unhooked, not deleted; the scanning/caching/pipeline wiring stays in place.
-- **Track B:** `llama-server` plumbing - **done** (folded into the break-placement work already shipped in Phase 2).
-- **Track B:** voice-driven editing — **shipped as a deterministic spoken-command transform layer** (#17, PR #225). The `upstream #222` spike (later, SmolLM2 was replaced by Qwen3 1.7B in ADR-0005) measured SmolLM2-1.7B failing to follow a rewrite instruction reliably (returned the selection unchanged 6-7/15, or with an example did the wrong transform), and the commands it *did* handle - case conversions, wraps - are pure string transforms that need no model. So v0.3 ships those deterministically, no rewrite model call; semantic commands ("shorter", "fix grammar") are deferred behind a better model in the rewrite role (#222, → Phase 4).
-- **Track B:** #173 (IDE-terminal app-switch tracking) — **fixed** (#226). The notification observer was on a run loop the helper never pumps; replaced with a direct poll.
-- **Pulled forward from Phase 4:** the desktop app UI — a resizable, navigable window (Home + Settings, toolbar tabs, a design-token layer, an application menu, regular Dock app). Designed on the `upstream #206` map, built in #212/#220.
-
-**Definition of done:** voice editing of existing text, working — the deterministic subset ships. **Manual verification** (the voice-edit matrix, IDE-terminal dictation, the end-to-end dictation pass) is deliberately deferred to a single pre-launch pass (`upstream #228`) rather than gating the tag. `v0.3` tagged at the feature-complete point.
-
----
-
-## Phase 4 — v1.0: Polish & launch (both, target: 1-2 weeks)
-
-> **Update (late Phase 4).** Three decisions changed the shape below:
-> - **Transcription moved to Parakeet TDT 0.6b v3** (CoreML / Neural Engine, via FluidAudio - `upstream #317`, [ADR-0003](docs/adr/0003-parakeet-for-transcription.md)), replacing `whisper base.en`. The "After v1.0" Parakeet line is now history. macOS floor rose to 14.
-> - **v1.0 ships as a source repo, not a distributed app.** Devs clone and build. No DMG focus, no Gatekeeper story. Code signing / notarisation / Homebrew (`upstream #11`) moved to **v2.0** - it only matters once OpenStream is something you download rather than build.
-> - **The eval corpus (`upstream #171`) and the semantic-voice-edit spike (`upstream #222`) moved to v1.1.** Neither blocks a beta.
->
-> What's left for the tag: `upstream #228` verification pass, the demo recording (`upstream #21`), the stray-punctuation fix (`upstream #320`), then `upstream #22`.
-
-- [x] **Permission state check** — the app probes all three grants at launch (functionally, since a System Settings toggle can read ON while the binary is denied) and blocks on Accessibility / Input Monitoring, opening on a Permissions screen; `npm run doctor` runs the same check from the terminal (`upstream #47`). The rebuild/TCC-identity problem (`upstream #46`, `upstream #88`) is documented, not solved — it is a source-only fact of life.
-- [x] **Settings UI complete** — hotkey remapping (Zazai's `upstream #218`), the user-editable break-safe app list with a native app picker (`upstream #19`), and launch-at-login (`upstream #135`). No mode rules (`upstream #45`), no model choice (`upstream #30`).
-- [x] **Release automation** — a `v*` tag builds an unsigned arm64 DMG and cuts a GitHub release; hyphenated tags publish as pre-releases (`upstream #20`, proven end to end with a `v0.4.0-rc.1` dry run). No Homebrew bump yet — that waits on signing.
-- [x] **Window redesign** — the desktop window got a real visual pass: refreshed tokens, an app mark, a calmer Home page, a proper Permissions gate screen, live dictation activity (`upstream #242`, and the app/menu-bar icons in `upstream #244`).
-- [x] **Track-A pipeline fixes** — Escape-to-cancel (`upstream #134`), the AX-readiness fallback so a slow Chromium tree no longer fails a dictation (`upstream #181`), and the IDE-terminal delivery gaps (`upstream #227`).
-- [x] **Short landing page** (`upstream #21`) — `site/index.html`. The demo GIF is still outstanding.
-- [x] **Model weights leave the bundle** (`upstream #249`) — the rewrite model downloads on first run; Parakeet's CoreML bundles (~470 MB) download on the transcription helper's first run via FluidAudio. A `git clone` install stages the rewrite model in `postinstall`. Full first-run download UX for a packaged app is a v1.1 concern now that v1.0 is source-only.
-- [x] **Pre-launch manual verification pass** (`upstream #228`; results in [docs/testing/verification-pass-228.md](docs/testing/verification-pass-228.md), with the voice-edit matrix run as part of it) — the checks CI cannot drive, against the near-final build: the voice-edit matrix, IDE-terminal dictation, end-to-end dictation + latency, the shortcut matrix, the break-safe apps setting, plus Parakeet's first-run download and accuracy. This is what stands between here and the tag.
-- [ ] **Demo GIF** — a short screen recording of a real dictation. The README shows it (`assets/demo.gif`); the landing page still shows a drawn demo, not the recording.
-- [ ] **Public launch** (`upstream #22`) — Show HN, r/macapps, etc.
-
-**Deferred:**
-
-- **Code signing, notarisation, Homebrew cask, auto-update** (`upstream #11`) → **v2.0**. v1.0 is a source repo; a signing identity and a cask only matter once OpenStream is downloaded rather than built.
-- **Real-dictation eval corpus** (`upstream #171`) → **v1.1**. Clears the one deliberately-red test; not a beta blocker. Its capture recipe needs updating for the Parakeet helper first.
-- **Semantic voice edits** (`upstream #222`) → **v1.1**. The deterministic command subset ships; "make this shorter" waits on a capable local rewrite model.
-
-**Definition of done:** something you'd hand to a stranger without caveats. Tag `v1.0.0` once `upstream #228` passes.
-
----
+See the [full roadmap](docs/guide/roadmap.md).
 
 ## After v1.0
 
-The read on the competition is in [docs/competitive/opensuperwhisper.md](docs/competitive/opensuperwhisper.md): OpenSuperWhisper leads on distribution and model options; OpenStream leads on everything that happens *after* the transcript. The plan below closes the parity gap while pressing that advantage. Milestones `v1.1` and `v1.2` on the tracker hold these issues.
+See the [full roadmap](docs/guide/roadmap.md).
 
 ### Shipped since v1.0 planning
 
-- **Parakeet TDT 0.6b v3 as the transcription model server** — replaced `whisper base.en` (`upstream #317`, [ADR-0003](docs/adr/0003-parakeet-for-transcription.md)). Runs as CoreML on the Neural Engine via FluidAudio. Pipeline shape unchanged ([ADR-0002](docs/adr/0002-no-one-model-dictation-engine.md)). Remaining accuracy follow-ups: `upstream #320` (done), `upstream #321` (done), `upstream #322` (done).
+See the [full roadmap](docs/guide/roadmap.md).
 
-### v1.1 — parity + the quick wins their users are begging for
+<a id="v11--parity--the-quick-wins-their-users-are-begging-for"></a>
+### v1.1: parity + the quick wins their users are begging for
 
-- **Codebase vocabulary biasing** (`upstream #250`) (done) — un-shelved `upstream #16`. Parakeet has no `initial_prompt`; the scanned vocabulary and the written side of the term corrections (`upstream #321`) feed the helper's FluidAudio CTC names boost (`upstream #322`).
-- **Remove the dormant whisper.cpp path** (`upstream #326`) (done) — kept as a revert path while Parakeet proved out; removed once `upstream #228` confirmed it.
-- **Eval corpus** (`upstream #171`), **semantic voice edits spike** (`upstream #222`).
-- **In-app model picker + download** (`upstream #251`) (done), **multiple languages + auto-detect** (`upstream #252`) (done), **drag-and-drop file transcription** (`upstream #253`) (PR open, pending a manual pass on the native Swift piece).
-- **Polish parity** — surface model-server failures to the user (`upstream #254`) (done), copy-to-clipboard option (`upstream #255`) (done), completion chime + indicator position (`upstream #256`) (done), idle model unload (`upstream #257`) (done), mouse-button trigger (`upstream #258`), recording history (`upstream #136`) (done) with retention controls (`upstream #264`) (done), and a microphone device selector (`upstream #137`) (PR open, pending a manual pass - no second mic in the build environment to test against).
+See the [full roadmap](docs/guide/roadmap.md).
 
-### v1.2 — the overtake features (neither app has them)
+<a id="v12--the-overtake-features-neither-app-has-them"></a>
+### v1.2: the overtake features (neither app has them)
 
-- **Post-processing hooks after cleanup** (`upstream #259`) (done) — their [#55]. A shell script, not a second LLM path - see [ADR-0004](docs/adr/0004-shell-script-post-processing-hook.md). Semantic voice edits (`upstream #222`) can live here as a script once a capable local model exists, rather than a hook type of their own.
-- **Per-app / profile behaviour** (`upstream #260`) — their [#203]. We already detect the frontmost app for break-safety; extend it.
-- **Coding-agent dictation mode** (`upstream #261`) — their [#188]. Our lane.
-- **Live partial-text display during recording** (`upstream #262`).
+See the [full roadmap](docs/guide/roadmap.md).
 
-### v2.0 — a real install path
+<a id="v20--a-real-install-path"></a>
+### v2.0: a real install path
 
-- **Signing + notarisation + Homebrew + auto-update** (`upstream #11`) — the point where OpenStream stops being "clone and build" and becomes something you download. Needs an Apple Developer identity. Not before there is demand for it.
+See the [full roadmap](docs/guide/roadmap.md).
 
 ### Backlog
 
-- **Call transcripts** (speaker-labelled transcript and summary of a call, built in three parts). All three parts are in: the transcription helper's `transcribeCall` command diarizes the call-app track with FluidAudio's offline diarizer and returns ordered turns labelled You and Speaker 1..N; a call helper detects calls and records both sides; the Calls page shows the transcript and a Qwen3 4B meeting summary. Diarization and echo-cancellation quality on real calls is still unmeasured. Needs a Parakeet TDT model, since only it reports word timings.
-- **CLI** (`upstream #263`), **recording retention controls** (`upstream #264`), **auto-pause media during recording** (`upstream #265`), **crash reporting** (`upstream #138`).
-- Not scoped: Linux/Windows ports, Intel macOS, an iOS companion, a CLI daemon.
+See the [full roadmap](docs/guide/roadmap.md).

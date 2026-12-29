@@ -4,6 +4,8 @@ status: accepted
 
 # Parakeet TDT 0.6b v3 for the transcription model server
 
+> This ADR records the original replacement of whisper.cpp with Parakeet TDT v3. The app later added a model picker with five transcription models. Parakeet TDT v3 remains the current default. See the [current model list](../guide/how-it-works.md#transcription).
+
 [ADR-0002](0002-no-one-model-dictation-engine.md) settled that dictation stays two
 stages and left one question open: *which* model fills the transcription stage.
 `whisper base.en` (whisper.cpp) filled it from the start.
