@@ -32,10 +32,9 @@ func inputMonitoringState() -> String {
 
 // One-shot modes. A fresh process asks macOS afresh: the long-running helper
 // answers AXIsProcessTrusted() from a per-process cache that only clears when
-// a system notice lands on the main run loop, and this process's main thread
-// sits in readLine(). So the app asks permissions of a throwaway process
-// (see electron/permissionProbe.js) instead of this one. The prompts also live
-// here, run only when the user presses Allow in onboarding - never at launch.
+// a system notice lands on the main run loop. The app asks a throwaway process
+// rather than waiting for that notice (see electron/permissionProbe.js).
+// Only an explicit onboarding action runs the prompt modes.
 let arguments = CommandLine.arguments
 if arguments.count >= 2 {
     switch arguments[1] {
@@ -67,14 +66,6 @@ _ = NSApplication.shared
 
 let tracker = RealAppSwitchTracker()
 
-// NSWorkspace notifications need a pumping run loop to arrive, and the main
-// thread spends its time blocked in readLine() and the AX calls the engine
-// makes - see RealAppSwitchTracker's doc comment.
-Thread {
-    tracker.startObserving()
-    RunLoop.current.run()
-}.start()
-
 let config = Config()
 let focusResolver = RealFocusResolver(tracker: tracker, log: eprint)
 let engine = InjectionEngine(
@@ -86,84 +77,92 @@ let engine = InjectionEngine(
     log: eprint
 )
 
-emit(["event": "ready"])
+// Keep workspace activation delivery on the main run loop even while a
+// command is blocked on stdin, AX, or waiting for the front app to settle.
+let commands = DispatchQueue(label: "accessibility-helper.stdin")
+commands.async {
+    emit(["event": "ready"])
 
-// Command loop: one newline-delimited JSON object per line on stdin, one
-// reply per line on stdout, tagged with the same id so a slow request never
-// head-of-line-blocks whatever the main process sent after it.
-while let line = readLine(strippingNewline: true) {
-    guard !line.isEmpty,
-          let data = line.data(using: .utf8),
-          let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-          let id = obj["id"] as? String,
-          let cmd = obj["cmd"] as? String else {
-        eprint("accessibility-helper: ignoring malformed request: \(line)")
-        continue
-    }
+    // One reply per command, tagged with the caller's id, in stdin order.
+    while let line = readLine(strippingNewline: true) {
+        guard !line.isEmpty,
+              let data = line.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let id = obj["id"] as? String,
+              let cmd = obj["cmd"] as? String else {
+            eprint("accessibility-helper: ignoring malformed request: \(line)")
+            continue
+        }
 
-    switch cmd {
-    case "context":
-        guard let context = focusResolver.focusContext(
-            deadlineMs: config.axDeadlineMs,
-            budgetMs: config.axReadyBudgetMs
-        ) else {
-            // Post-#181 a not-ready AX tree no longer lands here - it comes
-            // back as a context with axReady:false. This nil now means the
-            // tracker has no frontmost app or it carries no bundle id.
-            // trusted is included so a lost Accessibility grant (#46/#88)
-            // is distinguishable from a genuinely missing frontmost app.
+        switch cmd {
+        case "context":
+            guard let context = focusResolver.focusContext(
+                deadlineMs: config.axDeadlineMs,
+                budgetMs: config.axReadyBudgetMs
+            ) else {
+                // Post-#181 a not-ready AX tree no longer lands here - it comes
+                // back as a context with axReady:false. This nil now means the
+                // tracker has no frontmost app or it carries no bundle id.
+                // trusted is included so a lost Accessibility grant (#46/#88)
+                // is distinguishable from a genuinely missing frontmost app.
+                emit([
+                    "id": id,
+                    "status": "error",
+                    "reason": "no frontmost application",
+                    "trusted": AXIsProcessTrusted(),
+                ])
+                continue
+            }
             emit([
                 "id": id,
-                "status": "error",
-                "reason": "no frontmost application",
-                "trusted": AXIsProcessTrusted(),
+                "status": "ok",
+                "bundleId": context.bundleId,
+                "isOneLineField": context.isOneLineField,
+                // #181: false when the focused element never became AX-ready and
+                // isOneLineField is the safe default rather than the real role.
+                "axReady": context.axReady,
             ])
-            continue
+        case "insert", "inject":
+            guard let text = obj["text"] as? String, !text.isEmpty else {
+                emit(["id": id, "status": "error", "reason": "insert requires non-empty \"text\""])
+                continue
+            }
+            // #355: the bundle id the caller resolved when the dictation
+            // started, if it sent one. Optional - a caller that doesn't know
+            // about this gets the old behaviour, no abort check at all.
+            let expectedBundleId = obj["expectedBundleId"] as? String
+            var reply = engine.decide(text: text, expectedBundleId: expectedBundleId).replyFields
+            reply["id"] = id
+            emit(reply)
+        case "selection":
+            // #17: a get-only read of the focused field's current selection,
+            // used at push-to-talk key-down to tell a voice edit from an
+            // ordinary dictation. No settle guard, no injection.
+            guard let context = focusResolver.selectionContext(
+                deadlineMs: config.axDeadlineMs,
+                budgetMs: config.axReadyBudgetMs
+            ) else {
+                emit(["id": id, "status": "error", "reason": "focused element unavailable"])
+                continue
+            }
+            if context.selectedText.isEmpty {
+                emit(["id": id, "status": "empty"])
+                continue
+            }
+            emit([
+                "id": id,
+                "status": "ok",
+                "text": context.selectedText,
+                "bundleId": context.bundleId,
+                "isOneLineField": context.isOneLineField,
+            ])
+        default:
+            emit(["id": id, "status": "error", "reason": "unknown command \"\(cmd)\""])
         }
-        emit([
-            "id": id,
-            "status": "ok",
-            "bundleId": context.bundleId,
-            "isOneLineField": context.isOneLineField,
-            // #181: false when the focused element never became AX-ready and
-            // isOneLineField is the safe default rather than the real role.
-            "axReady": context.axReady,
-        ])
-    case "insert", "inject":
-        guard let text = obj["text"] as? String, !text.isEmpty else {
-            emit(["id": id, "status": "error", "reason": "insert requires non-empty \"text\""])
-            continue
-        }
-        // #355: the bundle id the caller resolved when the dictation
-        // started, if it sent one. Optional - a caller that doesn't know
-        // about this gets the old behaviour, no abort check at all.
-        let expectedBundleId = obj["expectedBundleId"] as? String
-        var reply = engine.decide(text: text, expectedBundleId: expectedBundleId).replyFields
-        reply["id"] = id
-        emit(reply)
-    case "selection":
-        // #17: a get-only read of the focused field's current selection,
-        // used at push-to-talk key-down to tell a voice edit from an
-        // ordinary dictation. No settle guard, no injection.
-        guard let context = focusResolver.selectionContext(
-            deadlineMs: config.axDeadlineMs,
-            budgetMs: config.axReadyBudgetMs
-        ) else {
-            emit(["id": id, "status": "error", "reason": "focused element unavailable"])
-            continue
-        }
-        if context.selectedText.isEmpty {
-            emit(["id": id, "status": "empty"])
-            continue
-        }
-        emit([
-            "id": id,
-            "status": "ok",
-            "text": context.selectedText,
-            "bundleId": context.bundleId,
-            "isOneLineField": context.isOneLineField,
-        ])
-    default:
-        emit(["id": id, "status": "error", "reason": "unknown command \"\(cmd)\""])
     }
+    exit(0)
 }
+
+// Hold the run loop open without launching or activating an app window.
+RunLoop.main.add(Port(), forMode: .default)
+RunLoop.main.run()

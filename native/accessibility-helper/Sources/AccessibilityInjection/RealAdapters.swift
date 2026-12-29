@@ -58,47 +58,35 @@ public final class RealAXTarget: AccessibilityTarget {
 // Tracks when the frontmost app last changed, so delivery can be gated on it
 // rather than trusting a possibly-stale pid - see #62's settle guard.
 //
-// #113 established that a direct read of NSWorkspace.shared.frontmostApplication
-// from the IPC thread (parked in readLine()) returns a frozen value, so the
-// live value is cached here and updated from startObserving()'s own thread.
-//
-// #173: that update used to be driven by NSWorkspace.didActivateApplication
-// Notification. That notification is delivered on the MAIN thread's run loop,
-// which this process never pumps (the main thread runs the readLine() command
-// loop), so the observer never fired and the cache stayed frozen at init() -
-// context detection then failed on every dictation, most visibly when the app
-// was launched from an IDE-integrated terminal. Measured in
-// the #173 prototype: the notification mechanism itself
-// works fine from every launch context; the bug was observing it on a run
-// loop this process doesn't pump. So the frontmost app is now polled directly
-// on startObserving()'s thread instead - a read that IS accurate from a
-// thread that pumps its own run loop, which that one does.
+// NSWorkspace needs the main run loop even if a background thread polls
+// frontmostApplication (#113, #173). Cache activations for the command loop
+// so the typing guard never has to wait for a main-thread round trip.
 public final class RealAppSwitchTracker: AppSwitchTracking {
-    // The settle guard works at 400ms+ granularity (Config.settleMs), so
-    // 250ms resolution on "when did the frontmost app last change" is ample.
-    private static let pollInterval: TimeInterval = 0.25
-
     private let lock = NSLock()
     private var switchedAt = Date()
     private var frontmost: NSRunningApplication?
+    private var activationObserver: NSObjectProtocol?
 
     public init() {
-        frontmost = NSWorkspace.shared.frontmostApplication
-    }
-
-    // Must be called on a thread that then calls RunLoop.current.run() - the
-    // poll timer is scheduled on that thread's run loop.
-    public func startObserving() {
-        let timer = Timer(timeInterval: Self.pollInterval, repeats: true) { [weak self] _ in
-            self?.pollFrontmost()
+        let workspace = NSWorkspace.shared
+        activationObserver = workspace.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] notification in
+            guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
+            self?.recordActivation(app)
         }
-        RunLoop.current.add(timer, forMode: .common)
+        frontmost = workspace.frontmostApplication
     }
 
-    private func pollFrontmost() {
-        let current = NSWorkspace.shared.frontmostApplication
+    deinit {
+        if let activationObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(activationObserver)
+        }
+    }
+
+    private func recordActivation(_ current: NSRunningApplication) {
         lock.lock()
-        if current?.processIdentifier != frontmost?.processIdentifier {
+        if current.processIdentifier != frontmost?.processIdentifier {
             switchedAt = Date()
             frontmost = current
         }
@@ -140,19 +128,9 @@ public final class RealFocusResolver: FocusResolving {
     // The application that owns the focused UI element, read straight from
     // the system-wide AX element rather than the NSWorkspace tracker.
     //
-    // #307: the tracker polls NSWorkspace.shared.frontmostApplication, which
-    // lags - and, when OpenStream is launched from a terminal, can stay
-    // frozen at the app that was frontmost at launch (the same class of
-    // problem #113 and #173 hit). The fallout: context detection reported
-    // "com.apple.Terminal" while the user dictated into Notes, the text
-    // landed correctly (injection re-resolves the real focused element), but
-    // a spoken "new paragraph" was dropped because Terminal isn't break-safe.
-    //
-    // kAXFocusedApplicationAttribute on the system-wide element is the AX
-    // API's own answer to "who has focus", with no NSWorkspace round trip.
-    // The tracker stays for the settle guard (#62), which is about timing
-    // stability, not identity. Falls back to the tracker if the AX read
-    // fails.
+    // #307: the cached activation can lag the focused field, so context
+    // detection asks AX directly. The tracker is only a fallback here; it
+    // also serves the settle and stop-typing guards without an AX read.
     //
     // That read answers kAXErrorCannotComplete (-25204) for good in a process
     // with no window server connection, which main.swift opens at start. For
