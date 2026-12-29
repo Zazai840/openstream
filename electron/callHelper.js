@@ -82,36 +82,46 @@ function createCallHelper({
     }
   }
 
+  function handleFailure(failedChild, detail) {
+    if (child !== failedChild) return;
+    child = null;
+    for (const id of Array.from(pending.keys())) {
+      settle(id, null, new Error("call-helper exited before replying"));
+    }
+    // The restarted helper has no session, so without this the coordinator
+    // would wait for a stop that can never come.
+    if (recording) {
+      const lost = recording;
+      recording = null;
+      emit("recordingStopped", { reason: "helper-exited", ...lost });
+    }
+    if (stopping) return;
+    stderr.write(`[call-helper] ${detail}, restarting in ${restartDelayMs}ms\n`);
+    restartTimer = setRestartTimer(() => {
+      restartTimer = null;
+      start();
+    }, restartDelayMs);
+  }
+
   function start() {
     if (child) return;
     stopping = false;
-    const spawnedChild = spawnProcess(BIN_PATH);
-    child = spawnedChild;
-    spawnedChild.stdin.on?.("error", () => {});
+    let spawnedChild = null;
+    // A missing binary arrives as an "error" event with no "exit" after it; a
+    // damaged one makes spawn throw.
+    try {
+      spawnedChild = spawnProcess(BIN_PATH);
+      child = spawnedChild;
+      spawnedChild.on("error", (error) => handleFailure(spawnedChild, `failed to start (${error.message})`));
+      spawnedChild.on("exit", (code) => handleFailure(spawnedChild, `exited unexpectedly (code ${code})`));
+      // A write to a dying helper fails here first; its "exit" does the cleanup.
+      spawnedChild.stdin.on("error", () => {});
 
-    readline.createInterface({ input: spawnedChild.stdout }).on("line", handleLine);
-    spawnedChild.stderr.on("data", (data) => stderr.write(`[call-helper] ${data}`));
-
-    spawnedChild.on("exit", (code) => {
-      if (child !== spawnedChild) return;
-      child = null;
-      for (const id of Array.from(pending.keys())) {
-        settle(id, null, new Error("call-helper exited before replying"));
-      }
-      // The restarted helper has no session, so without this the coordinator
-      // would wait for a stop that can never come.
-      if (recording) {
-        const lost = recording;
-        recording = null;
-        emit("recordingStopped", { reason: "helper-exited", ...lost });
-      }
-      if (stopping) return;
-      stderr.write(`[call-helper] exited unexpectedly (code ${code}), restarting in ${restartDelayMs}ms\n`);
-      restartTimer = setRestartTimer(() => {
-        restartTimer = null;
-        start();
-      }, restartDelayMs);
-    });
+      readline.createInterface({ input: spawnedChild.stdout }).on("line", handleLine);
+      spawnedChild.stderr.on("data", (data) => stderr.write(`[call-helper] ${data}`));
+    } catch (error) {
+      handleFailure(spawnedChild, `failed to start (${error.message})`);
+    }
   }
 
   function stop() {
