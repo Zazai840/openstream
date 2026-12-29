@@ -2,8 +2,11 @@ name: Native
 
 # The slow check: compiles the Swift helpers, runs their Swift tests and the
 # real rewrite-model tests, all of which need a Mac. It runs on every pull
-# request and on every push to main, so a change that breaks native code shows
-# up before merge, not only when the native sources themselves change.
+# request and on every push to main, except where the plan job finds nothing
+# to check: a pull request that touches only documents and .agents files, or a
+# main push whose tree a passed pull request run already checked, while main
+# holds the speech library cache. The job is skipped, not removed, so a
+# required status check still reads green.
 on:
   pull_request:
     branches: [main]
@@ -17,10 +20,80 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          REPO: ${{ github.repository }}
+          SPEECH_KEY_PREFIX: speech-library-${{ hashFiles('native/transcription-helper/Package.resolved') }}-swift-
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            # Documents and agent instructions never reach a test, so a pull
+            # request that changes only those has nothing for the Mac to check.
+            run=false
+            while read -r file; do
+              [ -z "$file" ] && continue
+              case "$file" in
+                docs/*|*.md|.agents/*) ;;
+                *) run=true ;;
+              esac
+            done < <(git diff --name-only "$BASE_SHA" HEAD)
+            echo "run=$run" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # A main push skips only when a pull request run with the same tree
+          # passed its native job, and main already holds the cache: a cache
+          # written on a pull request is not visible to main, so main must
+          # save its own copy before it may skip.
+          tree="$(git rev-parse 'HEAD^{tree}')"
+          cached="$(gh cache list --ref refs/heads/main --key "$SPEECH_KEY_PREFIX" --json key --jq 'length')"
+          matched=false
+          for sha in $(gh run list --repo "$REPO" --workflow native.yml --event pull_request --status success --limit 30 --json headSha --jq '.[].headSha' | sort -u); do
+            [ "$(gh api "repos/$REPO/commits/$sha" --jq .commit.tree.sha 2>/dev/null)" = "$tree" ] || continue
+            runs="$(gh run list --repo "$REPO" --workflow native.yml --event pull_request --commit "$sha" --status success --json databaseId --jq '.[].databaseId')"
+            for id in $runs; do
+              conclusion="$(gh api "repos/$REPO/actions/runs/$id/jobs" --jq '.jobs[] | select(.name=="native") | .conclusion')"
+              [ "$conclusion" = success ] && matched=true
+            done
+          done
+          if [ "$matched" = true ] && [ "${cached:-0}" -gt 0 ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
   native:
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+
+      # The speech library (FluidAudio and the helper's build) is the slow part
+      # of npm ci: postinstall runs swift build in native/transcription-helper.
+      # The key pairs the resolved dependencies with the Swift toolchain, so a
+      # new pin or a new compiler starts clean. It is restored before npm ci so
+      # the postinstall build is incremental.
+      - id: swift
+        run: echo "version=$(swift --version | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: native/transcription-helper/.build
+          key: speech-library-${{ hashFiles('native/transcription-helper/Package.resolved') }}-swift-${{ steps.swift.outputs.version }}
 
       - uses: actions/setup-node@v4
         with:
