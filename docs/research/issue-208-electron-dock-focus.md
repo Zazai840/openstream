@@ -1,12 +1,8 @@
 # Issue #208 - Dock icon, activation policy, and window focus for the desktop app
 
-Research note for `upstream `upstream #208``,
-a child of `upstream #206` (Map: the OpenStream
-desktop app UI and experience).
+Research note for upstream issue #208, a child of upstream issue #206, the map for the OpenStream desktop app UI and experience.
 
-Written 2026-08-27. Primary sources: Electron API documentation (v43, the version
-in `package.json`), the Electron issue tracker, Apple developer documentation and
-developer-forum threads.
+Written 2026-08-27. This note records the research and app state at that time. Its early code observations and recommendation are historical, not current implementation guidance. The current focus invariant is in [`AGENTS.md`](../../AGENTS.md). Primary sources: Electron API documentation (v43, the version in `package.json`), the Electron issue tracker, Apple developer documentation, and developer forum threads.
 
 ## The question
 

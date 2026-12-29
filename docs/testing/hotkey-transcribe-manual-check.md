@@ -21,16 +21,16 @@ The automated coverage behind the wizard also includes:
 - Four overlay-positioning tests covering centering, the bottom margin, offset work areas, and a custom margin. Run them with `node --test electron/overlayPosition.test.js`. The actual Dock clearance still needs a human check.
 - `node --check` passing for all new and changed JavaScript files.
 
-The overlay's blue-glass panel and live waveform (#300: a translucent blue vibrancy panel with a bright rim, rounded corners, `> listening` with a block cursor) has no automated coverage beyond `node --check` and `npm run build` passing - how the glass, panel and waveform look and feel while speaking needs a human on a real screen, not a headless session.
+The push-to-talk overlay's appearance needs a human check on a real screen. Automated checks do not show whether its Paper colors, recording state, and controls remain legible. Follow the current overlay requirements in [Visual identity](../design/visual-identity.md).
 
 The wizard checks the build, then walks through seven stages:
 
 1. Check that the Electron runtime has not been revoked by Gatekeeper, then run the automated test suite and typecheck on an Apple Silicon Mac.
 2. Start OpenStream and grant Microphone, Input Monitoring, and Accessibility permissions.
-3. Use standalone `Option` outside OpenStream and inspect the tray, push-to-talk overlay, and sound meter. Confirm that the overlay sits bottom-center, clear of the Dock: a rounded translucent blue glass panel (the desktop behind it is visibly blurred), a bright rim light, reading `> listening` with a blinking block cursor and a white waveform that reacts to your voice. Check it stays legible over a bright / busy wallpaper and with System Settings > Accessibility > Display > Reduce Transparency on (it falls back to the more opaque wash). On a multi-monitor setup, move the cursor to another display before pressing the key and confirm the overlay follows it.
+3. Use standalone `Option` outside OpenStream and inspect the tray, push-to-talk overlay, and sound meter. Confirm the overlay sits bottom-center, clear of the Dock, and follows the pointer's display on a multi-monitor setup. Confirm the recording state and sound meter respond while you speak. Check the light and dark appearances, and check that text and controls remain legible over a bright or busy desktop and with System Settings > Accessibility > Display > Reduce Transparency enabled. Compare the overlay with the current [visual identity requirements](../design/visual-identity.md).
 4. Dictate into TextEdit and confirm the finished text is inserted once.
 5. The transcription helper (#204) talks over stdio and opens no port. Inspect the rewrite model server's listener and sample its TCP connections during a dictation. Its port is chosen at random on each launch and its requests need that launch's key (`electron/rewriteModelServer.js`). The port must stay on `127.0.0.1`, and the transcription helper must hold no network listener at all.
-6. Measure three warm dictations from key release to confirmed insertion. Every measurement must be below 1000 ms.
+6. Measure three warm short dictations from key release to confirmed insertion. Each phrase must be under 12 words so it skips the light edit. Every measurement must be below 1000 ms.
 7. Write a Markdown report and optionally post it to issue #105.
 8. Try a terminal window and an Electron-based editor such as VS Code or Slack. A terminal prompt should receive a clipboard paste, not have its scrollback overwritten. In the Electron app, check whether `AXManualAccessibility` produces a usable focused element, rather than the bare `AXWebArea` measured in #28. This real cross-app testing is the remaining scope of #10; the automated tests exercise the decision logic against fakes but cannot confirm how a real app handles paste or synthesized keystrokes.
 

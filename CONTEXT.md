@@ -1,6 +1,6 @@
 # openstream
 
-A local-first voice dictation app for macOS. The user holds a key, speaks, and the spoken words are placed into whatever application is frontmost. Voice and text never leave the machine.
+A local-first voice dictation app for macOS. The user holds a key, speaks, and the spoken words are placed into the frontmost application. Audio and dictated text stay on the Mac. If the user opts in to the failure count, OpenStream sends one fixed code word when a press ends without text.
 
 ## Language
 
@@ -15,7 +15,7 @@ A second, distinct mode (#253): the user drops or picks an existing audio file a
 _Avoid_: Batch transcription, offline transcription (accurate but not the term used here), import
 
 **Dictation latency budget**:
-The time from the end of speech to the text arriving at the cursor, which the product commits to keeping under one second. It ends where the user can see it end, so the cost of placing the text is inside the budget rather than outside it.
+The time from the end of speech to the text arriving at the cursor. The product targets less than one second, including the cost of placing the text. Long dictations with a light edit can exceed that target.
 _Avoid_: Response time, turnaround
 
 **Provisional text**:
@@ -57,7 +57,7 @@ _Avoid_: Meeting audio, system audio capture
 Named by the role they fill, never by the model that currently fills it. Which model occupies a role is a separate, still-open question.
 
 **Transcription model server**:
-The process that turns captured audio into text. Currently `transcription-helper`, running the model the user picked in Settings from the five in `electron/modelCatalog.js`, all via FluidAudio (default Parakeet TDT 0.6b v3, ADR-0003).
+The process that turns captured audio into text. Currently `transcription-helper`, running the model the user picked in Settings from the five in `electron/modelCatalog.js`, all via FluidAudio. The default is Parakeet TDT 0.6B v3. ADR-0003 records the original selection of that model.
 _Avoid_: whisper, STT engine, the transcriber
 
 **Rewrite model server**:

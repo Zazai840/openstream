@@ -39,11 +39,12 @@ feature, and should not become one without revisiting this decision.
   delivery, logged not surfaced). The split mirrors every other adapter in the
   coordinator - the pure decision logic is what's unit-tested against a fake, the
   real child-process mechanics are what's tested against real scripts.
-- **No LLM-prompt hook exists.** If model-driven post-processing is wanted later
-  (semantic voice edits per #259's own framing, or a "make this shorter" prompt).
-  it can either be its own script (calling out to `llama-server`'s existing
-  `/v1/chat/completions` endpoint, or any other local model) or a genuine second
-  hook type - revisit this ADR if a real need for the latter shows up.
+- **There is no LLM-prompt hook.** If the project later needs model-driven
+  post-processing, such as semantic voice edits or a "make this shorter" prompt,
+  users can call `llama-server` through its existing `/v1/chat/completions`
+  endpoint or call another local model from a script. The project can also add
+  a second hook type if a concrete need emerges. Revisit this ADR before adding
+  that type.
 - **No inline shell-command field, and no plan to add one.** If that convenience is
   wanted later, it changes this ADR's trust framing (a copy-pasted one-liner is a
   weaker signal of "the user wrote and understands this" than a file they authored)

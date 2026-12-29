@@ -12,20 +12,19 @@ line break actually landing (or not) in the chosen app.
    list widened in #307) and their bundle id underneath.
 2. **Add application…** → pick an app from `/Applications` (say iA Writer).
    It appears in the list with its name; no bundle id typing.
-3. Pick a non-`.app` file, or an `.app` with no `Info.plist` — an error
-   line shows, the list is unchanged.
+3. Pick a non-`.app` file or an `.app` without `Info.plist`. An error
+   line appears, and the list stays unchanged.
 4. Add one by hand: type a bundle id into the field, press **Add**.
-5. Dictate a two-sentence phrase with a spoken "new paragraph" into the
-   app you added — the break lands. Also try "bullet point". Do the same in
-   Terminal — both are dropped, the text runs on, and the console shows a
-   `[dictation] context.breakCommandDropped: <bundleId>` line (#307).
-   Then dictate straight into a just-opened Notes document (before the body
-   is AX-ready): the break still lands, and the console shows
-   `[dictation] context.oneLineGuessOverridden: com.apple.Notes` — the
-   one-line guess was overridden because Notes is break-safe (#307).
-6. **Remove** an app, then **Restore defaults** — the list returns to the
+5. Dictate the same four-or-more-sentence text in the app you added and in
+   Terminal. Any paragraph breaks should appear only in the app on the
+   break-safe list. The phrases "new paragraph" and "bullet point" are ordinary
+   words, not commands, and should remain in the dictated text. Then dictate in
+   a just-opened Notes document before its body is Accessibility-ready. The
+   console should show `[dictation] context.oneLineGuessOverridden: com.apple.Notes`,
+   because Notes is break-safe (#307).
+6. **Remove** an app, then **Restore defaults**. The list returns to the
    defaults.
 7. Quit and relaunch OpenStream. The list (minus anything removed, plus
    anything added) is exactly as left. Picker-resolved names for non-default
-   apps fall back to the bare bundle id after a relaunch — expected.
-8. Confirm there is no Microphone section (deferred to #137).
+   apps fall back to the bare bundle id after a relaunch. This is expected.
+8. This step is historical. The Microphone section was added in #137. Use the [microphone selector manual check](microphone-selector-137.md) to check that setting.

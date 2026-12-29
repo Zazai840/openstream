@@ -12,7 +12,7 @@ status: accepted, partially superseded
 > - The transcription model is Parakeet, not `whisper base.en` ([ADR-0003](0003-parakeet-for-transcription.md)).
 
 The `upstream #176` map asked whether a single
-local speech model could be OpenStream's whole ordinary-dictation engine — one model
+local speech model could serve as OpenStream's entire ordinary-dictation engine: a model
 that takes completed audio and returns *final dictation text*, collapsing the
 transcription and Rules-cleanup stages into itself and, ideally, standing in for the
 rewrite model server too. Candidates were Nemotron 3.5 ASR Streaming 0.6B and Parakeet
@@ -30,7 +30,7 @@ expects to replace.
 The benchmark's findings:
 
 - **The budget-fitting models leave the work undone.** Parakeet and Nemotron produce
-  literal ASR output — clear fillers ("um", "uh"), self-corrections ("scratch that"),
+  literal ASR output. Clear fillers ("um", "uh"), self-corrections ("scratch that"),
   and spoken punctuation commands ("comma", "new line") all pass straight through.
   That is transcription, not final dictation text; the cleanup stage still has to run.
 - **Nemotron also misses the latency target** on long dictations, where the
@@ -49,24 +49,22 @@ commands: where the transform is a closed set, a model is the wrong tool.
 - **`dictationCoordinator.js`'s stage separation is committed, not provisional.**
   Transcription adapter → `cleanup/rules.js` → context detection → optional
   break placement (rewrite model, sentence indices only) → delivery or Held result.
-  The `upstream #188` user stories — the 13
-  disfluency and spoken-command behaviours — are Rules-cleanup's responsibility and
-  live in `rules.js`.
+  The `upstream #188` user stories cover 13 disfluency and spoken-command
+  behaviors. Rules cleanup handles them in `rules.js`.
 - **This confirms and extends ADR-0001.** Not only "no LLM cleanup pass": no single
   ASR model that also self-cleans to the contract. The rewrite model server keeps its
-  ADR-0001 / `upstream #45` role — break-placement
-  indices for eligible long dictations, never final text.
+  ADR-0001 and `upstream #45` role. It returns break-placement indices for eligible
+  long dictations, never final text.
 - **The `upstream #176` map's destination no
   longer holds** and the map should be closed or re-pointed. Its "choose one model"
   framing is superseded here.
-- **Which model fills the transcription model server role is a separate, open
-  question.** `whisper base.en` fills it today; Parakeet TDT 0.6B v3 remains a
-  candidate *for that role alone* (multilingual, punctuation, ~681 MiB — see
-  `upstream #203`). Swapping the transcription
-  model does not change the two-stage shape this ADR fixes.
-- **English-only stands.** The #176 map reopened language scope only to evaluate a
-  one-model engine without a translation requirement. With that approach rejected, the
-  earlier English-only position holds unless revisited on its own.
+- **The model choice was a separate question when this ADR was accepted.**
+  [ADR-0003](0003-parakeet-for-transcription.md) later selected Parakeet TDT v3
+  for the transcription role. That change does not alter the two-stage shape
+  established here.
+- **The English-only scope was the position recorded when this ADR was accepted.**
+  The product later added multilingual transcription. See the language support in
+  `electron/modelCatalog.js` and the current model decision in ADR-0003.
 - Measured on 16 GB, not the 8 GB floor. The decision keeps the pipeline to one
   resident speech model plus the small rewrite model, so it is not sensitive to that
   gap. Full limits in the #178 benchmark artifact.

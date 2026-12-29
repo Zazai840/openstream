@@ -135,8 +135,7 @@ r/YoungEntrepreneurs, r/PromoteYourStartup, r/Business_Ideas
 - **Hacker News** (a Show HN), **Lobsters** (tagged `show`), **Product Hunt**
 - **AlternativeTo** and **Slant**: list it as an alternative to Wispr Flow and
   superwhisper. These rank in search and last for years.
-- **A Homebrew cask PR** (`homebrew/homebrew-cask`), the highest-leverage single
-  action here, once there is a signed build.
+- **A Homebrew cask PR** (`homebrew/homebrew-cask`) is a possible later option, but it needs a signed build. The current install path builds from source, and the project does not plan to invest in an Apple Developer account now.
 - **GitHub awesome-lists**, one PR each: `jaywcjlove/awesome-mac`,
   `serhii-londar/open-source-mac-os-apps`, `herrbischoff/awesome-macos-command-line`,
   `RunaCapital/awesome-oss-alternatives`, `pluja/awesome-privacy`,
@@ -155,5 +154,4 @@ PR also makes the repo look alive, which is its own kind of marketing.
 
 ## Thank you
 
-Seriously. A project like this lives or dies on whether the people who find it
-useful tell the next person. If you got this far, you are already helping.
+A project grows when people who find it useful tell someone else. Reading this guide is already a useful start.

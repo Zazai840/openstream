@@ -5,7 +5,7 @@ supersedes: the "no model rewrites dictated words" part of ADR-0001
 
 # A light model edit, kept honest by a word check
 
-Dictated text needed hand-fixing after delivery: missing commas, a stray capital, a run-on, a restart ("change the changing the"). Parakeet's punctuation is final and rules cleanup only strips fillers and single-word repeats, so nothing after the transcriber repaired a sentence. The conjunction split in rules cleanup made one long dictation slightly worse by splitting it mid-thought.
+At the time of this decision, people had to fix missing commas, stray capitals, run-on sentences, and repeated starts such as "change the changing the" after delivery. Parakeet's punctuation is final, and rules cleanup only strips fillers and single-word repeats. No later stage repaired sentences. The conjunction split in rules cleanup also made one long dictation worse by splitting it mid-thought.
 
 ## Decision
 
@@ -14,7 +14,7 @@ After rules cleanup, a dictation of **12 words or more** in English goes to the 
 - every word of the reply is a word of the rules text, in the same order (case, punctuation and hyphen splits are ignored);
 - at most one word in six was removed.
 
-Anything else - a rejected reply, a failure, a timeout, a server that is down, a dictation over 200 words - delivers the rules text, as before. The edit never blocks delivery and never adds a line break; paragraph breaks stay with break placement. When the edit passes, the conjunction split is skipped (the model punctuates run-ons itself), and the reply is passed through the same casing, vocabulary, correction and final-punctuation steps as rules text.
+If the reply is rejected, the request fails or times out, the server is down, or the dictation is over 200 words, OpenStream delivers the rules text instead. The edit never blocks delivery or adds a line break. Paragraph breaks remain the responsibility of break placement. When the edit passes, the conjunction split is skipped (the model punctuates run-ons itself), and the reply is passed through the same casing, vocabulary, correction and final-punctuation steps as rules text.
 
 History records the rules text beside the delivered text, with a **Copy original** button, so an edit that reads wrong can be recovered without redictating.
 

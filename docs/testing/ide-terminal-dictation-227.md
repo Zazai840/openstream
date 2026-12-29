@@ -10,7 +10,7 @@ confirms whether anything is still wrong and, if so, names the stage.
 ## What changed for this
 
 - **Context detection no longer hard-fails** on a not-yet-ready AX tree
-  (#181) — it falls back to an unknown-field context and the dictation
+  (#181). It falls back to an unknown-field context and the dictation
   proceeds, denying line breaks.
 - **The injection path now retries focus resolution** within
   `Config.axInjectBudgetMs` (200 ms) before dropping to blind-paste-or-hold
@@ -23,9 +23,9 @@ confirms whether anything is still wrong and, if so, names the stage.
 ## Steps
 
 1. Grant Microphone, Input Monitoring, and Accessibility. If the app opens
-   on the **Permissions** screen, the helper's grant is missing — fix that
-   first (remove the stale OpenStream entry in System Settings, re-add the
-   fresh build), it is a separate problem from #227.
+   on the **Permissions** screen, a required grant is missing. Remove the
+   stale OpenStream entry in System Settings, then add the fresh build. This
+   permission issue is separate from #227.
 2. Launch the final build from **VS Code's integrated terminal**
    (`npm start`).
 3. Click into a text field in **another** app (TextEdit, Notes).
@@ -52,13 +52,13 @@ Alongside it:
 
 | Line | Means |
 |---|---|
-| `[dictation] context.bundleId: "com.microsoft.VSCode"` | context detection resolved the **wrong** app — it should be the app you dictated into, not VS Code. Points at the app-switch tracker (#173). |
+| `[dictation] context.bundleId: "com.microsoft.VSCode"` | context detection resolved the **wrong** app. It should be the app you dictated into, not VS Code. Points at the app-switch tracker (#173). |
 | `[dictation] context.axReady: false` | the target's AX tree wasn't ready in time; delivery fell back. Expected occasionally for a cold Electron target, not every time. |
-| `[dictation] outcome: held …` + the overlay shows the text | delivery couldn't place it. The words are recoverable — copy from the overlay. |
-| `[accessibility-helper] resolveFocusedElement: … trusted=false` | the helper's Accessibility grant is not active for this build — a permission problem, not #227. |
+| `[dictation] outcome: held …` + the overlay shows the text | delivery couldn't place it. The words are recoverable. Copy from the overlay. |
+| `[accessibility-helper] resolveFocusedElement: … trusted=false` | the helper's Accessibility grant is not active for this build. This indicates a permission problem, not #227. |
 | `[accessibility-helper] resolveFocusedElement: … AXError -25204` | the AX API timed out on the target (tree not ready / not responding). |
 
 If context resolves the correct app and `axReady` is `true` but delivery
 still holds, capture the full `[accessibility-helper]` block from that
-attempt and attach it to #227 — that is a delivery-path bug the retry
+attempt and attach it to #227. That is a delivery-path bug the retry
 didn't cover.

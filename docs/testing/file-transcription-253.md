@@ -44,11 +44,7 @@ will not have `transcribeFile`).
 7. **Clear finished.** With a mix of done/failed/queued jobs, **Clear
    finished** should drop the done and failed rows and leave anything
    still queued or transcribing.
-8. **Concurrency with live dictation.** Drop a longish file, and while it's
-   transcribing, hold push-to-talk and dictate normally. Since #421, the
-   live dictation should fail fast with "A file's still transcribing — try
-   again in a moment" (not a silent hang, not a generic timeout, not a
-   crash) - then work normally once the file finishes.
+8. **Concurrency with live dictation.** Drop a long file. While it transcribes, hold push-to-talk and dictate. Since #421, OpenStream should fail the live dictation quickly and show a message that the file is still transcribing and to try again in a moment. It should not hang, time out, or crash. Live dictation should work again after the file finishes.
 9. **No persistence across restart.** Quit and relaunch with jobs still in
    the queue - it should come back empty. This is deliberate for v1 (no
    backing store yet - see #253's PR for the "ties into #136" follow-up),

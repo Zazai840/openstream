@@ -1,22 +1,25 @@
 # Product
 
 ## Platform
-- A macOS menu-bar app for Apple Silicon on macOS 14 or newer. [from README.md]
+
+OpenStream is a menu bar app for Apple Silicon Macs running macOS 14 or newer. [Source: README.md]
 
 ## Users
-- People who dictate into whatever app is frontmost on their Mac by holding a key, talking and letting go. [from README.md]
 
-## Product Purpose
-- Local-first voice dictation: the words land at the cursor and never leave the Mac. [from README.md]
+OpenStream is for people who hold a key, speak, and release it to dictate into the frontmost app. [Source: README.md]
 
-## Operating Context
-- People open the window rarely, mostly when something is wrong. [A3]
-- They open it to check it is working, or because something went wrong. [A2]
+## Product purpose
 
-## Capabilities and Constraints
-- The window is never opened or focused from dictation; the target app stays frontmost. [from AGENTS.md]
+OpenStream runs dictation locally and types the words at the cursor. Audio and dictated text stay on the Mac. [Source: README.md]
 
-## Product Principles
-- It feels native to the Mac, premium and minimalistic, promoting creativity and depth. [A5]
-- It never feels cute. [A6]
-- It never has a generic AI look. [A30]
+## Operating context
+
+People rarely open the window unless they want to check that the app is working or something has gone wrong. [A2, A3]
+
+## Capabilities and constraints
+
+Dictation must not open or focus the desktop window. The user's target app must remain frontmost. [Source: AGENTS.md]
+
+## Product principles
+
+The interface should feel native to the Mac, premium, and minimal. It should support creativity and depth without looking cute or generic. [A5, A6, A30]

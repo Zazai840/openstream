@@ -1,21 +1,12 @@
 # Real dictation fixtures (#15)
 
-`real-dictation.json` is the eval corpus for the rules-cleanup engine (`../rules.js`).
-It's a plain assertion suite (`../realDictation.test.js` runs it), so it stays
-comparable before/after a `rules.js` change with nothing more than `npm test`.
+`real-dictation.json` is the assertion corpus for the rules-cleanup engine in `../rules.js`. `../realDictation.test.js` runs each sample. Run `npm test` to check whether a change to `rules.js` still matches the reviewed expected output.
 
 ## Why this file is separate from `samples.json`
 
-That set is `say`-generated TTS, kept for the coarse invariant sweep and the
-latency budget test in `rules.test.js` - fine for those, but explicitly ruled
-out by #15 as an accuracy eval, because TTS renders "um" as a crisp lexical
-word the transcription engine mis-transcribes into a real word, whereas a real
-human "um" is non-lexical and usually just gets dropped. Using TTS samples here
-would bake that artifact into the eval and make it lie about filler handling.
+`samples.json` contains speech generated with `say`. The cleanup tests use it for broad invariants and latency checks. It is not an accuracy corpus. Text-to-speech says "um" as a clear word. A transcription model may convert that sound into another word. A person often says "um" without a clear lexical form, and the transcription model may drop it. Text-to-speech therefore cannot show how real speech fillers behave.
 
-Every sample in this file must come from a real recording, transcribed by the
-actual transcription helper this app ships (Parakeet TDT 0.6b v3 via FluidAudio -
-see ADR-0003).
+Add new samples from real recordings transcribed by the transcription helper used by OpenStream. The app currently supports five models through FluidAudio. Do not use `say` or other text-to-speech output for these samples. See [ADR 0003](../../../docs/adr/0003-parakeet-for-transcription.md) for the Parakeet integration history.
 
 ## Schema
 
@@ -23,28 +14,19 @@ see ADR-0003).
 {
   "id": "short-unique-slug",
   "raw": "verbatim transcription-helper output, unedited",
-  "expected": "hand-verified correct cleanup() output for that raw text",
+  "expected": "hand-verified cleanup() output for that raw text",
   "options": { "oneLineBox": false, "breakSafe": false },
-  "notes": "what this sample stresses, e.g. a real non-lexical um dropped on its own"
+  "notes": "what this sample stresses, such as a real non-lexical um dropped on its own"
 }
 ```
 
-`options` may also set `runOnSplit: false` (the text the light edit receives; ADR-0005).
-`options` is optional and defaults to `{}` (a normal multi-line, non-break-safe
-field) when omitted - only set it when the sample is specifically testing the
-one-line-field or break-safe modifiers.
+`options` is optional. When it is absent, the test uses `{}`, which represents a normal multiline field that is not break-safe. Set `oneLineBox`, `breakSafe`, or `runOnSplit: false` only when the sample tests that behavior. `runOnSplit` controls whether the light edit receives the text, as described in [ADR 0005](../../../docs/adr/0005-word-checked-light-edit.md).
 
 ## Adding a new sample
 
-1. Build the transcription helper if you haven't: `npm run build:transcription-helper`
-   (the first run downloads the Parakeet bundles from Hugging Face, a few minutes).
-2. Record a short real dictation as a WAV file (16kHz mono 16-bit PCM, same as
-   `electron/capture/capture.js` produces - `sox -d -r 16000 -c 1 -b 16 sample.wav`
-   works too).
-3. Get the raw transcript straight from the helper, bypassing the app's cleanup
-   entirely, so what you capture is genuinely pre-cleanup. The helper speaks
-   newline-delimited JSON on stdio (see `native/transcription-helper`); this
-   one-liner sends one WAV and prints the raw text:
+1. Build the transcription helper with `npm run build:transcription-helper`. The first build can take several minutes because it compiles FluidAudio. The helper downloads model bundles from Hugging Face on its first run.
+2. Record a short real dictation as a 16 kHz, mono, 16-bit PCM WAV file. The capture path in `electron/capture/capture.js` produces this format. You can also record one with `sox -d -r 16000 -c 1 -b 16 sample.wav`.
+3. Send the WAV to the helper and save its raw response. This bypasses app cleanup. The helper uses newline-delimited JSON over standard input and output. This command sends one WAV and prints the raw text:
 
    ```bash
    node -e '
@@ -64,21 +46,11 @@ one-line-field or break-safe modifiers.
    ' sample.wav
    ```
 
-4. Run that raw text through `cleanup()` (a Node one-liner is enough:
-   `node -e 'console.log(require("./rules").cleanup(process.argv[1]))' "<raw text>"`
-   from `electron/cleanup/`) and read the output. If it's correct, that's your
-   `expected` value. If it's wrong, that's a bug this fixture should now pin
-   down - use the wrong output as a documented regression, not the fix.
-5. Add the entry to `real-dictation.json` and run `npm test`.
+4. Run the raw text through `cleanup()` from `electron/cleanup/`. For example, run `node -e 'console.log(require("./rules").cleanup(process.argv[1]))' "<raw text>"`. Check the result against the intended behavior. If cleanup produces an incorrect result, add the incorrect output as a regression case and describe the bug in `notes`. Do not use an incorrect result as the expected behavior you want to keep.
+5. Add the sample to `real-dictation.json` and run `npm test`.
 
-Favour samples that hit real speech patterns TTS can't produce: genuine
-non-lexical fillers, false starts, self-corrections, real mis-transcriptions -
-not just clean sentences with an "um" typed in.
+Choose speech patterns that text-to-speech cannot represent well: non-lexical fillers, false starts, self-corrections, and real transcription errors. Do not add a clean sentence with a typed "um" as a substitute.
 
 ## Provenance of the current samples
 
-Both samples are one message the project owner dictated with OpenStream. What is kept
-is the text as it reached them, so it already went through rules cleanup once (which is
-idempotent on it); the helper's own pre-cleanup output was not captured. Replace or
-supplement them with raw helper output when more recordings are made. The owner agreed
-to committing this message as a test sample; ask again for any further message.
+The two existing samples are an exception to the raw-output requirement. They come from one message dictated by the project owner. The stored `raw` text is what reached the owner after rules cleanup, not the helper's pre-cleanup output. Keep this provenance visible when interpreting those assertions. The owner approved this one message as a test sample. Get approval before adding another message from them.

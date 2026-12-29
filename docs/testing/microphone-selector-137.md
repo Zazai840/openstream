@@ -1,15 +1,13 @@
 # Manual check: microphone device selector (#137)
 
-CI covers `settingsStore`'s `microphoneDeviceId` validation and persistence
-against fakes. What it can't drive: real `getUserMedia`, a real second
-input device, or the live capture renderer's audio graph.
+CI checks `settingsStore` microphone-device validation and persistence
+against fakes. It cannot check real `getUserMedia`, another input device, or
+the capture renderer's audio graph.
 
-**`capture.js`'s device-switching path is unexercised** - this session's
-sandbox has no real microphone hardware to test against, and this repo's
-capture pipeline was never run live here (same constraint as the file
--transcription work in #253). Everything below needs a real Mac with at
-least one alternate input device (an external mic, a webcam mic, a
-Bluetooth headset - USB or built-in both count) to actually check.
+The original check did not have microphone hardware and did not run live
+capture. This procedure still needs a Mac with at least one alternate input
+device, such as an external microphone, webcam microphone, or Bluetooth
+headset.
 
 ## Steps
 
