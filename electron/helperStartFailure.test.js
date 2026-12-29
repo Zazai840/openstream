@@ -1,8 +1,5 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const os = require("node:os");
-const path = require("node:path");
 const { spawn } = require("node:child_process");
 const { createAccessibilityHelper } = require("./accessibilityHelper");
 const { createCallHelper } = require("./callHelper");
@@ -75,15 +72,13 @@ for (const client of CLIENTS) {
     assert.deepEqual(await client.request(helper), client.expected);
   });
 
-  test(`${client.name}: a damaged binary is logged and retried`, async (t) => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "openstream-helper-"));
-    t.after(() => fs.rmSync(dir, { recursive: true }));
-    const damaged = path.join(dir, "helper");
-    fs.writeFileSync(damaged, Buffer.from("cffaedfe00000001", "hex"), { mode: 0o755 });
-    const { helper, log, restart } = startBroken(t, client, () => spawn(damaged));
+  // macOS refuses a damaged binary this way. Linux runs one through the shell
+  // instead, so a path below a file stands in: spawn throws for it on both.
+  test(`${client.name}: a spawn that throws is logged and retried`, async (t) => {
+    const { helper, log, restart } = startBroken(t, client, () => spawn("/dev/null/helper"));
 
     await assert.rejects(client.request(helper), /is not running/);
-    assert.deepEqual(log, [`[${client.name}] failed to start (spawn ENOEXEC), restarting in 1000ms\n`]);
+    assert.deepEqual(log, [`[${client.name}] failed to start (spawn ENOTDIR), restarting in 1000ms\n`]);
 
     restart();
     assert.deepEqual(await client.request(helper), client.expected);
