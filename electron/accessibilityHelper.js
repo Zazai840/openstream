@@ -48,28 +48,39 @@ function createAccessibilityHelper({
     settle(message.id, message, null);
   }
 
+  function handleFailure(failedChild, detail) {
+    if (child !== failedChild) return;
+    child = null;
+    for (const id of Array.from(pending.keys())) {
+      settle(id, null, new Error("accessibility-helper exited before replying"));
+    }
+    if (stopping) return;
+    stderr.write(`[accessibility-helper] ${detail}, restarting in ${restartDelayMs}ms\n`);
+    restartTimer = setRestartTimer(() => {
+      restartTimer = null;
+      start();
+    }, restartDelayMs);
+  }
+
   function start() {
     if (child) return;
     stopping = false;
-    const spawnedChild = spawnProcess(BIN_PATH);
-    child = spawnedChild;
+    let spawnedChild = null;
+    // A missing binary arrives as an "error" event with no "exit" after it; a
+    // damaged one makes spawn throw.
+    try {
+      spawnedChild = spawnProcess(BIN_PATH);
+      child = spawnedChild;
+      spawnedChild.on("error", (error) => handleFailure(spawnedChild, `failed to start (${error.message})`));
+      spawnedChild.on("exit", (code) => handleFailure(spawnedChild, `exited unexpectedly (code ${code})`));
+      // A write to a dying helper fails here first; its "exit" does the cleanup.
+      spawnedChild.stdin.on("error", () => {});
 
-    readline.createInterface({ input: spawnedChild.stdout }).on("line", handleLine);
-    spawnedChild.stderr.on("data", (data) => stderr.write(`[accessibility-helper] ${data}`));
-
-    spawnedChild.on("exit", (code) => {
-      if (child !== spawnedChild) return;
-      child = null;
-      for (const id of Array.from(pending.keys())) {
-        settle(id, null, new Error("accessibility-helper exited before replying"));
-      }
-      if (stopping) return;
-      stderr.write(`[accessibility-helper] exited unexpectedly (code ${code}), restarting in ${restartDelayMs}ms\n`);
-      restartTimer = setRestartTimer(() => {
-        restartTimer = null;
-        start();
-      }, restartDelayMs);
-    });
+      readline.createInterface({ input: spawnedChild.stdout }).on("line", handleLine);
+      spawnedChild.stderr.on("data", (data) => stderr.write(`[accessibility-helper] ${data}`));
+    } catch (error) {
+      handleFailure(spawnedChild, `failed to start (${error.message})`);
+    }
   }
 
   function stop() {

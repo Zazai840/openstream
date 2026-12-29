@@ -174,34 +174,45 @@ function createTranscriptionHelper({
     settle(message.id, message, null);
   }
 
+  function handleFailure(failedChild, detail) {
+    if (child !== failedChild) return;
+    child = null;
+    resetReadyGate();
+    for (const id of Array.from(pending.keys())) {
+      settle(id, null, new Error("transcription-helper exited before replying"));
+    }
+    if (stopping) return;
+    consecutiveFailures = now() - lastStartAt < failureWindowMs ? consecutiveFailures + 1 : 1;
+    stderr.write(
+      `[transcription-helper] ${detail}, restarting in ${restartDelayMs}ms\n`,
+    );
+    if (consecutiveFailures === crashLoopThreshold) emitStatus("failed");
+    restartTimer = setRestartTimer(() => {
+      restartTimer = null;
+      start();
+    }, restartDelayMs);
+  }
+
   function start() {
     if (child) return;
     stopping = false;
     lastStartAt = now();
-    const spawnedChild = spawnProcess(BIN_PATH, ["--model", currentModelId]);
-    child = spawnedChild;
+    let spawnedChild = null;
+    // A missing binary arrives as an "error" event with no "exit" after it; a
+    // damaged one makes spawn throw.
+    try {
+      spawnedChild = spawnProcess(BIN_PATH, ["--model", currentModelId]);
+      child = spawnedChild;
+      spawnedChild.on("error", (error) => handleFailure(spawnedChild, `failed to start (${error.message})`));
+      spawnedChild.on("exit", (code) => handleFailure(spawnedChild, `exited unexpectedly (code ${code})`));
+      // A write to a dying helper fails here first; its "exit" does the cleanup.
+      spawnedChild.stdin.on("error", () => {});
 
-    readline.createInterface({ input: spawnedChild.stdout }).on("line", handleLine);
-    spawnedChild.stderr.on("data", (data) => stderr.write(`[transcription-helper] ${data}`));
-
-    spawnedChild.on("exit", (code) => {
-      if (child !== spawnedChild) return;
-      child = null;
-      resetReadyGate();
-      for (const id of Array.from(pending.keys())) {
-        settle(id, null, new Error("transcription-helper exited before replying"));
-      }
-      if (stopping) return;
-      consecutiveFailures = now() - lastStartAt < failureWindowMs ? consecutiveFailures + 1 : 1;
-      stderr.write(
-        `[transcription-helper] exited unexpectedly (code ${code}), restarting in ${restartDelayMs}ms\n`,
-      );
-      if (consecutiveFailures === crashLoopThreshold) emitStatus("failed");
-      restartTimer = setRestartTimer(() => {
-        restartTimer = null;
-        start();
-      }, restartDelayMs);
-    });
+      readline.createInterface({ input: spawnedChild.stdout }).on("line", handleLine);
+      spawnedChild.stderr.on("data", (data) => stderr.write(`[transcription-helper] ${data}`));
+    } catch (error) {
+      handleFailure(spawnedChild, `failed to start (${error.message})`);
+    }
   }
 
   function stop() {
